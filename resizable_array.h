@@ -21,6 +21,18 @@ template<typename T> struct ResizableArray {
         return ResizableArray();
     }
 
+    T& operator[](signed int index) {
+        if(index >= count || index <= -count) {
+            return items[0];
+        }
+        else if(index >= 0) {
+            return items[index];
+        }
+        else {
+            return items[count + index];
+        }
+    }
+
     void append(T item) {
         if(capacity < count + 1) {
             int oldCapacity = capacity;

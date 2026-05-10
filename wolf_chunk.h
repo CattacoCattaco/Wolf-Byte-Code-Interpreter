@@ -50,24 +50,26 @@ struct Chunk {
     }
 
     void addByteToLine(unsigned int lineNum) {
-        if(lineNumbers.count == 0 || lineNumbers.items[lineNumbers.count - 1].lineNum != lineNum
-                || lineNumbers.items[lineNumbers.count - 1].byteLength == 255) {
-            lineNumbers.append(LineNumber{0, lineNum});
+        int length = lineNumbers.count;
+        if(lineNumbers.count == 0 || lineNumbers[-1].lineNum != lineNum
+                || lineNumbers[-1].byteLength == 255) {
+            lineNumbers.append(LineNumber{1, lineNum});
         }
-
-        lineNumbers.items[lineNumbers.count - 1].byteLength += 1;
+        else {
+            lineNumbers[-1].byteLength += 1;
+        }
     }
 
     unsigned int getLine(unsigned int byteNum) {
         unsigned int lineNumsIndex = 0;
         for(unsigned int currentByte = 0; currentByte < byteNum;) {
-            currentByte += lineNumbers.items[(int) lineNumsIndex].byteLength;
+            currentByte += lineNumbers[(int) lineNumsIndex].byteLength;
             if(currentByte <= byteNum) {
                 lineNumsIndex++;
             }
         }
 
-        return lineNumbers.items[lineNumsIndex].lineNum;
+        return lineNumbers[lineNumsIndex].lineNum;
     }
 
     unsigned int appendConstant(Value value) {
