@@ -5,8 +5,13 @@
 int main(int argc, const char* argv[]) {
     Chunk chunk = Chunk();
 
-    chunk.writeConstant(32);
-    chunk.code.append(OP_RETURN);
+    chunk.writeConstant(32, 1);
+    chunk.writeConstant(35, 1);
+    chunk.writeConstant(34, 1);
+    chunk.writeConstant(31, 2);
+    chunk.writeConstant(33, 2);
+    chunk.writeConstant(2, 3);
+    chunk.writeByte(OP_RETURN, 4);
 
     disassembleChunk(&chunk, "test chunk");
     chunk.free();

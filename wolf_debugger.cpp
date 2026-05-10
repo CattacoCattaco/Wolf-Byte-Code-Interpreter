@@ -36,6 +36,12 @@ void disassembleChunk(Chunk* chunk, const char* name) {
 
 int disassembleInstruction(Chunk* chunk, int offset) {
 	printf("%04d ", offset);
+	if (offset > 0 && (chunk->getLine(offset) == chunk->getLine(offset - 1))) {
+		printf("   | ");
+	}
+	else {
+		printf("%4d ", chunk->getLine((unsigned int)offset));
+	}
 
 	uint8_t instruction = chunk->code.items[offset];
 	switch (instruction) {
