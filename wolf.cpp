@@ -3,11 +3,12 @@
 #include "wolf_debugger.h"
 
 int main(int argc, const char* argv[]) {
-    Chunk chunk;
-    initChunk(&chunk);
-    writeToChunk(&chunk, OP_RETURN);
+    Chunk chunk = Chunk();
+
+    chunk.writeConstant(32);
+    chunk.code.append(OP_RETURN);
 
     disassembleChunk(&chunk, "test chunk");
-    freeChunk(&chunk);
+    chunk.free();
     return 0;
 }
