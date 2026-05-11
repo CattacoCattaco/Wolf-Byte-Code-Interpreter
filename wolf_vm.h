@@ -6,6 +6,7 @@
 
 #include "wolf_chunk.h"
 #include "wolf_debugger.h"
+#include "wolf_compiler.h"
 #include "resizable_array.h"
 
 typedef enum {
@@ -108,5 +109,6 @@ struct VM {
 };
 
 VM& getVM();
+InterpretResult run(const char* source);
 
 #endif

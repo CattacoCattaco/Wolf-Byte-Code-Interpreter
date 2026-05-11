@@ -6,3 +6,8 @@ VM vm;
 VM& getVM() {
     return vm;
 }
+
+InterpretResult run(const char* source) {
+    compile(source);
+    return INTERPRET_OK;
+}
