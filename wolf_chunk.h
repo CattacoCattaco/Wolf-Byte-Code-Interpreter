@@ -8,6 +8,11 @@
 typedef enum {
     OP_CONSTANT,
     OP_CONSTANT_LONG,
+    OP_NEGATE,
+    OP_ADD,
+    OP_MULTIPLY,
+    OP_DIVIDE,
+    OP_EXPONENTIATE,
     OP_RETURN,
 } OpCode;
 

@@ -37,11 +37,24 @@ template<typename T> struct ResizableArray {
         if(capacity < count + 1) {
             int oldCapacity = capacity;
             capacity = GROW_CAPACITY(oldCapacity, min_size);
-            items = GROW_ARRAY(T, items, oldCapacity, capacity);
+            items = RESIZE_ARRAY(T, items, oldCapacity, capacity);
         }
 
         items[count] = item;
         count++;
+    }
+
+    T pop() {
+        T returnValue = items[count - 1];
+
+        if(capacity >> 1 > count - 1) {
+            int oldCapacity = capacity;
+            capacity = SHRINK_CAPACITY(oldCapacity, min_size);
+            items = RESIZE_ARRAY(T, items, oldCapacity, capacity);
+        }
+
+        count--;
+        return returnValue;
     }
 };
 

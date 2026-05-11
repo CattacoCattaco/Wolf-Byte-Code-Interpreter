@@ -2,9 +2,11 @@
 #define wolf_vm_h
 
 #include <stdio.h>
+#include <cmath>
 
 #include "wolf_chunk.h"
 #include "wolf_debugger.h"
+#include "resizable_array.h"
 
 typedef enum {
     INTERPRET_OK,
@@ -15,9 +17,11 @@ typedef enum {
 struct VM {
     Chunk* chunk;
     uint8_t* ip;
+    ResizableArray<Value> stack;
 
     VM() {
         chunk = new Chunk();
+        stack = stack.free();
     }
 
     InterpretResult interpretChunk() {
@@ -28,24 +32,55 @@ struct VM {
     InterpretResult run() {
         while(true) {
             #ifdef DEBUG_TRACE_EXECUTION
+                printf("          ");
+                for (int i = 0; i < stack.count; i++) {
+                    printf("[ ");
+                    printValue(stack[i]);
+                    printf(" ]");
+                }
+                printf("\n");
                 disassembleInstruction(chunk, (int)(ip - chunk->code.items));
             #endif
 
             uint8_t instruction;
             switch (instruction = readByte()) {
                 case OP_RETURN: {
+                    printValue(stack.pop());
+                    printf("\n");
                     return INTERPRET_OK;
                 }
                 case OP_CONSTANT: {
                     Value constant = readConstant();
-                    printValue(constant);
-                    printf("\n");
+                    stack.append(constant);
                     break;
                 }
                 case OP_CONSTANT_LONG: {
                     Value constant = readConstantLong();
-                    printValue(constant);
-                    printf("\n");
+                    stack.append(constant);
+                    break;
+                }
+                case OP_NEGATE: {
+                    stack[-1] = -stack[-1];
+                    break;
+                }
+                case OP_ADD: {
+                    Value a = stack.pop();
+                    stack[-1] += a;
+                    break;
+                }
+                case OP_MULTIPLY: {
+                    Value a = stack.pop();
+                    stack[-1] *= a;
+                    break;
+                }
+                case OP_DIVIDE: {
+                    Value a = stack.pop();
+                    stack[-1] /= a;
+                    break;
+                }
+                case OP_EXPONENTIATE: {
+                    Value a = stack.pop();
+                    stack[-1] = pow(stack[-1], a);
                     break;
                 }
             }

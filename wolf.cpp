@@ -10,12 +10,20 @@ int main(int argc, const char* argv[]) {
 
     Chunk chunk = Chunk();
 
-    chunk.writeConstant(32, 1);
+    chunk.writeConstant(33, 1);
+    chunk.writeByte(OP_NEGATE, 1);
     chunk.writeConstant(35, 1);
+    chunk.writeByte(OP_ADD, 1);
     chunk.writeConstant(34, 1);
+    chunk.writeByte(OP_MULTIPLY, 1);
     chunk.writeConstant(31, 2);
-    chunk.writeConstant(33, 2);
+    chunk.writeByte(OP_NEGATE, 1);
+    chunk.writeByte(OP_ADD, 1);
+    chunk.writeConstant(32, 2);
+    chunk.writeByte(OP_NEGATE, 1);
+    chunk.writeByte(OP_ADD, 1);
     chunk.writeConstant(2, 3);
+    chunk.writeByte(OP_EXPONENTIATE, 1);
     chunk.writeByte(OP_RETURN, 4);
 
     disassembleChunk(&chunk, "test chunk");

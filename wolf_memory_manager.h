@@ -4,9 +4,12 @@
 #include "wolf_common.h"
 
 #define GROW_CAPACITY(capacity, min_size) \
-    (capacity < min_size ? min_size : capacity * 2)
+    (capacity < min_size ? min_size : capacity << 1)
 
-#define GROW_ARRAY(type, pointer, oldCount, newCount) \
+#define SHRINK_CAPACITY(capacity, min_size) \
+    (capacity >> 1 < min_size ? min_size : capacity >> 1)
+
+#define RESIZE_ARRAY(type, pointer, oldCount, newCount) \
     (type*)reallocate(pointer, sizeof(type) * (oldCount), \
         sizeof(type) * (newCount))
 
