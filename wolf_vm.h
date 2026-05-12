@@ -4,10 +4,12 @@
 #include <stdio.h>
 #include <cmath>
 
+#include "wolf_common.h"
 #include "wolf_chunk.h"
-#include "wolf_debugger.h"
-#include "wolf_compiler.h"
 #include "resizable_array.h"
+#include "wolf_debugger.h"
+#include "wolf_value.h"
+#include "wolf_compiler.h"
 
 typedef enum {
     INTERPRET_OK,
@@ -64,6 +66,10 @@ struct VM {
                     stack[-1] = -stack[-1];
                     break;
                 }
+                case OP_BIT_NOT: {
+                    stack[-1] = ~stack[-1];
+                    break;
+                }
                 case OP_ADD: {
                     Value a = stack.pop();
                     stack[-1] += a;
@@ -82,6 +88,31 @@ struct VM {
                 case OP_EXPONENTIATE: {
                     Value a = stack.pop();
                     stack[-1] = pow(stack[-1], a);
+                    break;
+                }
+                case OP_BIT_AND: {
+                    Value a = stack.pop();
+                    stack[-1] &= a;
+                    break;
+                }
+                case OP_BIT_OR: {
+                    Value a = stack.pop();
+                    stack[-1] |= a;
+                    break;
+                }
+                case OP_BIT_XOR: {
+                    Value a = stack.pop();
+                    stack[-1] ^= a;
+                    break;
+                }
+                case OP_LEFT_SHIFT: {
+                    Value a = stack.pop();
+                    stack[-1] <<= a;
+                    break;
+                }
+                case OP_RIGHT_SHIFT: {
+                    Value a = stack.pop();
+                    stack[-1] >>= a;
                     break;
                 }
             }
@@ -105,6 +136,8 @@ struct VM {
 
     void free() {
         chunk->free();
+        ip = NULL;
+        stack.free();
     }
 };
 

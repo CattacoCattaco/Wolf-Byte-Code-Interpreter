@@ -5,6 +5,6 @@
 
 typedef int Value;
 
-void printValue(Value);
+void printValue(Value value);
 
 #endif

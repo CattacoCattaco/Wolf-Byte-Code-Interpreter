@@ -5,6 +5,7 @@
 #include "wolf_common.h"
 #include "wolf_chunk.h"
 #include "wolf_debugger.h"
+#include "wolf_value.h"
 #include "wolf_vm.h"
 
 static char* readFile(const char* path) {

@@ -9,10 +9,16 @@ typedef enum {
     OP_CONSTANT,
     OP_CONSTANT_LONG,
     OP_NEGATE,
+    OP_BIT_NOT,
     OP_ADD,
     OP_MULTIPLY,
     OP_DIVIDE,
     OP_EXPONENTIATE,
+    OP_BIT_AND,
+    OP_BIT_OR,
+    OP_BIT_XOR,
+    OP_LEFT_SHIFT,
+    OP_RIGHT_SHIFT,
     OP_RETURN,
 } OpCode;
 

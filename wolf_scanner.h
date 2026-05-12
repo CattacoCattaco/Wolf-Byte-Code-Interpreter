@@ -1,6 +1,8 @@
 #ifndef wolf_scanner_h
 #define wolf_scanner_h
 
+#include <cstring>
+
 #include "wolf_common.h"
 
 typedef enum {
@@ -46,26 +48,12 @@ typedef enum {
     TOKEN_EOF
 } TokenType;
 
-struct Token {
-    TokenType type;
-    const char* start;
-    int length;
-    int line;
-
-    Token(TokenType tokenType, Scanner scanner) {
-        type = tokenType;
-        start = scanner.start;
-        length = scanner.current - scanner.start;
-        line = scanner.line;
-    }
-};
-
 struct Scanner {
     const char* start;
     const char* current;
     int line;
 
-    Scanner(char* source) {
+    Scanner(const char* source) {
         start = source;
         current = source;
         line = 1;
@@ -129,7 +117,7 @@ struct Scanner {
     }
 
     TokenType identifierType() {
-        switch(scanner.start[0]) {
+        switch(start[0]) {
             case 'a': return checkKeyword(1, 2, "nd", TOKEN_AND);
             case 'b': return checkKeyword(1, 4, "reak", TOKEN_BREAK);
             case 'o': return checkKeyword(1, 1, "r", TOKEN_OR);
@@ -138,12 +126,12 @@ struct Scanner {
             case 'x': return checkKeyword(1, 2, "or", TOKEN_XOR);
             case 'w': return checkKeyword(1, 4, "hile", TOKEN_WHILE);
             case 'e': {
-                if (scanner.current - scanner.start > 1) {
-                    switch(scanner.start[1]) {
+                if (current - start > 1) {
+                    switch(start[1]) {
                         case 'n': return checkKeyword(2, 2, "nd", TOKEN_END);
                         case 'l': {
-                            if (scanner.current - scanner.start > 2) {
-                                switch(scanner.start[2]) {
+                            if (current - start > 2) {
+                                switch(start[2]) {
                                     case 'i': return checkKeyword(3, 1, "f", TOKEN_ELIF);
                                     case 's': return checkKeyword(3, 1, "e", TOKEN_ELSE);
                                 }
@@ -155,8 +143,8 @@ struct Scanner {
                 break;
             }
             case 'f': {
-                if (scanner.current - scanner.start > 1) {
-                    switch(scanner.start[1]) {
+                if (current - start > 1) {
+                    switch(start[1]) {
                         case 'a': return checkKeyword(2, 3, "lse", TOKEN_FALSE);
                         case 'o': return checkKeyword(2, 1, "r", TOKEN_FOR);
                     }
@@ -164,8 +152,8 @@ struct Scanner {
                 break;
             }
             case 'i': {
-                if (scanner.current - scanner.start == 2) {
-                    switch(scanner.start[1]) {
+                if (current - start == 2) {
+                    switch(start[1]) {
                         case 'f': return TOKEN_IF;
                         case 's': return TOKEN_IS;
                     }
@@ -173,8 +161,8 @@ struct Scanner {
                 break;
             }
             case 'n': {
-                if (scanner.current - scanner.start > 1) {
-                    switch(scanner.start[1]) {
+                if (current - start > 1) {
+                    switch(start[1]) {
                         case 'o': return checkKeyword(2, 1, "t", TOKEN_NOT);
                         case 'u': return checkKeyword(2, 2, "ll", TOKEN_NULL);
                     }
@@ -182,8 +170,8 @@ struct Scanner {
                 break;
             }
             case 'p': {
-                if (scanner.current - scanner.start > 1) {
-                    switch(scanner.start[1]) {
+                if (current - start > 1) {
+                    switch(start[1]) {
                         case 'a': return checkKeyword(2, 2, "ss", TOKEN_PASS);
                         case 'r': return checkKeyword(2, 3, "int", TOKEN_PRINT);
                     }
@@ -191,8 +179,8 @@ struct Scanner {
                 break;
             }
             case 's': {
-                if (scanner.current - scanner.start > 1) {
-                    switch(scanner.start[1]) {
+                if (current - start > 1) {
+                    switch(start[1]) {
                         case 't': return checkKeyword(2, 4, "ruct", TOKEN_STRUCT);
                         case 'u': return checkKeyword(2, 3, "per", TOKEN_SUPER);
                         case 'w': return checkKeyword(2, 4, "itch", TOKEN_SWITCH);
@@ -203,222 +191,31 @@ struct Scanner {
         }
         return TOKEN_IDENTIFIER;
     }
+};
 
-    Token scanToken() {
-        removeWhitespace();
+struct Token {
+    TokenType type;
+    const char* start;
+    int length;
+    int line;
 
-        start = current;
+    Token() {
+        type = TOKEN_EOF;
+        start = NULL;
+        length = 0;
+        line = 0;
+    }
 
-        if(isAtEnd()) return Token(TOKEN_EOF, *this);
-
-        char c = advance();
-
-        if(c == '\\') {
-            removeWhitespace();
-            while(match('\n')) {
-                line++;
-                removeWhitespace();
-            }
-
-            c = advance();
-        }
-
-        if(isDigit(c)) {
-            while(isDigit(peek())) {
-                advance();
-            }
-
-            if(peek() == '.') {
-                advance();
-
-                while(isDigit(peek())) {
-                    advance();
-                }
-            }
-
-            return Token(TOKEN_NUMBER, *this);
-        }
-        else if(isAlpha(c)) {
-            while(isAlpha(peek()) || isDigit(peek())) advance();
-
-            return Token(identifierType(), *this);
-        }
-        
-        switch (c) {
-            case '(': return Token(TOKEN_LEFT_PAREN, *this);
-            case ')': return Token(TOKEN_RIGHT_PAREN, *this);
-            case '[': return Token(TOKEN_LEFT_BRACKET, *this);
-            case ']': return Token(TOKEN_RIGHT_BRACKET, *this);
-            case '{': return Token(TOKEN_LEFT_BRACE, *this);
-            case '}': return Token(TOKEN_RIGHT_BRACE, *this);
-            case ',': return Token(TOKEN_COMMA, *this);
-            case '.': return Token(TOKEN_DOT, *this);
-            case '~': return Token(TOKEN_BIT_NOT, *this);
-            case ':': return Token(TOKEN_COLON, *this);
-            case '\n': {
-                line++;
-                return Token(TOKEN_NEW_LINE, *this);
-            }
-            case '=': {
-                if(match('=')) {
-                    return Token(TOKEN_EQUAL_EQUAL, *this);
-                }
-                else {
-                    return Token(TOKEN_EQUAL, *this);
-                }
-            }
-            case '!': {
-                if(match('=')) {
-                    return Token(TOKEN_NOT_EQUAL, *this);
-                }
-                else {
-                    return Token(TOKEN_NOT, *this);
-                }
-            }
-            case '<': {
-                if(match('=')) {
-                    return Token(TOKEN_LESS_EQUAL, *this);
-                }
-                else if(match('<')) {
-                    if(match('=')) {
-                        return Token(TOKEN_LEFT_SHIFT_EQUAL, *this);
-                    }
-                    else {
-                        return Token(TOKEN_LEFT_SHIFT, *this);
-                    }
-                }
-                else {
-                    return Token(TOKEN_LESS, *this);
-                }
-            }
-            case '>': {
-                if(match('=')) {
-                    return Token(TOKEN_GREATER_EQUAL, *this);
-                }
-                else if(match('>')) {
-                    if(match('=')) {
-                        return Token(TOKEN_RIGHT_SHIFT_EQUAL, *this);
-                    }
-                    else {
-                        return Token(TOKEN_RIGHT_SHIFT, *this);
-                    }
-                }
-                else {
-                    return Token(TOKEN_GREATER, *this);
-                }
-            }
-            case '+': {
-                if(match('=')) {
-                    return Token(TOKEN_PLUS_EQUAL, *this);
-                }
-                else if(match('+')) {
-                    return Token(TOKEN_INCREMENT, *this);
-                }
-                else {
-                    return Token(TOKEN_PLUS, *this);
-                }
-            }
-            case '-': {
-                if(match('=')) {
-                    return Token(TOKEN_MINUS_EQUAL, *this);
-                }
-                else if(match('-')) {
-                    return Token(TOKEN_DECREMENT, *this);
-                }
-                else {
-                    return Token(TOKEN_MINUS, *this);
-                }
-            }
-            case '*': {
-                if(match('=')) {
-                    return Token(TOKEN_STAR_EQUAL, *this);
-                }
-                else if(match('*')) {
-                    if(match('=')) {
-                        return Token(TOKEN_EXPONENT_EQUAL, *this);
-                    }
-                    else {
-                        return Token(TOKEN_EXPONENT, *this);
-                    }
-                }
-                else {
-                    return Token(TOKEN_STAR, *this);
-                }
-            }
-            case '/': {
-                if(match('=')) {
-                    return Token(TOKEN_SLASH_EQUAL, *this);
-                }
-                else {
-                    return Token(TOKEN_SLASH, *this);
-                }
-            }
-            case '&': {
-                if(match('=')) {
-                    return Token(TOKEN_BIT_AND_EQUAL, *this);
-                }
-                else if(match('&')) {
-                    if(match('=')) {
-                        return Token(TOKEN_AND_EQUAL, *this);
-                    }
-                    else {
-                        return Token(TOKEN_AND, *this);
-                    }
-                }
-                else {
-                    return Token(TOKEN_BIT_AND, *this);
-                }
-            }
-            case '|': {
-                if(match('=')) {
-                    return Token(TOKEN_BIT_OR_EQUAL, *this);
-                }
-                else if(match('|')) {
-                    if(match('=')) {
-                        return Token(TOKEN_OR_EQUAL, *this);
-                    }
-                    else {
-                        return Token(TOKEN_OR, *this);
-                    }
-                }
-                else {
-                    return Token(TOKEN_BIT_OR, *this);
-                }
-            }
-            case '^': {
-                if(match('=')) {
-                    return Token(TOKEN_BIT_XOR_EQUAL, *this);
-                }
-                else if(match('^')) {
-                    if(match('=')) {
-                        return Token(TOKEN_XOR_EQUAL, *this);
-                    }
-                    else {
-                        return Token(TOKEN_XOR, *this);
-                    }
-                }
-                else {
-                    return Token(TOKEN_BIT_XOR, *this);
-                }
-            }
-            case '"': {
-                while(peek() != '"' && !isAtEnd()) {
-                    if(peek() == '\n') line++;
-                    advance();
-                }
-
-                if(isAtEnd()) return errorToken("Unterminated string.");
-
-                advance();
-                return Token(TOKEN_STRING, *this);
-            }
-        }
-
-        return errorToken("Unexpected character.");
+    Token(TokenType tokenType, Scanner scanner) {
+        type = tokenType;
+        start = scanner.start;
+        length = scanner.current - scanner.start;
+        line = scanner.line;
     }
 };
 
 Scanner& getScanner();
 static Token errorToken(const char* message);
+Token scanToken();
 
 #endif
