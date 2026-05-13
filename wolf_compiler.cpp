@@ -11,10 +11,10 @@ typedef enum {
     PREC_ASSIGNMENT, // = and its variants
     PREC_BOOL, // and, or, and xor
     PREC_COMPARISON, // ==, !=, >, >=, <, <=
+    PREC_BITWISE, // &, |, ^, <<, and >>
     PREC_TERM, // + and -
     PREC_FACTOR, // * and /
     PREC_EXP, // **
-    PREC_BITWISE, // &, |, ^, <<, and >>
     PREC_UNARY, // -, !, and ~
     PREC_CALL, // . and ()
     PREC_PRIMARY, // literals and grouping
