@@ -11,7 +11,7 @@ static int simpleInstruction(const char* name, int offset) {
 static int constantInstruction(const char* name, Chunk* chunk, int offset) {
 	uint8_t address = chunk->code[offset + 1];
 	printf("%-16s %4d '", name, address);
-	printValue(chunk->constants[address]);
+	printInt(chunk->constants[address]);
 	printf("'\n");
 	return offset + 2;
 }
@@ -21,7 +21,7 @@ static int longConstantInstruction(const char* name, Chunk* chunk, int offset) {
 	address |= chunk->code[offset + 2] << 8;
 	address |= chunk->code[offset + 3];
 	printf("%-16s %4d '", name, address);
-	printValue(chunk->constants[address]);
+	printInt(chunk->constants[address]);
 	printf("'\n");
 	return offset + 4;
 }
@@ -49,28 +49,28 @@ int disassembleInstruction(Chunk* chunk, int offset) {
 			return constantInstruction("OP_CONSTANT", chunk, offset);
 		case OP_CONSTANT_LONG:
 			return longConstantInstruction("OP_CONSTANT_LONG", chunk, offset);
-		case OP_NEGATE:
-			return simpleInstruction("OP_NEGATE", offset);
-		case OP_BIT_NOT:
-			return simpleInstruction("OP_BIT_NOT", offset);
-		case OP_ADD:
-			return simpleInstruction("OP_ADD", offset);
-		case OP_MULTIPLY:
-			return simpleInstruction("OP_MULTIPLY", offset);
-		case OP_DIVIDE:
-			return simpleInstruction("OP_DIVIDE", offset);
-		case OP_EXPONENTIATE:
-			return simpleInstruction("OP_EXPONENTIATE", offset);
-		case OP_BIT_AND:
-			return simpleInstruction("OP_BIT_AND", offset);
-		case OP_BIT_OR:
-			return simpleInstruction("OP_BIT_OR", offset);
-		case OP_BIT_XOR:
-			return simpleInstruction("OP_BIT_XOR", offset);
-		case OP_LEFT_SHIFT:
-			return simpleInstruction("OP_LEFT_SHIFT", offset);
-		case OP_RIGHT_SHIFT:
-			return simpleInstruction("OP_RIGHT_SHIFT", offset);
+		case OP_NEGATE_INT:
+			return simpleInstruction("OP_NEGATE_INT", offset);
+		case OP_NOT_INT:
+			return simpleInstruction("OP_NOT_INT", offset);
+		case OP_ADD_INT:
+			return simpleInstruction("OP_ADD_INT", offset);
+		case OP_MULTIPLY_INT:
+			return simpleInstruction("OP_MULTIPLY_INT", offset);
+		case OP_DIVIDE_INT:
+			return simpleInstruction("OP_DIVIDE_INT", offset);
+		case OP_EXPONENTIATE_INT:
+			return simpleInstruction("OP_EXPONENTIATE_INT", offset);
+		case OP_AND_INT:
+			return simpleInstruction("OP_AND_INT", offset);
+		case OP_OR_INT:
+			return simpleInstruction("OP_OR_INT", offset);
+		case OP_XOR_INT:
+			return simpleInstruction("OP_XOR_INT", offset);
+		case OP_LEFT_SHIFT_INT:
+			return simpleInstruction("OP_LEFT_SHIFT_INT", offset);
+		case OP_RIGHT_SHIFT_INT:
+			return simpleInstruction("OP_RIGHT_SHIFT_INT", offset);
 		case OP_RETURN:
 			return simpleInstruction("OP_RETURN", offset);
 		default:

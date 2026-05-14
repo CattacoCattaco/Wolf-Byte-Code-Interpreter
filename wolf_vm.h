@@ -5,6 +5,7 @@
 #include <cmath>
 
 #include "wolf_common.h"
+#include "wolf_math.h"
 #include "wolf_chunk.h"
 #include "resizable_array.h"
 #include "wolf_debugger.h"
@@ -38,7 +39,7 @@ struct VM {
                 printf("          ");
                 for (int i = 0; i < stack.count; i++) {
                     printf("[ ");
-                    printValue(stack[i]);
+                    printInt(stack[i]);
                     printf(" ]");
                 }
                 printf("\n");
@@ -48,7 +49,7 @@ struct VM {
             uint8_t instruction;
             switch (instruction = readByte()) {
                 case OP_RETURN: {
-                    printValue(stack.pop());
+                    printInt(stack.pop());
                     printf("\n");
                     return INTERPRET_OK;
                 }
@@ -62,57 +63,68 @@ struct VM {
                     stack.append(constant);
                     break;
                 }
-                case OP_NEGATE: {
-                    stack[-1] = -stack[-1];
+                case OP_NEGATE_INT: {
+                    Value a = stack[-1];
+                    stack[-1] = newIntValue(-getInt(a));
                     break;
                 }
-                case OP_BIT_NOT: {
-                    stack[-1] = ~stack[-1];
+                case OP_NOT_INT: {
+                    Value a = stack[-1];
+                    stack[-1] = newIntValue(~getInt(a));
                     break;
                 }
-                case OP_ADD: {
-                    Value a = stack.pop();
-                    stack[-1] += a;
+                case OP_ADD_INT: {
+                    Value b = stack.pop();
+                    Value a = stack[-1];
+                    stack[-1] = newIntValue(getInt(a) + getInt(b));
                     break;
                 }
-                case OP_MULTIPLY: {
-                    Value a = stack.pop();
-                    stack[-1] *= a;
+                case OP_MULTIPLY_INT: {
+                    Value b = stack.pop();
+                    Value a = stack[-1];
+                    stack[-1] = newIntValue(getInt(a) * getInt(b));
                     break;
                 }
-                case OP_DIVIDE: {
-                    Value a = stack.pop();
-                    stack[-1] /= a;
+                case OP_DIVIDE_INT: {
+                    Value b = stack.pop();
+                    Value a = stack[-1];
+                    stack[-1] = newIntValue(getInt(a) / getInt(b));
                     break;
                 }
-                case OP_EXPONENTIATE: {
-                    Value a = stack.pop();
-                    stack[-1] = pow(stack[-1], a);
+                case OP_EXPONENTIATE_INT: {
+                    Value b = stack.pop();
+                    Value a = stack[-1];
+                    stack[-1] = newIntValue(pow(getInt(a), getInt(b)));
                     break;
                 }
-                case OP_BIT_AND: {
-                    Value a = stack.pop();
-                    stack[-1] &= a;
+                case OP_AND_INT: {
+                    Value b = stack.pop();
+                    Value a = stack[-1];
+                    stack[-1] = newIntValue(getInt(a) & getInt(b));
                     break;
                 }
-                case OP_BIT_OR: {
-                    Value a = stack.pop();
-                    stack[-1] |= a;
+                case OP_OR_INT: {
+                    Value b = stack.pop();
+                    Value a = stack[-1];
+                    stack[-1] = newIntValue(getInt(a) | getInt(b));
                     break;
                 }
-                case OP_BIT_XOR: {
-                    Value a = stack.pop();
-                    stack[-1] ^= a;
+                case OP_XOR_INT: {
+                    Value b = stack.pop();
+                    Value a = stack[-1];
+                    stack[-1] = newIntValue(getInt(a) ^ getInt(b));
                     break;
                 }
-                case OP_LEFT_SHIFT: {
-                    Value a = stack.pop();
-                    stack[-1] <<= a;
+                case OP_LEFT_SHIFT_INT: {
+                    Value b = stack.pop();
+                    Value a = stack[-1];
+                    stack[-1] = newIntValue(getInt(a) << getInt(b));
                     break;
                 }
-                case OP_RIGHT_SHIFT: {
-                    Value a = stack.pop();
-                    stack[-1] >>= a;
+                case OP_RIGHT_SHIFT_INT: {
+                    Value b = stack.pop();
+                    Value a = stack[-1];
+                    stack[-1] = newIntValue(getInt(a) >> getInt(b));
                     break;
                 }
             }

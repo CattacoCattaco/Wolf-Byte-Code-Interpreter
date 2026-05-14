@@ -1,4 +1,5 @@
 #include <cstring>
+#include <stdio.h>
 
 #include "wolf_scanner.h"
 
@@ -24,16 +25,6 @@ Token scanToken() {
     if(scanner.isAtEnd()) return Token(TOKEN_EOF, scanner);
 
     char c = scanner.advance();
-
-    if(c == '\\') {
-        scanner.removeWhitespace();
-        while(scanner.match('\n')) {
-            scanner.line++;
-            scanner.removeWhitespace();
-        }
-
-        c = scanner.advance();
-    }
 
     if(scanner.isDigit(c)) {
         while(scanner.isDigit(scanner.peek())) {
@@ -228,5 +219,9 @@ Token scanToken() {
         }
     }
 
-    return errorToken("Unexpected character.");
+    char* error;
+    strcpy(error, "Unexpected character '");
+    strcat(error, &c);
+    strcat(error, "'.");
+    return errorToken(error);
 }

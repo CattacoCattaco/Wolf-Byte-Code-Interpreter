@@ -79,7 +79,6 @@ static void errorAtCurrent(const char* message) {
 static void advance() {
     parser.previous = parser.current;
     parser.current = scanToken();
-    printf("%d\n", parser.current.type);
 
     if(parser.current.type == TOKEN_ERROR) {
         errorAtCurrent(parser.current.start);
@@ -121,8 +120,7 @@ static ParseRule* getRule(TokenType tokenType);
 static void parsePrecedence(Precedence precedence);
 
 static void number() {
-    int value = _strtoi64(parser.previous.start, NULL, 10);
-    emitConstant(value);
+    emitConstant(newNumberValue(parser.previous.start, parser.previous.length));
 }
 
 static void grouping() {
@@ -138,10 +136,10 @@ static void unaryPrefix() {
 
     switch(operatorType) {
         case TOKEN_MINUS:
-            emitByte(OP_NEGATE, line);
+            emitByte(OP_NEGATE_INT, line);
             break;
         case TOKEN_BIT_NOT:
-            emitByte(OP_BIT_NOT, line);
+            emitByte(OP_NOT_INT, line);
             break;
     }
 }
@@ -155,35 +153,35 @@ static void binary() {
 
     switch(operatorType) {
         case TOKEN_BIT_AND:
-            emitByte(OP_BIT_AND, line);
+            emitByte(OP_AND_INT, line);
             break;
         case TOKEN_BIT_OR:
-            emitByte(OP_BIT_OR, line);
+            emitByte(OP_OR_INT, line);
             break;
         case TOKEN_BIT_XOR:
-            emitByte(OP_BIT_XOR, line);
+            emitByte(OP_XOR_INT, line);
             break;
         case TOKEN_LEFT_SHIFT:
-            emitByte(OP_LEFT_SHIFT, line);
+            emitByte(OP_LEFT_SHIFT_INT, line);
             break;
         case TOKEN_RIGHT_SHIFT:
-            emitByte(OP_RIGHT_SHIFT, line);
+            emitByte(OP_RIGHT_SHIFT_INT, line);
             break;
         case TOKEN_PLUS:
-            emitByte(OP_ADD, line);
+            emitByte(OP_ADD_INT, line);
             break;
         case TOKEN_MINUS:
-            emitByte(OP_NEGATE, line);
-            emitByte(OP_ADD, line);
+            emitByte(OP_NEGATE_INT, line);
+            emitByte(OP_ADD_INT, line);
             break;
         case TOKEN_STAR:
-            emitByte(OP_MULTIPLY, line);
+            emitByte(OP_MULTIPLY_INT, line);
             break;
         case TOKEN_SLASH:
-            emitByte(OP_DIVIDE, line);
+            emitByte(OP_DIVIDE_INT, line);
             break;
         case TOKEN_EXPONENT:
-            emitByte(OP_EXPONENTIATE, line);
+            emitByte(OP_EXPONENTIATE_INT, line);
             break;
     }
 }

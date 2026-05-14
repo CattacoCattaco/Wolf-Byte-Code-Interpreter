@@ -78,8 +78,17 @@ struct Scanner {
     }
 
     void removeWhitespace() {
-        while(isWhitespace(peek())) {
-            advance();
+        while(isWhitespace(peek()) || peek() == '\\') {
+            if(match('\\')) {
+                removeWhitespace();
+                while(match('\n')) {
+                    line++;
+                    removeWhitespace();
+                }
+            }
+            else {
+                advance();
+            }
         }
 
         if(peek() == '#') {
