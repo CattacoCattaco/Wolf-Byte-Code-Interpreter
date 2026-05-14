@@ -39,7 +39,7 @@ typedef uint8_t* Value;
 
 Value newNullValue();
 Value newBoolValue(bool isTrue);
-Value newNumberValue(const char* source, int length);
+Value newNumberValue(const char* source);
 Value newNumberValue(Value subtypeValue);
 Value newCharValue(char value);
 Value newIntValue(int64_t value);

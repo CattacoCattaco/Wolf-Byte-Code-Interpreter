@@ -62,7 +62,7 @@ Value newBoolValue(bool isTrue) {
     return value;
 }
 
-Value newNumberValue(const char* source, int length) {
+Value newNumberValue(const char* source) {
     if(strstr(source, ".") == NULL) {
         return newIntValue(_strtoi64(source, NULL, 10));
     }
@@ -101,20 +101,21 @@ Value newNumberValue(Value subtypeValue) {
 
 Value newCharValue(char amount) {
     Value value;
+    value = (Value)malloc(1);
     memcpy(value, &amount, sizeof(amount));
     return value;
 }
 
 Value newIntValue(int64_t amount) {
-    Value bytes;
-    bytes = (Value)malloc(8);
-    memcpy(bytes, &amount, sizeof(amount));
-    return bytes;
+    Value value;
+    value = (Value)malloc(8);
+    memcpy(value, &amount, sizeof(amount));
+    return value;
 }
 
 Value newFloatValue(float amount) {
     Value value;
-    value = (Value)reallocate(value, sizeof(value), 4);
+    value = (Value)malloc(4);
     memcpy(value, &amount, sizeof(amount));
     return value;
 }

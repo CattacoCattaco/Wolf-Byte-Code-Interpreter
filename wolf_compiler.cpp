@@ -6,6 +6,33 @@
 #include "wolf_compiler.h"
 #include "wolf_scanner.h"
 
+ASTNode* literalNode(Token valueToken) {
+    return new ASTNode {
+        .nodeType = AST_LITERAL,
+        .token = valueToken,
+        .operand1 = NULL,
+        .operand2 = NULL,
+    };
+}
+
+ASTNode* unaryNode(Token opToken, ASTNode* operand) {
+    return new ASTNode {
+        .nodeType = AST_UNARY,
+        .token = opToken,
+        .operand1 = operand,
+        .operand2 = NULL,
+    };
+}
+
+ASTNode* binaryNode(Token opToken, ASTNode* left, ASTNode* right){
+    return new ASTNode {
+        .nodeType = AST_BINARY,
+        .token = opToken,
+        .operand1 = left,
+        .operand2 = right,
+    };
+}
+
 typedef enum {
     PREC_NONE,
     PREC_ASSIGNMENT, // = and its variants
@@ -20,18 +47,13 @@ typedef enum {
     PREC_PRIMARY, // literals and grouping
 } Precedence;
 
-typedef void (*ParseFn)();
+typedef ASTNode* (*PrefixParseFn)();
+typedef ASTNode* (*InfixParseFn)(ASTNode*);
 
 struct ParseRule {
-    ParseFn prefix;
-    ParseFn infix;
-    Precedence precedence;
-
-    ParseRule(ParseFn _prefix=NULL, ParseFn _infix=NULL, Precedence _precedence=PREC_NONE) {
-        prefix = _prefix;
-        infix = _infix;
-        precedence = _precedence;
-    }
+    PrefixParseFn prefix = NULL;
+    InfixParseFn infix = NULL;
+    Precedence precedence = PREC_NONE;
 };
 
 struct Parser {
@@ -98,11 +120,11 @@ static void emitReturn() {
     currentChunk->writeByte(OP_RETURN, parser.previous.line);
 }
 
-static void emitByte(uint8_t byte, int line = parser.previous.line) {
+static void emitByte(uint8_t byte, int line) {
     currentChunk->writeByte(byte, line);
 }
 
-static void emitConstant(Value value, int line = parser.previous.line) {
+static void emitConstant(Value value, int line) {
     currentChunk->writeConstant(value, line);
 }
 
@@ -115,174 +137,223 @@ static void endCompile() {
     #endif
 }
 
-static void expression();
+static ASTNode* expression();
 static ParseRule* getRule(TokenType tokenType);
-static void parsePrecedence(Precedence precedence);
+static ASTNode* parsePrecedence(Precedence precedence);
 
-static void number() {
-    emitConstant(newNumberValue(parser.previous.start, parser.previous.length));
+static ASTNode* number() {
+    return literalNode(parser.previous);
 }
 
-static void grouping() {
-    expression();
+static ASTNode* grouping() {
+    ASTNode* grouped = expression();
     consume(TOKEN_RIGHT_PAREN, "(Unclosed parentheses) Expected closing ')' after expression");
+    return grouped;
 }
 
-static void unaryPrefix() {
-    TokenType operatorType = parser.previous.type;
-    int line = parser.previous.line;
+static ASTNode* unaryPrefix() {
+    Token opToken = parser.previous;
 
-    parsePrecedence(PREC_UNARY);
+    ASTNode* operand = parsePrecedence(PREC_UNARY);
 
-    switch(operatorType) {
-        case TOKEN_MINUS:
-            emitByte(OP_NEGATE_INT, line);
-            break;
-        case TOKEN_BIT_NOT:
-            emitByte(OP_NOT_INT, line);
-            break;
-    }
+    return unaryNode(opToken, operand);
 }
 
-static void binary() {
-    TokenType operatorType = parser.previous.type;
-    int line = parser.previous.line;
-    ParseRule* rule = getRule(operatorType);
+static ASTNode* binary(ASTNode* left) {
+    Token opToken = parser.previous;
+    ParseRule* rule = getRule(opToken.type);
 
-    parsePrecedence((Precedence)(rule->precedence + 1));
+    ASTNode* right = parsePrecedence((Precedence)(rule->precedence + 1));
 
-    switch(operatorType) {
-        case TOKEN_BIT_AND:
-            emitByte(OP_AND_INT, line);
-            break;
-        case TOKEN_BIT_OR:
-            emitByte(OP_OR_INT, line);
-            break;
-        case TOKEN_BIT_XOR:
-            emitByte(OP_XOR_INT, line);
-            break;
-        case TOKEN_LEFT_SHIFT:
-            emitByte(OP_LEFT_SHIFT_INT, line);
-            break;
-        case TOKEN_RIGHT_SHIFT:
-            emitByte(OP_RIGHT_SHIFT_INT, line);
-            break;
-        case TOKEN_PLUS:
-            emitByte(OP_ADD_INT, line);
-            break;
-        case TOKEN_MINUS:
-            emitByte(OP_NEGATE_INT, line);
-            emitByte(OP_ADD_INT, line);
-            break;
-        case TOKEN_STAR:
-            emitByte(OP_MULTIPLY_INT, line);
-            break;
-        case TOKEN_SLASH:
-            emitByte(OP_DIVIDE_INT, line);
-            break;
-        case TOKEN_EXPONENT:
-            emitByte(OP_EXPONENTIATE_INT, line);
-            break;
-    }
+    return binaryNode(opToken, left, right);
 }
 
 ParseRule rules[] = {
-    [TOKEN_LEFT_PAREN] = ParseRule(grouping, NULL, PREC_PRIMARY),
-    [TOKEN_RIGHT_PAREN] = ParseRule(),
-    [TOKEN_LEFT_BRACKET] = ParseRule(),
-    [TOKEN_RIGHT_BRACKET] = ParseRule(),
-    [TOKEN_LEFT_BRACE] = ParseRule(),
-    [TOKEN_RIGHT_BRACE] = ParseRule(),
-    [TOKEN_COMMA] = ParseRule(),
-    [TOKEN_DOT] = ParseRule(),
-    [TOKEN_BIT_NOT] = ParseRule(unaryPrefix, NULL, PREC_UNARY),
-    [TOKEN_COLON] = ParseRule(),
-    [TOKEN_NEW_LINE] = ParseRule(),
-    [TOKEN_EQUAL] = ParseRule(),
-    [TOKEN_EQUAL_EQUAL] = ParseRule(),
-    [TOKEN_NOT] = ParseRule(),
-    [TOKEN_NOT_EQUAL] = ParseRule(),
-    [TOKEN_LESS] = ParseRule(),
-    [TOKEN_LESS_EQUAL] = ParseRule(),
-    [TOKEN_LEFT_SHIFT] = ParseRule(NULL, binary, PREC_BITWISE),
-    [TOKEN_LEFT_SHIFT_EQUAL] = ParseRule(),
-    [TOKEN_GREATER] = ParseRule(),
-    [TOKEN_GREATER_EQUAL] = ParseRule(),
-    [TOKEN_RIGHT_SHIFT] = ParseRule(NULL, binary, PREC_BITWISE),
-    [TOKEN_RIGHT_SHIFT_EQUAL] = ParseRule(),
-    [TOKEN_PLUS] = ParseRule(NULL, binary, PREC_TERM),
-    [TOKEN_PLUS_EQUAL] = ParseRule(),
-    [TOKEN_INCREMENT] = ParseRule(),
-    [TOKEN_MINUS] = ParseRule(unaryPrefix, binary, PREC_TERM),
-    [TOKEN_MINUS_EQUAL] = ParseRule(),
-    [TOKEN_DECREMENT] = ParseRule(),
-    [TOKEN_STAR] = ParseRule(NULL, binary, PREC_FACTOR),
-    [TOKEN_STAR_EQUAL] = ParseRule(),
-    [TOKEN_EXPONENT] = ParseRule(NULL, binary, PREC_FACTOR),
-    [TOKEN_EXPONENT_EQUAL] = ParseRule(),
-    [TOKEN_SLASH] = ParseRule(NULL, binary, PREC_FACTOR),
-    [TOKEN_SLASH_EQUAL] = ParseRule(),
-    [TOKEN_BIT_AND] = ParseRule(NULL, binary, PREC_BITWISE),
-    [TOKEN_BIT_AND_EQUAL] = ParseRule(),
-    [TOKEN_AND] = ParseRule(),
-    [TOKEN_AND_EQUAL] = ParseRule(),
-    [TOKEN_BIT_OR] = ParseRule(NULL, binary, PREC_BITWISE),
-    [TOKEN_BIT_OR_EQUAL] = ParseRule(),
-    [TOKEN_OR] = ParseRule(),
-    [TOKEN_OR_EQUAL] = ParseRule(),
-    [TOKEN_BIT_XOR] = ParseRule(NULL, binary, PREC_BITWISE),
-    [TOKEN_BIT_XOR_EQUAL] = ParseRule(),
-    [TOKEN_XOR] = ParseRule(),
-    [TOKEN_XOR_EQUAL] = ParseRule(),
-    [TOKEN_IDENTIFIER] = ParseRule(),
-    [TOKEN_NUMBER] = ParseRule(number, NULL, PREC_PRIMARY),
-    [TOKEN_STRING] = ParseRule(),
-    [TOKEN_TRUE] = ParseRule(),
-    [TOKEN_FALSE] = ParseRule(),
-    [TOKEN_NULL] = ParseRule(),
-    [TOKEN_IS] = ParseRule(),
-    [TOKEN_PRINT] = ParseRule(),
-    [TOKEN_RETURN] = ParseRule(),
-    [TOKEN_SUPER] = ParseRule(),
-    [TOKEN_PASS] = ParseRule(),
-    [TOKEN_END] = ParseRule(),
-    [TOKEN_BREAK] = ParseRule(),
-    [TOKEN_CONTINUE] = ParseRule(),
-    [TOKEN_IF] = ParseRule(),
-    [TOKEN_ELIF] = ParseRule(),
-    [TOKEN_ELSE] = ParseRule(),
-    [TOKEN_SWITCH] = ParseRule(),
-    [TOKEN_FOR] = ParseRule(),
-    [TOKEN_WHILE] = ParseRule(),
-    [TOKEN_CLASS] = ParseRule(),
-    [TOKEN_STRUCT] = ParseRule(),
-    [TOKEN_ERROR] = ParseRule(),
-    [TOKEN_EOF] = ParseRule(),
+    [TOKEN_LEFT_PAREN] = {grouping, NULL, PREC_PRIMARY},
+    [TOKEN_RIGHT_PAREN] = {},
+    [TOKEN_LEFT_BRACKET] = {},
+    [TOKEN_RIGHT_BRACKET] = {},
+    [TOKEN_LEFT_BRACE] = {},
+    [TOKEN_RIGHT_BRACE] = {},
+    [TOKEN_COMMA] = {},
+    [TOKEN_DOT] = {},
+    [TOKEN_BIT_NOT] = {unaryPrefix, NULL, PREC_UNARY},
+    [TOKEN_COLON] = {},
+    [TOKEN_NEW_LINE] = {},
+    [TOKEN_EQUAL] = {},
+    [TOKEN_EQUAL_EQUAL] = {},
+    [TOKEN_NOT] = {},
+    [TOKEN_NOT_EQUAL] = {},
+    [TOKEN_LESS] = {},
+    [TOKEN_LESS_EQUAL] = {},
+    [TOKEN_LEFT_SHIFT] = {NULL, binary, PREC_BITWISE},
+    [TOKEN_LEFT_SHIFT_EQUAL] = {},
+    [TOKEN_GREATER] = {},
+    [TOKEN_GREATER_EQUAL] = {},
+    [TOKEN_RIGHT_SHIFT] = {NULL, binary, PREC_BITWISE},
+    [TOKEN_RIGHT_SHIFT_EQUAL] = {},
+    [TOKEN_PLUS] = {unaryPrefix, binary, PREC_TERM},
+    [TOKEN_PLUS_EQUAL] = {},
+    [TOKEN_INCREMENT] = {},
+    [TOKEN_MINUS] = {unaryPrefix, binary, PREC_TERM},
+    [TOKEN_MINUS_EQUAL] = {},
+    [TOKEN_DECREMENT] = {},
+    [TOKEN_STAR] = {NULL, binary, PREC_FACTOR},
+    [TOKEN_STAR_EQUAL] = {},
+    [TOKEN_EXPONENT] = {NULL, binary, PREC_EXP},
+    [TOKEN_EXPONENT_EQUAL] = {},
+    [TOKEN_SLASH] = {NULL, binary, PREC_FACTOR},
+    [TOKEN_SLASH_EQUAL] = {},
+    [TOKEN_BIT_AND] = {NULL, binary, PREC_BITWISE},
+    [TOKEN_BIT_AND_EQUAL] = {},
+    [TOKEN_AND] = {},
+    [TOKEN_AND_EQUAL] = {},
+    [TOKEN_BIT_OR] = {NULL, binary, PREC_BITWISE},
+    [TOKEN_BIT_OR_EQUAL] = {},
+    [TOKEN_OR] = {},
+    [TOKEN_OR_EQUAL] = {},
+    [TOKEN_BIT_XOR] = {NULL, binary, PREC_BITWISE},
+    [TOKEN_BIT_XOR_EQUAL] = {},
+    [TOKEN_XOR] = {},
+    [TOKEN_XOR_EQUAL] = {},
+    [TOKEN_IDENTIFIER] = {},
+    [TOKEN_NUMBER] = {number, NULL, PREC_PRIMARY},
+    [TOKEN_STRING] = {},
+    [TOKEN_TRUE] = {},
+    [TOKEN_FALSE] = {},
+    [TOKEN_NULL] = {},
+    [TOKEN_IS] = {},
+    [TOKEN_PRINT] = {},
+    [TOKEN_RETURN] = {},
+    [TOKEN_SUPER] = {},
+    [TOKEN_PASS] = {},
+    [TOKEN_END] = {},
+    [TOKEN_BREAK] = {},
+    [TOKEN_CONTINUE] = {},
+    [TOKEN_IF] = {},
+    [TOKEN_ELIF] = {},
+    [TOKEN_ELSE] = {},
+    [TOKEN_SWITCH] = {},
+    [TOKEN_FOR] = {},
+    [TOKEN_WHILE] = {},
+    [TOKEN_CLASS] = {},
+    [TOKEN_STRUCT] = {},
+    [TOKEN_ERROR] = {},
+    [TOKEN_EOF] = {},
 };
 
 static ParseRule* getRule(TokenType tokenType) {
     return &rules[tokenType];
 }
 
-static void parsePrecedence(Precedence precedence) {
+static ASTNode* parsePrecedence(Precedence precedence) {
     advance();
-    ParseFn prefixRule = getRule(parser.previous.type)->prefix;
+    PrefixParseFn prefixRule = getRule(parser.previous.type)->prefix;
     if(prefixRule == NULL) {
         error("Expression expected");
-        return;
+        return NULL;
     }
 
-    prefixRule();
+    ASTNode* left = prefixRule();
 
     while(precedence <= getRule(parser.current.type)->precedence) {
         advance();
-        ParseFn infixRule = getRule(parser.previous.type)->infix;
-        infixRule();
+        InfixParseFn infixRule = getRule(parser.previous.type)->infix;
+        left = infixRule(left);
+    }
+
+    return left;
+}
+
+static ASTNode* expression() {
+    return parsePrecedence(PREC_ASSIGNMENT);
+}
+
+static void compileExpression(ASTNode* expression);
+
+static void compileLiteral(ASTNode* expression) {
+    emitConstant(newNumberValue(expression->token.start), expression->token.line);
+}
+
+static void compileUnary(ASTNode* expression) {
+    compileExpression(expression->operand1);
+
+    switch(expression->token.type) {
+        case TOKEN_MINUS: {
+            emitByte(OP_NEGATE_INT, expression->token.line);
+            return;
+        }
+        case TOKEN_BIT_NOT: {
+            emitByte(OP_NOT_INT, expression->token.line);
+            return;
+        }
     }
 }
 
-static void expression() {
-    parsePrecedence(PREC_ASSIGNMENT);
+static void compileBinary(ASTNode* expression) {
+    compileExpression(expression->operand1);
+    compileExpression(expression->operand2);
+
+    switch(expression->token.type) {
+        case TOKEN_BIT_AND: {
+            emitByte(OP_AND_INT, expression->token.line);
+            return;
+        }
+        case TOKEN_BIT_OR: {
+            emitByte(OP_OR_INT, expression->token.line);
+            return;
+        }
+        case TOKEN_BIT_XOR: {
+            emitByte(OP_XOR_INT, expression->token.line);
+            return;
+        }
+        case TOKEN_LEFT_SHIFT: {
+            emitByte(OP_LEFT_SHIFT_INT, expression->token.line);
+            return;
+        }
+        case TOKEN_RIGHT_SHIFT: {
+            emitByte(OP_RIGHT_SHIFT_INT, expression->token.line);
+            return;
+        }
+        case TOKEN_PLUS: {
+            emitByte(OP_ADD_INT, expression->token.line);
+            return;
+        }
+        case TOKEN_MINUS: {
+            emitByte(OP_NEGATE_INT, expression->token.line);
+            emitByte(OP_ADD_INT, expression->token.line);
+            return;
+        }
+        case TOKEN_STAR: {
+            emitByte(OP_MULTIPLY_INT, expression->token.line);
+            return;
+        }
+        case TOKEN_SLASH: {
+            emitByte(OP_DIVIDE_INT, expression->token.line);
+            return;
+        }
+        case TOKEN_EXPONENT: {
+            emitByte(OP_EXPONENTIATE_INT, expression->token.line);
+            return;
+        }
+    }
+}
+
+static void compileExpression(ASTNode* expression) {
+    switch(expression->nodeType) {
+        case AST_LITERAL: {
+            compileLiteral(expression);
+            return;
+        }
+        case AST_UNARY: {
+            compileUnary(expression);
+            return;
+        }
+        case AST_BINARY: {
+            compileBinary(expression);
+            return;
+        }
+    }
 }
 
 bool compile(const char* source, Chunk* chunk) {
@@ -292,7 +363,8 @@ bool compile(const char* source, Chunk* chunk) {
     currentChunk = chunk;
 
     advance();
-    expression();
+    ASTNode* tree = expression();
+    compileExpression(tree);
     consume(TOKEN_EOF, "Expected end of expression.");
     endCompile();
 
