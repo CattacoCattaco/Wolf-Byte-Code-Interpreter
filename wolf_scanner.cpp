@@ -5,6 +5,53 @@
 
 Scanner scanner = Scanner("");
 
+TokenType tokenAs = TOKEN_AS;
+TokenType tokenAnd = TOKEN_AND;
+TokenType tokenClass = TOKEN_CLASS;
+TokenType tokenElif = TOKEN_ELIF;
+TokenType tokenElse = TOKEN_ELSE;
+TokenType tokenEnd = TOKEN_END;
+TokenType tokenFalse = TOKEN_FALSE;
+TokenType tokenFor = TOKEN_FOR;
+TokenType tokenIf = TOKEN_IF;
+TokenType tokenIs = TOKEN_IS;
+TokenType tokenNull = TOKEN_NULL;
+TokenType tokenOr = TOKEN_OR;
+TokenType tokenPass = TOKEN_PASS;
+TokenType tokenPrint = TOKEN_PRINT;
+TokenType tokenReturn = TOKEN_RETURN;
+TokenType tokenStruct = TOKEN_STRUCT;
+TokenType tokenSuper = TOKEN_SUPER;
+TokenType tokenSwitch = TOKEN_SWITCH;
+TokenType tokenTrue = TOKEN_TRUE;
+TokenType tokenWhile = TOKEN_WHILE;
+TokenType tokenXor = TOKEN_XOR;
+
+void Scanner::initializeIdentifierMatcher() {
+    identifierMatcher = StringMatcher<TokenType>();
+    identifierMatcher.addString("as", &tokenAs);
+    identifierMatcher.addString("and", &tokenAnd);
+    identifierMatcher.addString("class", &tokenClass);
+    identifierMatcher.addString("elif", &tokenElif);
+    identifierMatcher.addString("else", &tokenElse);
+    identifierMatcher.addString("end", &tokenEnd);
+    identifierMatcher.addString("false", &tokenFalse);
+    identifierMatcher.addString("for", &tokenFor);
+    identifierMatcher.addString("if", &tokenIf);
+    identifierMatcher.addString("is", &tokenIs);
+    identifierMatcher.addString("null", &tokenNull);
+    identifierMatcher.addString("or", &tokenOr);
+    identifierMatcher.addString("pass", &tokenPass);
+    identifierMatcher.addString("print", &tokenPrint);
+    identifierMatcher.addString("return", &tokenReturn);
+    identifierMatcher.addString("struct", &tokenStruct);
+    identifierMatcher.addString("super", &tokenSuper);
+    identifierMatcher.addString("switch", &tokenSwitch);
+    identifierMatcher.addString("true", &tokenTrue);
+    identifierMatcher.addString("while", &tokenWhile);
+    identifierMatcher.addString("xor", &tokenXor);
+};
+
 Scanner& getScanner() {
     return scanner;
 }

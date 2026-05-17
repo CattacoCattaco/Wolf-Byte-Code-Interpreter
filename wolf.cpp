@@ -3,6 +3,7 @@
 #include <string.h>
 
 #include "wolf_common.h"
+#include "wolf_string_matcher.h"
 #include "wolf_chunk.h"
 #include "wolf_debugger.h"
 #include "wolf_value.h"

@@ -2,7 +2,7 @@
 #define wolf_chunk_h
 
 #include "wolf_common.h"
-#include "resizable_array.h"
+#include "wolf_resizable_array.h"
 #include "wolf_value.h"
 
 typedef enum {
@@ -19,6 +19,7 @@ typedef enum {
     OP_XOR_BYTE,
     OP_LEFT_SHIFT_BYTE,
     OP_RIGHT_SHIFT_BYTE,
+    OP_PRINT_CHAR,
     OP_NOT_INT,
     OP_NEGATE_INT,
     OP_ADD_INT,
@@ -30,11 +31,25 @@ typedef enum {
     OP_XOR_INT,
     OP_LEFT_SHIFT_INT,
     OP_RIGHT_SHIFT_INT,
+    OP_PRINT_INT,
+    OP_NOT_FLOAT,
     OP_NEGATE_FLOAT,
     OP_ADD_FLOAT,
     OP_MULTIPLY_FLOAT,
     OP_DIVIDE_FLOAT,
     OP_EXPONENTIATE_FLOAT,
+    OP_AND_FLOAT,
+    OP_OR_FLOAT,
+    OP_XOR_FLOAT,
+    OP_LEFT_SHIFT_FLOAT,
+    OP_RIGHT_SHIFT_FLOAT,
+    OP_PRINT_FLOAT,
+    OP_CHAR_TO_INT,
+    OP_CHAR_TO_FLOAT,
+    OP_INT_TO_FLOAT,
+    OP_INT_TO_CHAR,
+    OP_FLOAT_TO_CHAR,
+    OP_FLOAT_TO_INT,
     OP_RETURN,
 } OpCode;
 

@@ -4,6 +4,7 @@
 #include <cstring>
 
 #include "wolf_common.h"
+#include "wolf_string_matcher.h"
 
 typedef enum {
     // Single character tokens
@@ -30,6 +31,7 @@ typedef enum {
     // Long tokens
     TOKEN_IDENTIFIER, TOKEN_NUMBER, TOKEN_STRING,
     // Keywords (That aren't also symbols)
+    TOKEN_AS,
     TOKEN_TRUE, TOKEN_FALSE,
     TOKEN_NULL,
     TOKEN_IS,
@@ -52,11 +54,15 @@ struct Scanner {
     const char* start;
     const char* current;
     int line;
+    StringMatcher<TokenType> identifierMatcher;
+
+    void initializeIdentifierMatcher();
 
     Scanner(const char* source) {
         start = source;
         current = source;
         line = 1;
+        initializeIdentifierMatcher();
     }
 
     bool isAtEnd() {
@@ -126,79 +132,12 @@ struct Scanner {
     }
 
     TokenType identifierType() {
-        switch(start[0]) {
-            case 'a': return checkKeyword(1, 2, "nd", TOKEN_AND);
-            case 'b': return checkKeyword(1, 4, "reak", TOKEN_BREAK);
-            case 'o': return checkKeyword(1, 1, "r", TOKEN_OR);
-            case 'r': return checkKeyword(1, 5, "eturn", TOKEN_RETURN);
-            case 't': return checkKeyword(1, 3, "rue", TOKEN_TRUE);
-            case 'x': return checkKeyword(1, 2, "or", TOKEN_XOR);
-            case 'w': return checkKeyword(1, 4, "hile", TOKEN_WHILE);
-            case 'e': {
-                if (current - start > 1) {
-                    switch(start[1]) {
-                        case 'n': return checkKeyword(2, 2, "nd", TOKEN_END);
-                        case 'l': {
-                            if (current - start > 2) {
-                                switch(start[2]) {
-                                    case 'i': return checkKeyword(3, 1, "f", TOKEN_ELIF);
-                                    case 's': return checkKeyword(3, 1, "e", TOKEN_ELSE);
-                                }
-                            }
-                            break;
-                        }
-                    }
-                }
-                break;
-            }
-            case 'f': {
-                if (current - start > 1) {
-                    switch(start[1]) {
-                        case 'a': return checkKeyword(2, 3, "lse", TOKEN_FALSE);
-                        case 'o': return checkKeyword(2, 1, "r", TOKEN_FOR);
-                    }
-                }
-                break;
-            }
-            case 'i': {
-                if (current - start == 2) {
-                    switch(start[1]) {
-                        case 'f': return TOKEN_IF;
-                        case 's': return TOKEN_IS;
-                    }
-                }
-                break;
-            }
-            case 'n': {
-                if (current - start > 1) {
-                    switch(start[1]) {
-                        case 'o': return checkKeyword(2, 1, "t", TOKEN_NOT);
-                        case 'u': return checkKeyword(2, 2, "ll", TOKEN_NULL);
-                    }
-                }
-                break;
-            }
-            case 'p': {
-                if (current - start > 1) {
-                    switch(start[1]) {
-                        case 'a': return checkKeyword(2, 2, "ss", TOKEN_PASS);
-                        case 'r': return checkKeyword(2, 3, "int", TOKEN_PRINT);
-                    }
-                }
-                break;
-            }
-            case 's': {
-                if (current - start > 1) {
-                    switch(start[1]) {
-                        case 't': return checkKeyword(2, 4, "ruct", TOKEN_STRUCT);
-                        case 'u': return checkKeyword(2, 3, "per", TOKEN_SUPER);
-                        case 'w': return checkKeyword(2, 4, "itch", TOKEN_SWITCH);
-                    }
-                }
-                break;
-            }
+        char* match = new char[current - start + 1];
+        for(int i = 0; i < current - start; i++) {
+            match[i] = start[i];
         }
-        return TOKEN_IDENTIFIER;
+        match[current - start] = '\0';
+        return identifierMatcher.checkResult(match, TOKEN_IDENTIFIER);
     }
 };
 

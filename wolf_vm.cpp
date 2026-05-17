@@ -1,6 +1,6 @@
 #include "wolf_common.h"
 #include "wolf_chunk.h"
-#include "resizable_array.h"
+#include "wolf_resizable_array.h"
 #include "wolf_debugger.h"
 #include "wolf_vm.h"
 #include "wolf_value.h"

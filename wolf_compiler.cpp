@@ -2,6 +2,7 @@
 #include <stdlib.h>
 
 #include "wolf_common.h"
+#include "wolf_string_matcher.h"
 #include "wolf_chunk.h"
 #include "wolf_compiler.h"
 #include "wolf_scanner.h"
@@ -12,6 +13,27 @@ ASTNode* literalNode(Token valueToken) {
         .token = valueToken,
         .operand1 = NULL,
         .operand2 = NULL,
+        .returnType = typeAny,
+    };
+}
+
+ASTNode* typeNode(Token identifierToken) {
+    return new ASTNode {
+        .nodeType = AST_TYPE,
+        .token = identifierToken,
+        .operand1 = NULL,
+        .operand2 = NULL,
+        .returnType = typeAny,
+    };
+}
+
+ASTNode* typeNode(Type type, Token token) {
+    return new ASTNode {
+        .nodeType = AST_TYPE,
+        .token = token,
+        .operand1 = NULL,
+        .operand2 = NULL,
+        .returnType = type,
     };
 }
 
@@ -21,6 +43,7 @@ ASTNode* unaryNode(Token opToken, ASTNode* operand) {
         .token = opToken,
         .operand1 = operand,
         .operand2 = NULL,
+        .returnType = typeAny,
     };
 }
 
@@ -30,6 +53,7 @@ ASTNode* binaryNode(Token opToken, ASTNode* left, ASTNode* right){
         .token = opToken,
         .operand1 = left,
         .operand2 = right,
+        .returnType = typeAny,
     };
 }
 
@@ -42,6 +66,7 @@ typedef enum {
     PREC_TERM, // + and -
     PREC_FACTOR, // * and /
     PREC_EXP, // **
+    PREC_CONVERSION, // as
     PREC_UNARY, // -, !, and ~
     PREC_CALL, // . and ()
     PREC_PRIMARY, // literals and grouping
@@ -61,10 +86,21 @@ struct Parser {
     Token previous;
     bool hadError;
     bool panicMode;
+    StringMatcher<Type> typeStringMatcher;
 
     Parser() {
         hadError = false;
         panicMode = false;
+        typeStringMatcher = StringMatcher<Type>();
+
+        typeStringMatcher.addString("any", &typeAny);
+        typeStringMatcher.addString("error", &typeError);
+        typeStringMatcher.addString("nullable", &typeNullable);
+        typeStringMatcher.addString("bool", &typeBool);
+        typeStringMatcher.addString("number", &typeNumber);
+        typeStringMatcher.addString("char", &typeChar);
+        typeStringMatcher.addString("int", &typeInt);
+        typeStringMatcher.addString("float", &typeFloat);
     }
 };
 
@@ -128,7 +164,17 @@ static void emitConstant(Value value, int line) {
     currentChunk->writeConstant(value, line);
 }
 
-static void endCompile() {
+static void endCompile(Type returnType) {
+    if(returnType == typeChar) {
+        emitByte(OP_PRINT_CHAR, 0);
+    }
+    else if(returnType == typeInt) {
+        emitByte(OP_PRINT_INT, 0);
+    }
+    else if(returnType == typeFloat) {
+        emitByte(OP_PRINT_FLOAT, 0);
+    }
+    
     emitReturn();
     #ifdef DEBUG_PRINT_CODE
         if (!parser.hadError) {
@@ -157,6 +203,16 @@ static ASTNode* unaryPrefix() {
     ASTNode* operand = parsePrecedence(PREC_UNARY);
 
     return unaryNode(opToken, operand);
+}
+
+static ASTNode* conversion(ASTNode* left) {
+    Token asToken = parser.previous;
+    
+    consume(TOKEN_IDENTIFIER, "Expected type after as.");
+
+    ASTNode* right = typeNode(parser.previous);
+
+    return binaryNode(asToken, left, right);
 }
 
 static ASTNode* binary(ASTNode* left) {
@@ -219,6 +275,7 @@ ParseRule rules[] = {
     [TOKEN_IDENTIFIER] = {},
     [TOKEN_NUMBER] = {number, NULL, PREC_PRIMARY},
     [TOKEN_STRING] = {},
+    [TOKEN_AS] = {NULL, conversion, PREC_CONVERSION},
     [TOKEN_TRUE] = {},
     [TOKEN_FALSE] = {},
     [TOKEN_NULL] = {},
@@ -269,6 +326,258 @@ static ASTNode* expression() {
     return parsePrecedence(PREC_ASSIGNMENT);
 }
 
+static Type typeCheckExpression(ASTNode* expression);
+
+static Type typeCheckLiteral(ASTNode* expression) {
+    switch(expression->token.type) {
+        case TOKEN_NUMBER: {
+            switch(newNumberValueAsNum(expression->token.start)[0]) {
+                case NUMBER_CHAR: return typeChar;
+                case NUMBER_INT: return typeInt;
+                case NUMBER_FLOAT: return typeFloat;
+                default: return typeError;
+            }
+        }
+    }
+
+    errorAt(&expression->token, "Unexpected literal expression. (Compiler malfunction!)");
+    return typeError;
+}
+
+static Type typeCheckUnary(ASTNode* expression) {
+    Type insideType = typeCheckExpression(expression->operand1);
+    if (insideType == typeError) return typeError;
+
+    switch(expression->token.type) {
+        case TOKEN_BIT_NOT:
+        case TOKEN_MINUS: {
+            if(insideType.isInstanceOf(typeNumber) || insideType == typeAny) {
+                return insideType;
+            }
+            
+            char* errorMessage;
+            strcpy(errorMessage, "Unexpected type: No definition of ");
+            switch(expression->token.type) {
+                case TOKEN_BIT_NOT: {
+                    strcpy(errorMessage, "~ operator");
+                    break;
+                }
+                case TOKEN_MINUS: {
+                    strcpy(errorMessage, "- operator");
+                    break;
+                }
+            }
+            strcpy(errorMessage, " for type ");
+            strcat(errorMessage, insideType.name);
+            strcat(errorMessage, ".");
+            errorAt(&expression->token, errorMessage);
+            return typeError;
+        }
+    }
+
+    errorAt(&expression->token, "Unexpected unary expression. (Compiler malfunction!)");
+    return typeError;
+}
+
+static Type typeCheckBinary(ASTNode* expression) {
+    Type leftType = typeCheckExpression(expression->operand1);
+    Type rightType = typeCheckExpression(expression->operand2);
+    
+    if (leftType == typeError) return typeError;
+    if (rightType == typeError) return typeError;
+
+    switch(expression->token.type) {
+        case TOKEN_BIT_AND:
+        case TOKEN_BIT_OR:
+        case TOKEN_BIT_XOR:
+        case TOKEN_PLUS:
+        case TOKEN_MINUS:
+        case TOKEN_STAR:
+        case TOKEN_SLASH:
+        case TOKEN_EXPONENT:
+        {
+            if(leftType == rightType && (leftType.isInstanceOf(typeNumber) || leftType == typeAny)) {
+                return leftType;
+            }
+
+            if(leftType.isInstanceOf(typeNumber) && rightType.isInstanceOf(typeNumber)) {
+                if(leftType == typeNumber || rightType == typeNumber) {
+                    return typeNumber;
+                }
+                
+                Type returnType = getSurperiorNumberType(leftType, rightType);
+
+                if(leftType != returnType) {
+                    Token fakeAs = Token();
+                    fakeAs.type = TOKEN_AS;
+                    fakeAs.line = expression->operand1->token.line;
+                    expression->operand1 = binaryNode(fakeAs, expression->operand1, 
+                            typeNode(returnType, fakeAs));
+                    expression->operand1->returnType = returnType;
+                }
+                else {
+                    Token fakeAs = Token();
+                    fakeAs.type = TOKEN_AS;
+                    fakeAs.line = expression->operand2->token.line;
+                    expression->operand2 = binaryNode(fakeAs, expression->operand2, 
+                            typeNode(returnType, fakeAs));
+                    expression->operand2->returnType = returnType;
+                }
+
+                return returnType;
+            }
+
+            if(leftType.couldBeInstanceOf(typeNumber) && rightType.couldBeInstanceOf(typeNumber)) {
+                return typeAny;
+            }
+
+            char* errorMessage;
+            strcpy(errorMessage, "Unexpected type: No definition of ");
+            switch(expression->token.type) {
+                case TOKEN_BIT_AND: {
+                    strcpy(errorMessage, "& operator");
+                    break;
+                }
+                case TOKEN_BIT_OR: {
+                    strcpy(errorMessage, "| operator");
+                    break;
+                }
+                case TOKEN_BIT_XOR: {
+                    strcpy(errorMessage, "^ operator");
+                    break;
+                }
+                case TOKEN_PLUS: {
+                    strcpy(errorMessage, "+ operator");
+                    break;
+                }
+                case TOKEN_MINUS: {
+                    strcpy(errorMessage, "- operator");
+                    break;
+                }
+                case TOKEN_STAR: {
+                    strcpy(errorMessage, "* operator");
+                    break;
+                }
+                case TOKEN_SLASH: {
+                    strcpy(errorMessage, "/ operator");
+                    break;
+                }
+                case TOKEN_EXPONENT: {
+                    strcpy(errorMessage, "** operator");
+                    break;
+                }
+            }
+            strcpy(errorMessage, " for types ");
+            strcat(errorMessage, leftType.name);
+            strcpy(errorMessage, " and ");
+            strcat(errorMessage, rightType.name);
+            strcat(errorMessage, ".");
+            errorAt(&expression->token, errorMessage);
+
+            return typeError;
+        }
+        case TOKEN_LEFT_SHIFT:
+        case TOKEN_RIGHT_SHIFT: {
+            const char* operatorName;
+            switch(expression->token.type) {
+                case TOKEN_LEFT_SHIFT: {
+                    operatorName = "<< operator";
+                    break;
+                }
+                case TOKEN_RIGHT_SHIFT: {
+                    operatorName = ">> operator";
+                    break;
+                }
+            }
+
+            if(leftType.isInstanceOf(typeNumber)) {
+                if(!rightType.couldBeInstanceOf(typeNumber)) {
+                    char* errorMessage;
+                    strcpy(errorMessage, "Unexpected type: No definition of ");
+                    strcpy(errorMessage, operatorName);
+                    strcpy(errorMessage, " for types ");
+                    strcat(errorMessage, leftType.name);
+                    strcpy(errorMessage, " and ");
+                    strcat(errorMessage, rightType.name);
+                    strcat(errorMessage, ".");
+                    errorAt(&expression->token, errorMessage);
+
+                    return typeError;
+                }
+
+                if(leftType == typeFloat || leftType == typeNumber) {
+                    Token fakeAs = Token();
+                    fakeAs.type = TOKEN_AS;
+                    fakeAs.line = expression->operand2->token.line;
+                    expression->operand2 = binaryNode(fakeAs, expression->operand2, 
+                            typeNode(typeChar, fakeAs));
+                    expression->operand2->returnType = typeChar;
+
+                    return leftType;
+                }
+
+                if(rightType != leftType) {
+                    Token fakeAs = Token();
+                    fakeAs.type = TOKEN_AS;
+                    fakeAs.line = expression->operand2->token.line;
+                    expression->operand2 = binaryNode(fakeAs, expression->operand2, 
+                            typeNode(leftType, fakeAs));
+                    expression->operand2->returnType = leftType;
+
+                    return leftType;
+                }
+
+                return leftType;
+            }
+
+            if(leftType.couldBeInstanceOf(typeNumber)) return leftType;
+
+            char* errorMessage;
+            strcpy(errorMessage, "Unexpected type: No definition of ");
+            strcpy(errorMessage, operatorName);
+            strcpy(errorMessage, " for types ");
+            strcat(errorMessage, leftType.name);
+            strcpy(errorMessage, " and ");
+            strcat(errorMessage, rightType.name);
+            strcat(errorMessage, ".");
+            errorAt(&expression->token, errorMessage);
+
+            return typeError;
+        }
+        case TOKEN_AS: {
+            return rightType;
+        }
+    }
+
+    errorAt(&expression->token, "Unexpected binary expression. (Compiler malfunction!)");
+    return typeError;
+}
+
+static Type typeCheckExpression(ASTNode* expression) {
+    switch(expression->nodeType) {
+        case AST_LITERAL: {
+            expression->returnType = typeCheckLiteral(expression);
+            return expression->returnType;
+        }
+        case AST_TYPE: {
+            expression->returnType = parser.typeStringMatcher.checkResult(
+                    expression->token.start, typeError);
+            return expression->returnType;
+        }
+        case AST_UNARY: {
+            expression->returnType = typeCheckUnary(expression);
+            return expression->returnType;
+        }
+        case AST_BINARY: {
+            expression->returnType = typeCheckBinary(expression);
+            return expression->returnType;
+        }
+    }
+
+    errorAt(&expression->token, "Unexpected expression. (Compiler malfunction!)");
+    return typeError;
+}
+
 static void compileExpression(ASTNode* expression);
 
 static void compileLiteral(ASTNode* expression) {
@@ -294,46 +603,128 @@ static void compileBinary(ASTNode* expression) {
     compileExpression(expression->operand1);
     compileExpression(expression->operand2);
 
+    Type returnType = expression->returnType;
+    int line = expression->token.line;
+
     switch(expression->token.type) {
         case TOKEN_BIT_AND: {
-            emitByte(OP_AND_INT, expression->token.line);
+            if(returnType == typeChar) emitByte(OP_AND_BYTE, line);
+            else if(returnType == typeInt) emitByte(OP_AND_INT, line);
+            else if(returnType == typeFloat) emitByte(OP_AND_FLOAT, line);
+            else printf("Failed to find type for bit and!\n");
             return;
         }
         case TOKEN_BIT_OR: {
-            emitByte(OP_OR_INT, expression->token.line);
+            if(returnType == typeChar) emitByte(OP_OR_BYTE, line);
+            else if(returnType == typeInt) emitByte(OP_OR_INT, line);
+            else if(returnType == typeFloat) emitByte(OP_OR_FLOAT, line);
+            else printf("Failed to find type for bit or!\n");
             return;
         }
         case TOKEN_BIT_XOR: {
-            emitByte(OP_XOR_INT, expression->token.line);
+            if(returnType == typeChar) emitByte(OP_XOR_BYTE, line);
+            else if(returnType == typeInt) emitByte(OP_XOR_INT, line);
+            else if(returnType == typeFloat) emitByte(OP_XOR_FLOAT, line);
+            else printf("Failed to find type for bit xor!\n");
             return;
         }
         case TOKEN_LEFT_SHIFT: {
-            emitByte(OP_LEFT_SHIFT_INT, expression->token.line);
+            if(returnType == typeChar) emitByte(OP_LEFT_SHIFT_BYTE, line);
+            else if(returnType == typeInt) emitByte(OP_LEFT_SHIFT_INT, line);
+            else if(returnType == typeFloat) emitByte(OP_LEFT_SHIFT_FLOAT, line);
+            else printf("Failed to find type for left shift!\n");
             return;
         }
         case TOKEN_RIGHT_SHIFT: {
-            emitByte(OP_RIGHT_SHIFT_INT, expression->token.line);
+            if(returnType == typeChar) emitByte(OP_RIGHT_SHIFT_BYTE, line);
+            else if(returnType == typeInt) emitByte(OP_RIGHT_SHIFT_INT, line);
+            else if(returnType == typeFloat) emitByte(OP_RIGHT_SHIFT_FLOAT, line);
+            else printf("Failed to find type for right shift!\n");
             return;
         }
         case TOKEN_PLUS: {
-            emitByte(OP_ADD_INT, expression->token.line);
+            if(returnType == typeChar) emitByte(OP_ADD_CHAR, line);
+            else if(returnType == typeInt) emitByte(OP_ADD_INT, line);
+            else if(returnType == typeFloat) emitByte(OP_ADD_FLOAT, line);
+            else printf("Failed to find type for plus!\n");
             return;
         }
         case TOKEN_MINUS: {
-            emitByte(OP_NEGATE_INT, expression->token.line);
-            emitByte(OP_ADD_INT, expression->token.line);
+            if(returnType == typeChar) {
+                emitByte(OP_NEGATE_CHAR, line);
+                emitByte(OP_ADD_CHAR, line);
+            }
+            else if(returnType == typeInt) {
+                emitByte(OP_NEGATE_INT, line);
+                emitByte(OP_ADD_INT, line);
+            }
+            else if(returnType == typeFloat) {
+                emitByte(OP_NEGATE_FLOAT, line);
+                emitByte(OP_ADD_FLOAT, line);
+            }
+            else printf("Failed to find type for minus!\n");
             return;
         }
         case TOKEN_STAR: {
-            emitByte(OP_MULTIPLY_INT, expression->token.line);
+            printf("Multiplication of type ");
+            printf(returnType.name);
+            printf(".\n");
+            if(returnType == typeChar) emitByte(OP_MULTIPLY_CHAR, line);
+            else if(returnType == typeInt) emitByte(OP_MULTIPLY_INT, line);
+            else if(returnType == typeFloat) emitByte(OP_MULTIPLY_FLOAT, line);
+            else printf("Failed to find type for multiplication!\n");
             return;
         }
         case TOKEN_SLASH: {
-            emitByte(OP_DIVIDE_INT, expression->token.line);
+            if(returnType == typeChar) emitByte(OP_DIVIDE_CHAR, line);
+            else if(returnType == typeInt) emitByte(OP_DIVIDE_INT, line);
+            else if(returnType == typeFloat) emitByte(OP_DIVIDE_FLOAT, line);
+            else printf("Failed to find type for division!\n");
             return;
         }
         case TOKEN_EXPONENT: {
-            emitByte(OP_EXPONENTIATE_INT, expression->token.line);
+            if(returnType == typeChar) emitByte(OP_EXPONENTIATE_CHAR, line);
+            else if(returnType == typeInt) emitByte(OP_EXPONENTIATE_INT, line);
+            else if(returnType == typeFloat) emitByte(OP_EXPONENTIATE_FLOAT, line);
+            else printf("Failed to find type for exponentiation!\n");
+            return;
+        }
+        case TOKEN_AS: {
+            Type startType = expression->operand1->returnType;
+            int line = expression->token.line;
+
+            if(startType == returnType) {
+                return;
+            }
+
+            if(startType == typeChar) {
+                if(returnType == typeInt) {
+                    emitByte(OP_CHAR_TO_INT, line);
+                }
+                else if(returnType == typeFloat) {
+                    emitByte(OP_CHAR_TO_FLOAT, line);
+                }
+                return;
+            }
+            if(startType == typeInt) {
+                if(returnType == typeChar) {
+                    emitByte(OP_INT_TO_CHAR, line);
+                }
+                else if(returnType == typeFloat) {
+                    emitByte(OP_INT_TO_FLOAT, line);
+                }
+                return;
+            }
+            if(startType == typeFloat) {
+                if(returnType == typeChar) {
+                    emitByte(OP_FLOAT_TO_CHAR, line);
+                }
+                else if(returnType == typeInt) {
+                    emitByte(OP_FLOAT_TO_INT, line);
+                }
+                return;
+            }
+            printf("Failed to find type for as!\n");
             return;
         }
     }
@@ -364,9 +755,10 @@ bool compile(const char* source, Chunk* chunk) {
 
     advance();
     ASTNode* tree = expression();
+    Type returnType = typeCheckExpression(tree);
     compileExpression(tree);
     consume(TOKEN_EOF, "Expected end of expression.");
-    endCompile();
+    endCompile(returnType);
 
     return !parser.hadError;
 }

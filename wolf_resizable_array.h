@@ -1,5 +1,5 @@
-#ifndef resizable_array_h
-#define resizable_array_h
+#ifndef wolf_resizable_array_h
+#define wolf_resizable_array_h
 
 #include "wolf_memory_manager.h"
 

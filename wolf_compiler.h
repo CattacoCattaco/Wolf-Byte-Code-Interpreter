@@ -7,6 +7,7 @@
 
 typedef enum {
     AST_LITERAL,
+    AST_TYPE,
     AST_UNARY,
     AST_BINARY,
 } ASTNodeType;
@@ -16,11 +17,13 @@ struct ASTNode {
     Token token;
     ASTNode* operand1;
     ASTNode* operand2;
+    Type returnType;
 };
 
-ASTNode literalNode(Value value);
-ASTNode unaryNode(ASTNode* operand);
-ASTNode binaryNode(ASTNode* left, ASTNode* right);
+ASTNode* literalNode(Token valueToken);
+ASTNode* typeNode(Token identifierToken);
+ASTNode* unaryNode(Token opToken, ASTNode* operand);
+ASTNode* binaryNode(Token opToken, ASTNode* left, ASTNode* right);
 
 bool compile(const char* source, Chunk* chunk);
 

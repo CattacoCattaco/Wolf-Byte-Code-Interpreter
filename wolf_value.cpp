@@ -5,12 +5,6 @@
 #include "wolf_value.h"
 #include "wolf_memory_manager.h"
 
-typedef enum {
-    NUMBER_CHAR,
-    NUMBER_INT,
-    NUMBER_FLOAT,
-} NumberType;
-
 uint8_t emptyByte = 0;
 uint8_t trueByte = 0;
 
@@ -18,36 +12,49 @@ uint8_t defaultInt[8] = {0, 0, 0, 0, 0, 0, 0, 0};
 uint8_t defaultFloat[4] = {0, 0, 0, 0};
 
 Type typeAny = {
+    .name = "any",
     .inherits = NULL,
     .defaultValue = &emptyByte,
 };
 
+Type typeError = {
+    .name = "error",
+    .inherits = &typeAny,
+    .defaultValue = &emptyByte,
+};
+
 Type typeNullable = {
+    .name = "nullable",
     .inherits = &typeAny,
     .defaultValue = &emptyByte,
 };
 
 Type typeBool = {
+    .name = "bool",
     .inherits = &typeAny,
     .defaultValue = &emptyByte,
 };
 
 Type typeNumber = {
+    .name = "num",
     .inherits = &typeAny,
     .defaultValue = &emptyByte,
 };
 
 Type typeChar = {
+    .name = "char",
     .inherits = &typeNumber,
     .defaultValue = &emptyByte,
 };
 
 Type typeInt = {
+    .name = "int",
     .inherits = &typeNumber,
     .defaultValue = defaultInt,
 };
 
 Type typeFloat = {
+    .name = "float",
     .inherits = &typeNumber,
     .defaultValue = defaultFloat,
 };
@@ -71,32 +78,43 @@ Value newNumberValue(const char* source) {
     }
 }
 
-Value newNumberValue(Value subtypeValue) {
-    Value numberValue;
-    switch(sizeof(subtypeValue)) {
-        case 1: {
-            numberValue = (Value)reallocate(numberValue, 1, size_t(2));
-            numberValue[0] = NUMBER_CHAR;
-            numberValue[1] = subtypeValue[0];
-            return numberValue;
-        }
-        case 4: {
-            numberValue = (Value)reallocate(numberValue, 4, size_t(5));
-            numberValue[0] = NUMBER_FLOAT;
-            for(int i = 0; i < 4; i++) {
-                numberValue[i] = subtypeValue[i + 1];
-            }
-            return numberValue;
-        }
-        case 8: {
-            numberValue = (Value)reallocate(numberValue, 8, size_t(9));
-            numberValue[0] = NUMBER_INT;
-            for(int i = 0; i < 8; i++) {
-                numberValue[i] = subtypeValue[i + 1];
-            }
-            return numberValue;
-        }
+Value newNumberValueAsNum(const char* source) {
+    if(strstr(source, ".") == NULL) {
+        Value intValue = newIntValue(_strtoi64(source, NULL, 10));
+        return newNumberValueFromInt(intValue);
     }
+    else {
+        Value floatValue = newFloatValue(strtof(source, NULL));
+        return newNumberValueFromFloat(floatValue);
+    }
+}
+
+Value newNumberValueFromChar(Value charValue) {
+    Value numberValue;
+    numberValue = (Value)malloc(2);
+    numberValue[0] = NUMBER_CHAR;
+    numberValue[1] = charValue[0];
+    return numberValue;
+}
+
+Value newNumberValueFromInt(Value intValue) {
+    Value numberValue;
+    numberValue = (Value)malloc(9);
+    numberValue[0] = NUMBER_INT;
+    for(int i = 0; i < 8; i++) {
+        numberValue[i + 1] = intValue[i];
+    }
+    return numberValue;
+}
+
+Value newNumberValueFromFloat(Value floatValue) {
+    Value numberValue;
+    numberValue = (Value)malloc(5);
+    numberValue[0] = NUMBER_FLOAT;
+    for(int i = 0; i < 4; i++) {
+        numberValue[i + 1] = floatValue[i];
+    }
+    return numberValue;
 }
 
 Value newCharValue(char amount) {
@@ -136,6 +154,20 @@ float getFloat(Value value) {
     return number;
 }
 
+void printChar(Value value) {
+    printf("%d", getChar(value));
+}
+
 void printInt(Value value) {
     printf("%d", getInt(value));
+}
+
+void printFloat(Value value) {
+    printf("%f", getFloat(value));
+}
+
+Type getSurperiorNumberType(Type a, Type b) {
+    if(a == typeFloat or b == typeFloat) return typeFloat;
+    if(a == typeInt or b == typeInt) return typeInt;
+    return typeChar;
 }

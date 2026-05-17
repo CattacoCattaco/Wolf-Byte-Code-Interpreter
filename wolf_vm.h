@@ -7,7 +7,7 @@
 #include "wolf_common.h"
 #include "wolf_math.h"
 #include "wolf_chunk.h"
-#include "resizable_array.h"
+#include "wolf_resizable_array.h"
 #include "wolf_debugger.h"
 #include "wolf_value.h"
 #include "wolf_compiler.h"
@@ -39,7 +39,7 @@ struct VM {
                 printf("          ");
                 for (int i = 0; i < stack.count; i++) {
                     printf("[ ");
-                    printInt(stack[i]);
+                    printFloat(stack[i]);
                     printf(" ]");
                 }
                 printf("\n");
@@ -49,8 +49,6 @@ struct VM {
             uint8_t instruction;
             switch (instruction = readByte()) {
                 case OP_RETURN: {
-                    printInt(stack.pop());
-                    printf("\n");
                     return INTERPRET_OK;
                 }
                 case OP_CONSTANT: {
@@ -62,6 +60,75 @@ struct VM {
                     Value constant = readConstantLong();
                     stack.append(constant);
                     break;
+                }
+                case OP_NEGATE_CHAR: {
+                    Value a = stack[-1];
+                    stack[-1] = newCharValue(-getChar(a));
+                    break;
+                }
+                case OP_NOT_BYTE: {
+                    Value a = stack[-1];
+                    stack[-1] = newCharValue(~getChar(a));
+                    break;
+                }
+                case OP_ADD_CHAR: {
+                    Value b = stack.pop();
+                    Value a = stack[-1];
+                    stack[-1] = newCharValue(getChar(a) + getChar(b));
+                    break;
+                }
+                case OP_MULTIPLY_CHAR: {
+                    Value b = stack.pop();
+                    Value a = stack[-1];
+                    stack[-1] = newCharValue(getChar(a) * getChar(b));
+                    break;
+                }
+                case OP_DIVIDE_CHAR: {
+                    Value b = stack.pop();
+                    Value a = stack[-1];
+                    stack[-1] = newCharValue(getChar(a) / getChar(b));
+                    break;
+                }
+                case OP_EXPONENTIATE_CHAR: {
+                    Value b = stack.pop();
+                    Value a = stack[-1];
+                    stack[-1] = newCharValue(pow(getChar(a), getChar(b)));
+                    break;
+                }
+                case OP_AND_BYTE: {
+                    Value b = stack.pop();
+                    Value a = stack[-1];
+                    stack[-1] = newCharValue(getChar(a) & getChar(b));
+                    break;
+                }
+                case OP_OR_BYTE: {
+                    Value b = stack.pop();
+                    Value a = stack[-1];
+                    stack[-1] = newCharValue(getChar(a) | getChar(b));
+                    break;
+                }
+                case OP_XOR_BYTE: {
+                    Value b = stack.pop();
+                    Value a = stack[-1];
+                    stack[-1] = newCharValue(getChar(a) ^ getChar(b));
+                    break;
+                }
+                case OP_LEFT_SHIFT_BYTE: {
+                    Value b = stack.pop();
+                    Value a = stack[-1];
+                    stack[-1] = newCharValue(getChar(a) << getChar(b));
+                    break;
+                }
+                case OP_RIGHT_SHIFT_BYTE: {
+                    Value b = stack.pop();
+                    Value a = stack[-1];
+                    stack[-1] = newCharValue(getChar(a) >> getChar(b));
+                    break;
+                }
+                case OP_PRINT_CHAR: {
+                    printChar(stack.pop());
+                    printf("\n");
+                    return INTERPRET_OK;
                 }
                 case OP_NEGATE_INT: {
                     Value a = stack[-1];
@@ -126,6 +193,126 @@ struct VM {
                     Value a = stack[-1];
                     stack[-1] = newIntValue(getInt(a) >> getInt(b));
                     break;
+                }
+                case OP_PRINT_INT: {
+                    printInt(stack.pop());
+                    printf("\n");
+                    return INTERPRET_OK;
+                }
+                case OP_NEGATE_FLOAT: {
+                    Value a = stack[-1];
+                    stack[-1] = newFloatValue(-getFloat(a));
+                    break;
+                }
+                case OP_NOT_FLOAT: {
+                    uint32_t* result;
+                    memcpy(result, stack[-1], 4);
+                    uint32_t negated = ~*result;
+                    result = &negated;
+                    memcpy(stack[-1], result, 4);
+                    break;
+                }
+                case OP_ADD_FLOAT: {
+                    Value b = stack.pop();
+                    Value a = stack[-1];
+                    stack[-1] = newFloatValue(getFloat(a) + getFloat(b));
+                    break;
+                }
+                case OP_MULTIPLY_FLOAT: {
+                    Value b = stack.pop();
+                    Value a = stack[-1];
+                    stack[-1] = newFloatValue(getFloat(a) * getFloat(b));
+                    break;
+                }
+                case OP_DIVIDE_FLOAT: {
+                    Value b = stack.pop();
+                    Value a = stack[-1];
+                    stack[-1] = newFloatValue(getFloat(a) / getFloat(b));
+                    break;
+                }
+                case OP_EXPONENTIATE_FLOAT: {
+                    Value b = stack.pop();
+                    Value a = stack[-1];
+                    stack[-1] = newFloatValue(pow(getFloat(a), getFloat(b)));
+                    break;
+                }
+                case OP_AND_FLOAT: {
+                    uint32_t* b;
+                    memcpy(b, stack.pop(), 4);
+                    uint32_t* a;
+                    memcpy(a, stack[-1], 4);
+                    uint32_t anded = *a & *b;
+                    memcpy(stack[-1], &anded, 4);
+                    break;
+                }
+                case OP_OR_FLOAT: {
+                    uint32_t* b;
+                    memcpy(b, stack.pop(), 4);
+                    uint32_t* a;
+                    memcpy(a, stack[-1], 4);
+                    uint32_t ored = *a | *b;
+                    memcpy(stack[-1], &ored, 4);
+                    break;
+                }
+                case OP_XOR_FLOAT: {
+                    uint32_t* b;
+                    memcpy(b, stack.pop(), 4);
+                    uint32_t* a;
+                    memcpy(a, stack[-1], 4);
+                    uint32_t xored = *a ^ *b;
+                    memcpy(stack[-1], &xored, 4);
+                    break;
+                }
+                case OP_LEFT_SHIFT_FLOAT: {
+                    char b = getChar(stack.pop());
+                    uint32_t* a;
+                    memcpy(a, stack[-1], 4);
+                    uint32_t shifted = *a << b;
+                    memcpy(stack[-1], &shifted, 4);
+                    break;
+                }
+                case OP_RIGHT_SHIFT_FLOAT: {
+                    char b = getChar(stack.pop());
+                    uint32_t* a;
+                    memcpy(a, stack[-1], 4);
+                    uint32_t shifted = *a >> b;
+                    memcpy(stack[-1], &shifted, 4);
+                    break;
+                }
+                case OP_CHAR_TO_INT: {
+                    char old = getChar(stack[-1]);
+                    stack[-1] = newIntValue(static_cast<int64_t>(old));
+                    break;
+                }
+                case OP_CHAR_TO_FLOAT: {
+                    char old = getChar(stack[-1]);
+                    stack[-1] = newFloatValue(static_cast<float>(old));
+                    break;
+                }
+                case OP_INT_TO_FLOAT: {
+                    int64_t old = getInt(stack[-1]);
+                    stack[-1] = newFloatValue(static_cast<float>(old));
+                    break;
+                }
+                case OP_INT_TO_CHAR: {
+                    int64_t old = getInt(stack[-1]);
+                    stack[-1] = newCharValue(static_cast<char>(old));
+                    break;
+                }
+                case OP_FLOAT_TO_CHAR: {
+                    float old = getFloat(stack[-1]);
+                    stack[-1] = newCharValue(static_cast<char>(old));
+                    break;
+                }
+                case OP_FLOAT_TO_INT: {
+                    float old = getFloat(stack[-1]);
+                    stack[-1] = newFloatValue(static_cast<int64_t>(old));
+                    break;
+                }
+                case OP_PRINT_FLOAT: {
+                    printFloat(stack.pop());
+                    printf("\n");
+                    return INTERPRET_OK;
                 }
             }
         }
