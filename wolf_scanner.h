@@ -160,6 +160,95 @@ struct Token {
         length = scanner.current - scanner.start;
         line = scanner.line;
     }
+
+    char* asString() {
+        switch(type) {
+            case TOKEN_LEFT_PAREN: return new char[2]{'(', '\0'};
+            case TOKEN_RIGHT_PAREN: return new char[2]{')', '\0'};
+            case TOKEN_LEFT_BRACKET: return new char[2]{'[', '\0'};
+            case TOKEN_RIGHT_BRACKET: return new char[2]{']', '\0'};
+            case TOKEN_LEFT_BRACE: return new char[2]{'{', '\0'};
+            case TOKEN_RIGHT_BRACE: return new char[2]{'}', '\0'};
+            case TOKEN_COMMA: return new char[2]{',', '\0'};
+            case TOKEN_DOT: return new char[2]{'.', '\0'};
+            case TOKEN_BIT_NOT: return new char[2]{'~', '\0'};
+            case TOKEN_COLON: return new char[2]{':', '\0'};
+            case TOKEN_NEW_LINE: return new char[3]{'\\', 'n', '\0'};
+            case TOKEN_EQUAL: return new char[2]{'=', '\0'};
+            case TOKEN_EQUAL_EQUAL: return new char[3]{'=', '=', '\0'};
+            case TOKEN_NOT: return new char[2]{'!', '\0'};
+            case TOKEN_NOT_EQUAL: return new char[3]{'!', '=', '\0'};
+            case TOKEN_LESS: return new char[2]{'<', '\0'};
+            case TOKEN_LESS_EQUAL: return new char[3]{'<', '=', '\0'};
+            case TOKEN_LEFT_SHIFT: return new char[3]{'<', '<', '\0'};
+            case TOKEN_LEFT_SHIFT_EQUAL: return new char[4]{'<', '<', '=', '\0'};
+            case TOKEN_GREATER: return new char[2]{'>', '\0'};
+            case TOKEN_GREATER_EQUAL: return new char[3]{'>', '=', '\0'};
+            case TOKEN_RIGHT_SHIFT: return new char[3]{'>', '>', '\0'};
+            case TOKEN_RIGHT_SHIFT_EQUAL: return new char[4]{'>', '>', '=', '\0'};
+            case TOKEN_PLUS: return new char[2]{'+', '\0'};
+            case TOKEN_PLUS_EQUAL: return new char[3]{'+', '=', '\0'};
+            case TOKEN_INCREMENT: return new char[3]{'+', '+', '\0'};
+            case TOKEN_MINUS: return new char[2]{'-', '\0'};
+            case TOKEN_MINUS_EQUAL: return new char[3]{'-', '=', '\0'};
+            case TOKEN_DECREMENT: return new char[3]{'-', '-', '\0'};
+            case TOKEN_STAR: return new char[2]{'*', '\0'};
+            case TOKEN_STAR_EQUAL: return new char[3]{'*', '=', '\0'};
+            case TOKEN_EXPONENT: return new char[3]{'*', '*', '\0'};
+            case TOKEN_EXPONENT_EQUAL: return new char[4]{'*', '*', '=', '\0'};
+            case TOKEN_SLASH: return new char[2]{'/', '\0'};
+            case TOKEN_SLASH_EQUAL: return new char[3]{'/', '=', '\0'};
+            case TOKEN_BIT_AND: return new char[2]{'&', '\0'};
+            case TOKEN_BIT_AND_EQUAL: return new char[3]{'&', '=', '\0'};
+            case TOKEN_AND: return new char[4]{'a', 'n', 'd', '\0'};
+            case TOKEN_AND_EQUAL: return new char[4]{'&', '&', '=', '\0'};
+            case TOKEN_BIT_OR: return new char[2]{'|', '\0'};
+            case TOKEN_BIT_OR_EQUAL: return new char[3]{'|', '=', '\0'};
+            case TOKEN_OR: return new char[3]{'o', 'r', '\0'};
+            case TOKEN_OR_EQUAL: return new char[4]{'|', '|', '=', '\0'};
+            case TOKEN_BIT_XOR: return new char[2]{'^', '\0'};
+            case TOKEN_BIT_XOR_EQUAL: return new char[3]{'^', '=', '\0'};
+            case TOKEN_XOR: return new char[4]{'x', 'o', 'r', '\0'};
+            case TOKEN_XOR_EQUAL: return new char[4]{'^', '^', '=', '\0'};
+            case TOKEN_AS: return new char[3]{'a', 's', '\0'};
+            case TOKEN_TRUE: return new char[5]{'t', 'r', 'u', 'e', '\0'};
+            case TOKEN_FALSE: return new char[6]{'f', 'a', 'l', 's', 'e', '\0'};
+            case TOKEN_NULL: return new char[5]{'n', 'u', 'l', 'l', '\0'};
+            case TOKEN_IS: return new char[3]{'i', 's', '\0'};
+            case TOKEN_PRINT: return new char[6]{'p', 'r', 'i', 'n', 't', '\0'};
+            case TOKEN_RETURN: return "return";
+            case TOKEN_SUPER: return new char[6]{'s', 'u', 'p', 'e', 'r', '\0'};
+            case TOKEN_PASS: return new char[5]{'p', 'a', 's', 's', '\0'};
+            case TOKEN_END: return new char[4]{'e', 'n', 'd', '\0'};
+            case TOKEN_BREAK: return new char[6]{'b', 'r', 'e', 'a', 'k', '\0'};
+            case TOKEN_CONTINUE: return new char[9]{'c', 'o', 'n', 't', 'i', 'n', 'u', 'e', '\0'};
+            case TOKEN_IF: return new char[3]{'i', 'f', '\0'};
+            case TOKEN_ELIF: return new char[5]{'e', 'l', 'i', 'f', '\0'};
+            case TOKEN_ELSE: return new char[5]{'e', 'l', 's', 'e', '\0'};
+            case TOKEN_SWITCH: return new char[7]{'s', 'w', 'i', 't', 'c', 'h', '\0'};
+            case TOKEN_FOR: return new char[4]{'f', 'o', 'r', '\0'};
+            case TOKEN_WHILE: return new char[6]{'w', 'h', 'i', 'l', 'e', '\0'};
+            case TOKEN_CLASS: return new char[6]{'c', 'l', 'a', 's', 's', '\0'};
+            case TOKEN_STRUCT: return new char[7]{'s', 't', 'r', 'u', 'c', 't', '\0'};
+            case TOKEN_ERROR: return new char[14]{'(', 'T', 'O', 'K', 'E', 'N', '_', 
+                    'E', 'R', 'R', 'O', 'R', ')', '\0'};
+            case TOKEN_EOF: return new char[12]{'(', 'T', 'O', 'K', 'E', 'N', '_', 
+                    'E', 'O', 'F', ')', '\0'};
+            case TOKEN_NUMBER:
+            case TOKEN_STRING:
+            case TOKEN_IDENTIFIER: {
+                char* string = new char[length + 1];
+                for(int i = 0; i < length; i++) {
+                    string[i] = start[i];
+                }
+                string[length] = '\0';
+                return string;
+                break;
+            }
+        }
+
+        return new char[1]{'\0'};
+    }
 };
 
 Scanner& getScanner();

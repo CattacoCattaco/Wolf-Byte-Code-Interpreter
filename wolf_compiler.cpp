@@ -27,10 +27,15 @@ ASTNode* typeNode(Token identifierToken) {
     };
 }
 
-ASTNode* typeNode(Type type, Token token) {
+ASTNode* typeNode(Type type, Token fakeToken) {
+    Token typeToken = Token();
+    typeToken.type = TOKEN_IDENTIFIER;
+    typeToken.length = strlen(type.name);
+    typeToken.start = type.name;
+
     return new ASTNode {
         .nodeType = AST_TYPE,
-        .token = token,
+        .token = typeToken,
         .operand1 = NULL,
         .operand2 = NULL,
         .returnType = type,
@@ -174,7 +179,7 @@ static void endCompile(Type returnType) {
     else if(returnType == typeFloat) {
         emitByte(OP_PRINT_FLOAT, 0);
     }
-    
+
     emitReturn();
     #ifdef DEBUG_PRINT_CODE
         if (!parser.hadError) {
@@ -357,16 +362,7 @@ static Type typeCheckUnary(ASTNode* expression) {
             
             char* errorMessage;
             strcpy(errorMessage, "Unexpected type: No definition of ");
-            switch(expression->token.type) {
-                case TOKEN_BIT_NOT: {
-                    strcpy(errorMessage, "~ operator");
-                    break;
-                }
-                case TOKEN_MINUS: {
-                    strcpy(errorMessage, "- operator");
-                    break;
-                }
-            }
+            strcpy(errorMessage, expression->token.asString());
             strcpy(errorMessage, " for type ");
             strcat(errorMessage, insideType.name);
             strcat(errorMessage, ".");
@@ -433,40 +429,7 @@ static Type typeCheckBinary(ASTNode* expression) {
 
             char* errorMessage;
             strcpy(errorMessage, "Unexpected type: No definition of ");
-            switch(expression->token.type) {
-                case TOKEN_BIT_AND: {
-                    strcpy(errorMessage, "& operator");
-                    break;
-                }
-                case TOKEN_BIT_OR: {
-                    strcpy(errorMessage, "| operator");
-                    break;
-                }
-                case TOKEN_BIT_XOR: {
-                    strcpy(errorMessage, "^ operator");
-                    break;
-                }
-                case TOKEN_PLUS: {
-                    strcpy(errorMessage, "+ operator");
-                    break;
-                }
-                case TOKEN_MINUS: {
-                    strcpy(errorMessage, "- operator");
-                    break;
-                }
-                case TOKEN_STAR: {
-                    strcpy(errorMessage, "* operator");
-                    break;
-                }
-                case TOKEN_SLASH: {
-                    strcpy(errorMessage, "/ operator");
-                    break;
-                }
-                case TOKEN_EXPONENT: {
-                    strcpy(errorMessage, "** operator");
-                    break;
-                }
-            }
+            strcpy(errorMessage, expression->token.asString());
             strcpy(errorMessage, " for types ");
             strcat(errorMessage, leftType.name);
             strcpy(errorMessage, " and ");
@@ -478,17 +441,7 @@ static Type typeCheckBinary(ASTNode* expression) {
         }
         case TOKEN_LEFT_SHIFT:
         case TOKEN_RIGHT_SHIFT: {
-            const char* operatorName;
-            switch(expression->token.type) {
-                case TOKEN_LEFT_SHIFT: {
-                    operatorName = "<< operator";
-                    break;
-                }
-                case TOKEN_RIGHT_SHIFT: {
-                    operatorName = ">> operator";
-                    break;
-                }
-            }
+            const char* operatorName = expression->token.asString();
 
             if(leftType.isInstanceOf(typeNumber)) {
                 if(!rightType.couldBeInstanceOf(typeNumber)) {
@@ -756,6 +709,8 @@ bool compile(const char* source, Chunk* chunk) {
     advance();
     ASTNode* tree = expression();
     Type returnType = typeCheckExpression(tree);
+    printf("AST: \n");
+    tree->print();
     compileExpression(tree);
     consume(TOKEN_EOF, "Expected end of expression.");
     endCompile(returnType);

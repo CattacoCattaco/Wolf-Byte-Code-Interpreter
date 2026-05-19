@@ -18,6 +18,32 @@ struct ASTNode {
     ASTNode* operand1;
     ASTNode* operand2;
     Type returnType;
+
+    void print() {
+        switch(nodeType) {
+            case AST_TYPE:
+            case AST_LITERAL: {
+                printf(token.asString());
+                break;
+            }
+            case AST_UNARY: {
+                printf("(");
+                printf(token.asString());
+                printf(" ");
+                operand1->print();
+                printf(")");
+            }
+            case AST_BINARY: {
+                printf("(");
+                operand1->print();
+                printf(" ");
+                printf(token.asString());
+                printf(" ");
+                operand2->print();
+                printf(")");
+            }
+        }
+    }
 };
 
 ASTNode* literalNode(Token valueToken);
