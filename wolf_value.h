@@ -9,15 +9,22 @@ extern uint8_t emptyByte;
 extern uint8_t trueByte;
 
 typedef enum {
-    NUMBER_CHAR,
-    NUMBER_INT,
-    NUMBER_FLOAT,
-} NumberType;
+    TAG_NULLABLE,
+    TAG_BOOL,
+    TAG_CHAR,
+    TAG_INT,
+    TAG_FLOAT,
+} TypeTag;
+
+typedef uint8_t* Value;
+
+typedef uint32_t (*GetSizeFn)(Value);
 
 struct Type {
     const char* name = "";
     Type* inherits = NULL;
     uint8_t* defaultValue = &emptyByte;
+    GetSizeFn getSizeFn = NULL;
 
     bool operator==(Type other) {
         return strcmp(name, other.name) == 0;
@@ -56,15 +63,21 @@ extern Type typeChar;
 extern Type typeInt;
 extern Type typeFloat;
 
-typedef uint8_t* Value;
+uint32_t getTaggedValueSize(Value value);
+uint32_t getErrorSize(Value value);
+uint32_t getNullableSize(Value value);
+uint32_t getBoolSize(Value value);
+uint32_t getCharSize(Value value);
+uint32_t getIntSize(Value value);
+uint32_t getFloatSize(Value value);
 
+Value tagValue(Type originalType, Value untagged);
+Type getTagType(uint8_t tag);
+Value detagValue(Value tagged);
 Value newNullValue();
 Value newBoolValue(bool isTrue);
 Value newNumberValue(const char* source);
 Value newNumberValueAsNum(const char* source);
-Value newNumberValueFromChar(Value charValue);
-Value newNumberValueFromInt(Value charValue);
-Value newNumberValueFromFloat(Value charValue);
 Value newCharValue(char value);
 Value newIntValue(int64_t value);
 Value newFloatValue(float value);

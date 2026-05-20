@@ -336,12 +336,9 @@ static Type typeCheckExpression(ASTNode* expression);
 static Type typeCheckLiteral(ASTNode* expression) {
     switch(expression->token.type) {
         case TOKEN_NUMBER: {
-            switch(newNumberValueAsNum(expression->token.start)[0]) {
-                case NUMBER_CHAR: return typeChar;
-                case NUMBER_INT: return typeInt;
-                case NUMBER_FLOAT: return typeFloat;
-                default: return typeError;
-            }
+            Value numValue = newNumberValueAsNum(expression->token.start);
+            Type tagType = getTagType(numValue[0]);
+            return tagType;
         }
     }
 
@@ -429,10 +426,10 @@ static Type typeCheckBinary(ASTNode* expression) {
 
             char* errorMessage;
             strcpy(errorMessage, "Unexpected type: No definition of ");
-            strcpy(errorMessage, expression->token.asString());
-            strcpy(errorMessage, " for types ");
+            strcat(errorMessage, expression->token.asString());
+            strcat(errorMessage, " for types ");
             strcat(errorMessage, leftType.name);
-            strcpy(errorMessage, " and ");
+            strcat(errorMessage, " and ");
             strcat(errorMessage, rightType.name);
             strcat(errorMessage, ".");
             errorAt(&expression->token, errorMessage);
@@ -447,10 +444,10 @@ static Type typeCheckBinary(ASTNode* expression) {
                 if(!rightType.couldBeInstanceOf(typeNumber)) {
                     char* errorMessage;
                     strcpy(errorMessage, "Unexpected type: No definition of ");
-                    strcpy(errorMessage, operatorName);
-                    strcpy(errorMessage, " for types ");
+                    strcat(errorMessage, operatorName);
+                    strcat(errorMessage, " for types ");
                     strcat(errorMessage, leftType.name);
-                    strcpy(errorMessage, " and ");
+                    strcat(errorMessage, " and ");
                     strcat(errorMessage, rightType.name);
                     strcat(errorMessage, ".");
                     errorAt(&expression->token, errorMessage);
@@ -487,10 +484,10 @@ static Type typeCheckBinary(ASTNode* expression) {
 
             char* errorMessage;
             strcpy(errorMessage, "Unexpected type: No definition of ");
-            strcpy(errorMessage, operatorName);
-            strcpy(errorMessage, " for types ");
+            strcat(errorMessage, operatorName);
+            strcat(errorMessage, " for types ");
             strcat(errorMessage, leftType.name);
-            strcpy(errorMessage, " and ");
+            strcat(errorMessage, " and ");
             strcat(errorMessage, rightType.name);
             strcat(errorMessage, ".");
             errorAt(&expression->token, errorMessage);
@@ -619,9 +616,6 @@ static void compileBinary(ASTNode* expression) {
             return;
         }
         case TOKEN_STAR: {
-            printf("Multiplication of type ");
-            printf(returnType.name);
-            printf(".\n");
             if(returnType == typeChar) emitByte(OP_MULTIPLY_CHAR, line);
             else if(returnType == typeInt) emitByte(OP_MULTIPLY_INT, line);
             else if(returnType == typeFloat) emitByte(OP_MULTIPLY_FLOAT, line);

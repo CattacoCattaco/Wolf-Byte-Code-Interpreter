@@ -15,49 +15,128 @@ Type typeAny = {
     .name = "any",
     .inherits = NULL,
     .defaultValue = &emptyByte,
+    .getSizeFn = getTaggedValueSize,
 };
 
 Type typeError = {
     .name = "error",
     .inherits = &typeAny,
     .defaultValue = &emptyByte,
+    .getSizeFn = getErrorSize,
 };
 
 Type typeNullable = {
     .name = "nullable",
     .inherits = &typeAny,
     .defaultValue = &emptyByte,
+    .getSizeFn = getNullableSize,
 };
 
 Type typeBool = {
     .name = "bool",
     .inherits = &typeAny,
     .defaultValue = &emptyByte,
+    .getSizeFn = getBoolSize,
 };
 
 Type typeNumber = {
     .name = "num",
     .inherits = &typeAny,
     .defaultValue = &emptyByte,
+    .getSizeFn = getTaggedValueSize,
 };
 
 Type typeChar = {
     .name = "char",
     .inherits = &typeNumber,
     .defaultValue = &emptyByte,
+    .getSizeFn = getCharSize,
 };
 
 Type typeInt = {
     .name = "int",
     .inherits = &typeNumber,
     .defaultValue = defaultInt,
+    .getSizeFn = getIntSize,
 };
 
 Type typeFloat = {
     .name = "float",
     .inherits = &typeNumber,
     .defaultValue = defaultFloat,
+    .getSizeFn = getFloatSize,
 };
+
+uint32_t getTaggedValueSize(Value value) {
+    return getTagType(value[0]).getSizeFn(detagValue(value));
+}
+
+uint32_t getErrorSize(Value value) {
+    return 0;
+}
+
+uint32_t getNullableSize(Value value) {
+    return 0;
+}
+
+uint32_t getBoolSize(Value value) {
+    return 1;
+}
+
+uint32_t getCharSize(Value value) {
+    return 1;
+}
+
+uint32_t getIntSize(Value value) {
+    return 8;
+}
+
+uint32_t getFloatSize(Value value) {
+    return 4;
+}
+
+Value tagValue(Type originalType, Value untagged) {
+    uint32_t untaggedSize = originalType.getSizeFn(untagged);
+    Value tagged = new uint8_t[untaggedSize + 1];
+    uint8_t tag;
+    if(originalType == typeNullable) tag = TAG_NULLABLE;
+    else if(originalType == typeBool) tag = TAG_BOOL;
+    else if(originalType == typeChar) tag = TAG_CHAR;
+    else if(originalType == typeInt) tag = TAG_INT;
+    else if(originalType == typeFloat) tag = TAG_FLOAT;
+    // Other types should already be tagged.
+    else return untagged;
+
+    tagged[0] = tag;
+    for(int i = 0; i < untaggedSize; i++) {
+        tagged[i + 1] = untagged[i];
+    }
+    return tagged;
+}
+
+Type getTagType(uint8_t tag) {
+    switch(tag) {
+        case TAG_NULLABLE: return typeNullable;
+        case TAG_BOOL: return typeBool;
+        case TAG_CHAR: return typeChar;
+        case TAG_INT: return typeInt;
+        case TAG_FLOAT: return typeFloat;
+    }
+
+    return typeAny;
+}
+
+Value detagValue(Value tagged) {
+    Type type = getTagType(tagged[0]);
+    uint32_t taggedSize = type.getSizeFn(&tagged[1]);
+    Value untagged = new uint8_t[taggedSize - 1];
+
+    for(int i = 0; i < taggedSize - 1; i++) {
+        untagged[i] = tagged[i + 1];
+    }
+
+    return tagged;
+}
 
 Value newNullValue() {
     return &emptyByte;
@@ -81,40 +160,12 @@ Value newNumberValue(const char* source) {
 Value newNumberValueAsNum(const char* source) {
     if(strstr(source, ".") == NULL) {
         Value intValue = newIntValue(_strtoi64(source, NULL, 10));
-        return newNumberValueFromInt(intValue);
+        return tagValue(typeInt, intValue);
     }
     else {
         Value floatValue = newFloatValue(strtof(source, NULL));
-        return newNumberValueFromFloat(floatValue);
+        return tagValue(typeFloat, floatValue);
     }
-}
-
-Value newNumberValueFromChar(Value charValue) {
-    Value numberValue;
-    numberValue = (Value)malloc(2);
-    numberValue[0] = NUMBER_CHAR;
-    numberValue[1] = charValue[0];
-    return numberValue;
-}
-
-Value newNumberValueFromInt(Value intValue) {
-    Value numberValue;
-    numberValue = (Value)malloc(9);
-    numberValue[0] = NUMBER_INT;
-    for(int i = 0; i < 8; i++) {
-        numberValue[i + 1] = intValue[i];
-    }
-    return numberValue;
-}
-
-Value newNumberValueFromFloat(Value floatValue) {
-    Value numberValue;
-    numberValue = (Value)malloc(5);
-    numberValue[0] = NUMBER_FLOAT;
-    for(int i = 0; i < 4; i++) {
-        numberValue[i + 1] = floatValue[i];
-    }
-    return numberValue;
 }
 
 Value newCharValue(char amount) {

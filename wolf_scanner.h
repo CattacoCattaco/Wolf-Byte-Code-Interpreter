@@ -216,7 +216,7 @@ struct Token {
             case TOKEN_NULL: return new char[5]{'n', 'u', 'l', 'l', '\0'};
             case TOKEN_IS: return new char[3]{'i', 's', '\0'};
             case TOKEN_PRINT: return new char[6]{'p', 'r', 'i', 'n', 't', '\0'};
-            case TOKEN_RETURN: return "return";
+            case TOKEN_RETURN: return new char[7]{'r', 'e', 't', 'u', 'r', 'n', '\0'};
             case TOKEN_SUPER: return new char[6]{'s', 'u', 'p', 'e', 'r', '\0'};
             case TOKEN_PASS: return new char[5]{'p', 'a', 's', 's', '\0'};
             case TOKEN_END: return new char[4]{'e', 'n', 'd', '\0'};
