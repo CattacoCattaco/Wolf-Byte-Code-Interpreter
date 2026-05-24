@@ -8,6 +8,8 @@
 typedef enum {
     OP_CONSTANT,
     OP_CONSTANT_LONG,
+    OP_TERNARY,
+    OP_PRINT_BOOL,
     OP_NOT_BYTE,
     OP_NEGATE_CHAR,
     OP_ADD_CHAR,
@@ -45,11 +47,13 @@ typedef enum {
     OP_RIGHT_SHIFT_FLOAT,
     OP_PRINT_FLOAT,
     OP_CHAR_TO_INT,
-    OP_CHAR_TO_FLOAT,
     OP_INT_TO_FLOAT,
     OP_INT_TO_CHAR,
-    OP_FLOAT_TO_CHAR,
     OP_FLOAT_TO_INT,
+    OP_CHAR_TO_BOOL,
+    OP_INT_TO_BOOL,
+    OP_FLOAT_TO_BOOL,
+    OP_BOOL_TO_CHAR,
     OP_RETURN,
 } OpCode;
 

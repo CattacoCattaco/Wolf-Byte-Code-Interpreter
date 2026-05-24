@@ -176,7 +176,7 @@ struct Token {
             case TOKEN_NEW_LINE: return new char[3]{'\\', 'n', '\0'};
             case TOKEN_EQUAL: return new char[2]{'=', '\0'};
             case TOKEN_EQUAL_EQUAL: return new char[3]{'=', '=', '\0'};
-            case TOKEN_NOT: return new char[2]{'!', '\0'};
+            case TOKEN_NOT: return new char[4]{'n', 'o', 't', '\0'};
             case TOKEN_NOT_EQUAL: return new char[3]{'!', '=', '\0'};
             case TOKEN_LESS: return new char[2]{'<', '\0'};
             case TOKEN_LESS_EQUAL: return new char[3]{'<', '=', '\0'};

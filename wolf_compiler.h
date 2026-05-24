@@ -10,6 +10,7 @@ typedef enum {
     AST_TYPE,
     AST_UNARY,
     AST_BINARY,
+    AST_TERNARY,
 } ASTNodeType;
 
 struct ASTNode {
@@ -17,6 +18,7 @@ struct ASTNode {
     Token token;
     ASTNode* operand1;
     ASTNode* operand2;
+    ASTNode* operand3;
     Type returnType;
 
     void print() {
@@ -32,6 +34,7 @@ struct ASTNode {
                 printf(" ");
                 operand1->print();
                 printf(")");
+                break;
             }
             case AST_BINARY: {
                 printf("(");
@@ -41,6 +44,17 @@ struct ASTNode {
                 printf(" ");
                 operand2->print();
                 printf(")");
+                break;
+            }
+            case AST_TERNARY: {
+                printf("(");
+                operand1->print();
+                printf(" if ");
+                operand3->print();
+                printf(" else ");
+                operand2->print();
+                printf(")");
+                break;
             }
         }
     }

@@ -144,7 +144,7 @@ Value newNullValue() {
 
 Value newBoolValue(bool isTrue) {
     Value value;
-    value = isTrue ? &trueByte : &emptyByte;
+    value = isTrue ? new uint8_t[1]{255} : new uint8_t[1]{0};
     return value;
 }
 
@@ -189,6 +189,10 @@ Value newFloatValue(float amount) {
     return value;
 }
 
+bool getBool(Value value) {
+    return value[0] == 0 ? false : true;
+}
+
 char getChar(Value value) {
     return (char) value[0];
 }
@@ -203,6 +207,10 @@ float getFloat(Value value) {
     float number;
     memcpy(&number, value, 4);
     return number;
+}
+
+void printBool(Value value) {
+    printf(value[0] == 0 ? "false" : "true");
 }
 
 void printChar(Value value) {

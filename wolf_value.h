@@ -82,10 +82,12 @@ Value newCharValue(char value);
 Value newIntValue(int64_t value);
 Value newFloatValue(float value);
 
+bool getBool(Value value);
 char getChar(Value value);
 int64_t getInt(Value value);
 float getFloat(Value value);
 
+void printBool(Value value);
 void printChar(Value value);
 void printInt(Value value);
 void printFloat(Value value);

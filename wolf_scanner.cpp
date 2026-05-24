@@ -15,6 +15,7 @@ TokenType tokenFalse = TOKEN_FALSE;
 TokenType tokenFor = TOKEN_FOR;
 TokenType tokenIf = TOKEN_IF;
 TokenType tokenIs = TOKEN_IS;
+TokenType tokenNot = TOKEN_NOT;
 TokenType tokenNull = TOKEN_NULL;
 TokenType tokenOr = TOKEN_OR;
 TokenType tokenPass = TOKEN_PASS;
@@ -39,6 +40,7 @@ void Scanner::initializeIdentifierMatcher() {
     identifierMatcher.addString("for", &tokenFor);
     identifierMatcher.addString("if", &tokenIf);
     identifierMatcher.addString("is", &tokenIs);
+    identifierMatcher.addString("not", &tokenNot);
     identifierMatcher.addString("null", &tokenNull);
     identifierMatcher.addString("or", &tokenOr);
     identifierMatcher.addString("pass", &tokenPass);

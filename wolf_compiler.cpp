@@ -38,6 +38,7 @@ ASTNode* typeNode(Type type, Token fakeToken) {
         .token = typeToken,
         .operand1 = NULL,
         .operand2 = NULL,
+        .operand3 = NULL,
         .returnType = type,
     };
 }
@@ -48,6 +49,7 @@ ASTNode* unaryNode(Token opToken, ASTNode* operand) {
         .token = opToken,
         .operand1 = operand,
         .operand2 = NULL,
+        .operand3 = NULL,
         .returnType = typeAny,
     };
 }
@@ -58,12 +60,25 @@ ASTNode* binaryNode(Token opToken, ASTNode* left, ASTNode* right){
         .token = opToken,
         .operand1 = left,
         .operand2 = right,
+        .operand3 = NULL,
+        .returnType = typeAny,
+    };
+}
+
+ASTNode* ternaryNode(Token opToken, ASTNode* cond, ASTNode* trueResult, ASTNode* falseResult){
+    return new ASTNode {
+        .nodeType = AST_TERNARY,
+        .token = opToken,
+        .operand1 = trueResult,
+        .operand2 = falseResult,
+        .operand3 = cond,
         .returnType = typeAny,
     };
 }
 
 typedef enum {
     PREC_NONE,
+    PREC_TERNARY, // if else
     PREC_ASSIGNMENT, // = and its variants
     PREC_BOOL, // and, or, and xor
     PREC_COMPARISON, // ==, !=, >, >=, <, <=
@@ -170,7 +185,10 @@ static void emitConstant(Value value, int line) {
 }
 
 static void endCompile(Type returnType) {
-    if(returnType == typeChar) {
+    if(returnType == typeBool) {
+        emitByte(OP_PRINT_BOOL, 0);
+    }
+    else if(returnType == typeChar) {
         emitByte(OP_PRINT_CHAR, 0);
     }
     else if(returnType == typeInt) {
@@ -192,7 +210,7 @@ static ASTNode* expression();
 static ParseRule* getRule(TokenType tokenType);
 static ASTNode* parsePrecedence(Precedence precedence);
 
-static ASTNode* number() {
+static ASTNode* literal() {
     return literalNode(parser.previous);
 }
 
@@ -229,6 +247,18 @@ static ASTNode* binary(ASTNode* left) {
     return binaryNode(opToken, left, right);
 }
 
+static ASTNode* ternary(ASTNode* trueResult) {
+    Token ifToken = parser.previous;
+
+    ASTNode* condition = parsePrecedence(PREC_TERNARY);
+
+    consume(TOKEN_ELSE, "Expected else token for ternary operator");
+
+    ASTNode* falseResult = parsePrecedence(PREC_TERNARY);
+
+    return ternaryNode(ifToken, condition, trueResult, falseResult);
+}
+
 ParseRule rules[] = {
     [TOKEN_LEFT_PAREN] = {grouping, NULL, PREC_PRIMARY},
     [TOKEN_RIGHT_PAREN] = {},
@@ -243,7 +273,7 @@ ParseRule rules[] = {
     [TOKEN_NEW_LINE] = {},
     [TOKEN_EQUAL] = {},
     [TOKEN_EQUAL_EQUAL] = {},
-    [TOKEN_NOT] = {},
+    [TOKEN_NOT] = {unaryPrefix, NULL, PREC_UNARY},
     [TOKEN_NOT_EQUAL] = {},
     [TOKEN_LESS] = {},
     [TOKEN_LESS_EQUAL] = {},
@@ -267,22 +297,22 @@ ParseRule rules[] = {
     [TOKEN_SLASH_EQUAL] = {},
     [TOKEN_BIT_AND] = {NULL, binary, PREC_BITWISE},
     [TOKEN_BIT_AND_EQUAL] = {},
-    [TOKEN_AND] = {},
+    [TOKEN_AND] = {NULL, binary, PREC_BOOL},
     [TOKEN_AND_EQUAL] = {},
     [TOKEN_BIT_OR] = {NULL, binary, PREC_BITWISE},
     [TOKEN_BIT_OR_EQUAL] = {},
-    [TOKEN_OR] = {},
+    [TOKEN_OR] = {NULL, binary, PREC_BOOL},
     [TOKEN_OR_EQUAL] = {},
     [TOKEN_BIT_XOR] = {NULL, binary, PREC_BITWISE},
     [TOKEN_BIT_XOR_EQUAL] = {},
-    [TOKEN_XOR] = {},
+    [TOKEN_XOR] = {NULL, binary, PREC_BOOL},
     [TOKEN_XOR_EQUAL] = {},
     [TOKEN_IDENTIFIER] = {},
-    [TOKEN_NUMBER] = {number, NULL, PREC_PRIMARY},
+    [TOKEN_NUMBER] = {literal, NULL, PREC_PRIMARY},
     [TOKEN_STRING] = {},
     [TOKEN_AS] = {NULL, conversion, PREC_CONVERSION},
-    [TOKEN_TRUE] = {},
-    [TOKEN_FALSE] = {},
+    [TOKEN_TRUE] = {literal, NULL, PREC_PRIMARY},
+    [TOKEN_FALSE] = {literal, NULL, PREC_PRIMARY},
     [TOKEN_NULL] = {},
     [TOKEN_IS] = {},
     [TOKEN_PRINT] = {},
@@ -292,9 +322,9 @@ ParseRule rules[] = {
     [TOKEN_END] = {},
     [TOKEN_BREAK] = {},
     [TOKEN_CONTINUE] = {},
-    [TOKEN_IF] = {},
+    [TOKEN_IF] = {NULL, ternary, PREC_TERNARY},
     [TOKEN_ELIF] = {},
-    [TOKEN_ELSE] = {},
+    [TOKEN_ELSE] = {NULL, NULL, PREC_NONE},
     [TOKEN_SWITCH] = {},
     [TOKEN_FOR] = {},
     [TOKEN_WHILE] = {},
@@ -328,7 +358,7 @@ static ASTNode* parsePrecedence(Precedence precedence) {
 }
 
 static ASTNode* expression() {
-    return parsePrecedence(PREC_ASSIGNMENT);
+    return parsePrecedence(PREC_TERNARY);
 }
 
 static Type typeCheckExpression(ASTNode* expression);
@@ -339,6 +369,10 @@ static Type typeCheckLiteral(ASTNode* expression) {
             Value numValue = newNumberValueAsNum(expression->token.start);
             Type tagType = getTagType(numValue[0]);
             return tagType;
+        }
+        case TOKEN_TRUE:
+        case TOKEN_FALSE: {
+            return typeBool;
         }
     }
 
@@ -365,6 +399,17 @@ static Type typeCheckUnary(ASTNode* expression) {
             strcat(errorMessage, ".");
             errorAt(&expression->token, errorMessage);
             return typeError;
+        }
+        case TOKEN_NOT: {
+            if (insideType != typeBool) {
+                Token fakeAs = Token();
+                fakeAs.type = TOKEN_AS;
+                fakeAs.line = expression->operand1->token.line;
+                expression->operand1 = binaryNode(fakeAs, expression->operand1, 
+                        typeNode(typeBool, fakeAs));
+                expression->operand1->returnType = typeBool;
+            }
+            return typeBool;
         }
     }
 
@@ -494,6 +539,28 @@ static Type typeCheckBinary(ASTNode* expression) {
 
             return typeError;
         }
+        case TOKEN_AND:
+        case TOKEN_OR:
+        case TOKEN_XOR: {
+            if (leftType != typeBool) {
+                Token fakeAs = Token();
+                fakeAs.type = TOKEN_AS;
+                fakeAs.line = expression->operand1->token.line;
+                expression->operand1 = binaryNode(fakeAs, expression->operand1, 
+                        typeNode(typeBool, fakeAs));
+                expression->operand1->returnType = typeBool;
+            }
+            if (rightType != typeBool) {
+                Token fakeAs = Token();
+                fakeAs.type = TOKEN_AS;
+                fakeAs.line = expression->operand2->token.line;
+                expression->operand2 = binaryNode(fakeAs, expression->operand2, 
+                        typeNode(typeBool, fakeAs));
+                expression->operand2->returnType = typeBool;
+            }
+
+            return typeBool;
+        }
         case TOKEN_AS: {
             return rightType;
         }
@@ -501,6 +568,53 @@ static Type typeCheckBinary(ASTNode* expression) {
 
     errorAt(&expression->token, "Unexpected binary expression. (Compiler malfunction!)");
     return typeError;
+}
+
+static Type typeCheckTernary(ASTNode* expression) {
+    Type trueResultType = typeCheckExpression(expression->operand1);
+    Type falseResultType = typeCheckExpression(expression->operand2);
+    Type conditionType = typeCheckExpression(expression->operand3);
+
+    if (trueResultType == typeError) return typeError;
+    if (falseResultType == typeError) return typeError;
+    if (conditionType == typeError) return typeError;
+
+    if (conditionType != typeBool) {
+        Token fakeAs = Token();
+        fakeAs.type = TOKEN_AS;
+        fakeAs.line = expression->operand3->token.line;
+        expression->operand3 = binaryNode(fakeAs, expression->operand3, 
+                typeNode(typeBool, fakeAs));
+        expression->operand3->returnType = typeBool;
+    }
+
+    Type returnType = trueResultType;
+
+    if (trueResultType != falseResultType) {
+        returnType = trueResultType.lca(falseResultType);
+
+        if(trueResultType != returnType) {
+            Token fakeAs = Token();
+            fakeAs.type = TOKEN_AS;
+            fakeAs.line = expression->operand1->token.line;
+            expression->operand1 = binaryNode(fakeAs, expression->operand1, 
+                    typeNode(returnType, fakeAs));
+            expression->operand1->returnType = returnType;
+        }
+
+        if(falseResultType != returnType) {
+            Token fakeAs = Token();
+            fakeAs.type = TOKEN_AS;
+            fakeAs.line = expression->operand2->token.line;
+            expression->operand2 = binaryNode(fakeAs, expression->operand2, 
+                    typeNode(returnType, fakeAs));
+            expression->operand2->returnType = returnType;
+        }
+    }
+
+    expression->returnType = returnType;
+
+    return returnType;
 }
 
 static Type typeCheckExpression(ASTNode* expression) {
@@ -522,6 +636,10 @@ static Type typeCheckExpression(ASTNode* expression) {
             expression->returnType = typeCheckBinary(expression);
             return expression->returnType;
         }
+        case AST_TERNARY: {
+            expression->returnType = typeCheckTernary(expression);
+            return expression->returnType;
+        }
     }
 
     errorAt(&expression->token, "Unexpected expression. (Compiler malfunction!)");
@@ -531,19 +649,42 @@ static Type typeCheckExpression(ASTNode* expression) {
 static void compileExpression(ASTNode* expression);
 
 static void compileLiteral(ASTNode* expression) {
-    emitConstant(newNumberValue(expression->token.start), expression->token.line);
+    switch(expression->token.type) {
+        case TOKEN_NUMBER: {
+            emitConstant(newNumberValue(expression->token.start), expression->token.line);
+            break;
+        }
+        case TOKEN_TRUE: {
+            emitConstant(newBoolValue(true), expression->token.line);
+            break;
+        }
+        case TOKEN_FALSE: {
+            emitConstant(newBoolValue(false), expression->token.line);
+            break;
+        }
+    }
 }
 
 static void compileUnary(ASTNode* expression) {
     compileExpression(expression->operand1);
 
+    Type inputType = expression->operand1->returnType;
+
     switch(expression->token.type) {
         case TOKEN_MINUS: {
-            emitByte(OP_NEGATE_INT, expression->token.line);
+            if(inputType == typeChar) emitByte(OP_NEGATE_CHAR, expression->token.line);
+            else if(inputType == typeInt) emitByte(OP_NEGATE_INT, expression->token.line);
+            else if(inputType == typeFloat) emitByte(OP_NEGATE_FLOAT, expression->token.line);
             return;
         }
         case TOKEN_BIT_NOT: {
-            emitByte(OP_NOT_INT, expression->token.line);
+            if(inputType == typeChar) emitByte(OP_NOT_BYTE, expression->token.line);
+            else if(inputType == typeInt) emitByte(OP_NOT_INT, expression->token.line);
+            else if(inputType == typeFloat) emitByte(OP_NOT_FLOAT, expression->token.line);
+            return;
+        }
+        case TOKEN_NOT: {
+            emitByte(OP_NOT_BYTE, expression->token.line);
             return;
         }
     }
@@ -636,6 +777,18 @@ static void compileBinary(ASTNode* expression) {
             else printf("Failed to find type for exponentiation!\n");
             return;
         }
+        case TOKEN_AND: {
+            emitByte(OP_AND_BYTE, line);
+            break;
+        }
+        case TOKEN_OR: {
+            emitByte(OP_OR_BYTE, line);
+            break;
+        }
+        case TOKEN_XOR: {
+            emitByte(OP_XOR_BYTE, line);
+            break;
+        }
         case TOKEN_AS: {
             Type startType = expression->operand1->returnType;
             int line = expression->token.line;
@@ -649,7 +802,11 @@ static void compileBinary(ASTNode* expression) {
                     emitByte(OP_CHAR_TO_INT, line);
                 }
                 else if(returnType == typeFloat) {
-                    emitByte(OP_CHAR_TO_FLOAT, line);
+                    emitByte(OP_CHAR_TO_INT, line);
+                    emitByte(OP_INT_TO_FLOAT, line);
+                }
+                else if(returnType == typeBool) {
+                    emitByte(OP_CHAR_TO_BOOL, line);
                 }
                 return;
             }
@@ -660,21 +817,50 @@ static void compileBinary(ASTNode* expression) {
                 else if(returnType == typeFloat) {
                     emitByte(OP_INT_TO_FLOAT, line);
                 }
+                else if(returnType == typeBool) {
+                    emitByte(OP_INT_TO_BOOL, line);
+                }
                 return;
             }
             if(startType == typeFloat) {
                 if(returnType == typeChar) {
-                    emitByte(OP_FLOAT_TO_CHAR, line);
+                    emitByte(OP_FLOAT_TO_INT, line);
+                    emitByte(OP_INT_TO_CHAR, line);
                 }
                 else if(returnType == typeInt) {
                     emitByte(OP_FLOAT_TO_INT, line);
                 }
+                else if(returnType == typeBool) {
+                    emitByte(OP_FLOAT_TO_BOOL, line);
+                }
                 return;
+            }
+            if(startType == typeBool) {
+                if(returnType == typeChar) {
+                    emitByte(OP_BOOL_TO_CHAR, line);
+                }
+                else if(returnType == typeInt) {
+                    emitByte(OP_BOOL_TO_CHAR, line);
+                    emitByte(OP_CHAR_TO_INT, line);
+                }
+                else if(returnType == typeFloat) {
+                    emitByte(OP_BOOL_TO_CHAR, line);
+                    emitByte(OP_CHAR_TO_INT, line);
+                    emitByte(OP_INT_TO_FLOAT, line);
+                }
             }
             printf("Failed to find type for as!\n");
             return;
         }
     }
+}
+
+static void compileTernary(ASTNode* expression) {
+    compileExpression(expression->operand1);
+    compileExpression(expression->operand2);
+    compileExpression(expression->operand3);
+
+    emitByte(OP_TERNARY, expression->token.line);
 }
 
 static void compileExpression(ASTNode* expression) {
@@ -689,6 +875,10 @@ static void compileExpression(ASTNode* expression) {
         }
         case AST_BINARY: {
             compileBinary(expression);
+            return;
+        }
+        case AST_TERNARY: {
+            compileTernary(expression);
             return;
         }
     }

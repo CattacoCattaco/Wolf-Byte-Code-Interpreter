@@ -46,11 +46,6 @@ static void runFile(const char* path) {
 }
 
 int main(int argc, const char* argv[]) {
-    if(typeBool == typeFloat) {
-        printf("bool==float\n");
-    }
-    printf("Float tag is %d\n", TAG_FLOAT);
-
     getVM() = VM();
 
     runFile(argv[1]);
