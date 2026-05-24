@@ -67,6 +67,13 @@ Type typeFloat = {
     .getSizeFn = getFloatSize,
 };
 
+Type typeBool64 = {
+    .name = "bool64 (internal)",
+    .inherits = &typeNumber,
+    .defaultValue = defaultInt,
+    .getSizeFn = getIntSize,
+};
+
 uint32_t getTaggedValueSize(Value value) {
     return getTagType(value[0]).getSizeFn(detagValue(value));
 }

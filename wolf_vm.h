@@ -75,70 +75,6 @@ struct VM {
                     printf("\n");
                     return INTERPRET_OK;
                 }
-                case OP_NEGATE_CHAR: {
-                    Value a = stack[-1];
-                    stack[-1] = newCharValue(-getChar(a));
-                    break;
-                }
-                case OP_NOT_BYTE: {
-                    Value a = stack[-1];
-                    stack[-1] = newCharValue(~getChar(a));
-                    break;
-                }
-                case OP_ADD_CHAR: {
-                    Value b = stack.pop();
-                    Value a = stack[-1];
-                    stack[-1] = newCharValue(getChar(a) + getChar(b));
-                    break;
-                }
-                case OP_MULTIPLY_CHAR: {
-                    Value b = stack.pop();
-                    Value a = stack[-1];
-                    stack[-1] = newCharValue(getChar(a) * getChar(b));
-                    break;
-                }
-                case OP_DIVIDE_CHAR: {
-                    Value b = stack.pop();
-                    Value a = stack[-1];
-                    stack[-1] = newCharValue(getChar(a) / getChar(b));
-                    break;
-                }
-                case OP_EXPONENTIATE_CHAR: {
-                    Value b = stack.pop();
-                    Value a = stack[-1];
-                    stack[-1] = newCharValue(pow(getChar(a), getChar(b)));
-                    break;
-                }
-                case OP_AND_BYTE: {
-                    Value b = stack.pop();
-                    Value a = stack[-1];
-                    stack[-1] = newCharValue(getChar(a) & getChar(b));
-                    break;
-                }
-                case OP_OR_BYTE: {
-                    Value b = stack.pop();
-                    Value a = stack[-1];
-                    stack[-1] = newCharValue(getChar(a) | getChar(b));
-                    break;
-                }
-                case OP_XOR_BYTE: {
-                    Value b = stack.pop();
-                    Value a = stack[-1];
-                    stack[-1] = newCharValue(getChar(a) ^ getChar(b));
-                    break;
-                }
-                case OP_LEFT_SHIFT_BYTE: {
-                    Value b = stack.pop();
-                    Value a = stack[-1];
-                    stack[-1] = newCharValue(getChar(a) << getChar(b));
-                    break;
-                }
-                case OP_RIGHT_SHIFT_BYTE: {
-                    Value b = stack.pop();
-                    Value a = stack[-1];
-                    stack[-1] = newCharValue(getChar(a) >> getChar(b));
-                    break;
-                }
                 case OP_PRINT_CHAR: {
                     printChar(stack.pop());
                     printf("\n");
@@ -250,49 +186,6 @@ struct VM {
                     stack[-1] = newFloatValue(pow(getFloat(a), getFloat(b)));
                     break;
                 }
-                case OP_AND_FLOAT: {
-                    uint32_t* b;
-                    memcpy(b, stack.pop(), 4);
-                    uint32_t* a;
-                    memcpy(a, stack[-1], 4);
-                    uint32_t anded = *a & *b;
-                    memcpy(stack[-1], &anded, 4);
-                    break;
-                }
-                case OP_OR_FLOAT: {
-                    uint32_t* b;
-                    memcpy(b, stack.pop(), 4);
-                    uint32_t* a;
-                    memcpy(a, stack[-1], 4);
-                    uint32_t ored = *a | *b;
-                    memcpy(stack[-1], &ored, 4);
-                    break;
-                }
-                case OP_XOR_FLOAT: {
-                    uint32_t* b;
-                    memcpy(b, stack.pop(), 4);
-                    uint32_t* a;
-                    memcpy(a, stack[-1], 4);
-                    uint32_t xored = *a ^ *b;
-                    memcpy(stack[-1], &xored, 4);
-                    break;
-                }
-                case OP_LEFT_SHIFT_FLOAT: {
-                    char b = getChar(stack.pop());
-                    uint32_t* a;
-                    memcpy(a, stack[-1], 4);
-                    uint32_t shifted = *a << b;
-                    memcpy(stack[-1], &shifted, 4);
-                    break;
-                }
-                case OP_RIGHT_SHIFT_FLOAT: {
-                    char b = getChar(stack.pop());
-                    uint32_t* a;
-                    memcpy(a, stack[-1], 4);
-                    uint32_t shifted = *a >> b;
-                    memcpy(stack[-1], &shifted, 4);
-                    break;
-                }
                 case OP_PRINT_FLOAT: {
                     printFloat(stack.pop());
                     printf("\n");
@@ -336,6 +229,11 @@ struct VM {
                 case OP_BOOL_TO_CHAR: {
                     bool old = getBool(stack[-1]);
                     stack[-1] = newCharValue(old ? 1 : 0);
+                    break;
+                }
+                case OP_BOOL_TO_BOOL64: {
+                    bool old = getBool(stack[-1]);
+                    stack[-1] = newIntValue(old ? -1 : 0);
                     break;
                 }
             }

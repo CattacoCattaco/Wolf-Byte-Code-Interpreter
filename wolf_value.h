@@ -62,6 +62,7 @@ extern Type typeNumber;
 extern Type typeChar;
 extern Type typeInt;
 extern Type typeFloat;
+extern Type typeBool64;
 
 uint32_t getTaggedValueSize(Value value);
 uint32_t getErrorSize(Value value);
