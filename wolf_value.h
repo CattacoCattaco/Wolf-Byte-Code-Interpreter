@@ -14,6 +14,8 @@ typedef enum {
     TAG_CHAR,
     TAG_INT,
     TAG_FLOAT,
+    TAG_BOOL64,
+    TAG_NUMBER, // Only used for conversion
 } TypeTag;
 
 typedef uint8_t* Value;
@@ -92,6 +94,8 @@ void printBool(Value value);
 void printChar(Value value);
 void printInt(Value value);
 void printFloat(Value value);
+
+Value convertType(uint8_t oldTypeTag, uint8_t newTypeTag, Value oldValue);
 
 Type getSurperiorNumberType(Type a, Type b);
 

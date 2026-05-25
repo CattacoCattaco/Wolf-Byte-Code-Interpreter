@@ -46,6 +46,8 @@ static void runFile(const char* path) {
 }
 
 int main(int argc, const char* argv[]) {
+    printf("32.0 + 70 = %f/n", 32.0f + 70);
+
     getVM() = VM();
 
     runFile(argv[1]);

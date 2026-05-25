@@ -115,9 +115,7 @@ Value tagValue(Type originalType, Value untagged) {
     else return untagged;
 
     tagged[0] = tag;
-    for(int i = 0; i < untaggedSize; i++) {
-        tagged[i + 1] = untagged[i];
-    }
+    memcpy(&tagged[1], untagged, untaggedSize + 1);
     return tagged;
 }
 
@@ -135,14 +133,12 @@ Type getTagType(uint8_t tag) {
 
 Value detagValue(Value tagged) {
     Type type = getTagType(tagged[0]);
-    uint32_t taggedSize = type.getSizeFn(&tagged[1]);
-    Value untagged = new uint8_t[taggedSize - 1];
+    uint32_t untaggedSize = type.getSizeFn(&tagged[1]);
+    Value untagged = new uint8_t[untaggedSize];
 
-    for(int i = 0; i < taggedSize - 1; i++) {
-        untagged[i] = tagged[i + 1];
-    }
+    memcpy(untagged, &tagged[1], untaggedSize);
 
-    return tagged;
+    return untagged;
 }
 
 Value newNullValue() {
@@ -232,8 +228,96 @@ void printFloat(Value value) {
     printf("%f", getFloat(value));
 }
 
+Value convertType(uint8_t oldTypeTag, uint8_t newTypeTag, Value oldValue) {
+    if(oldTypeTag == newTypeTag) {
+        return oldValue;
+    }
+
+    switch(oldTypeTag) {
+        case TAG_BOOL: {
+            bool value = getBool(oldValue);
+
+            switch(newTypeTag) {
+                case TAG_NULLABLE: {
+                    return newNullValue();
+                }
+                case TAG_CHAR: {
+                    return newCharValue(value ? 1 : 0);
+                }
+                case TAG_INT: {
+                    return newIntValue(value ? 1 : 0);
+                }
+                case TAG_FLOAT: {
+                    return newFloatValue(value ? 1.0f : 0.0f);
+                }
+                case TAG_BOOL64: {
+                    return newIntValue(value ? -1 : 0);
+                }
+            }
+        }
+        case TAG_CHAR: {
+            char value = getChar(oldValue);
+
+            switch(newTypeTag) {
+                case TAG_NULLABLE: {
+                    return newNullValue();
+                }
+                case TAG_BOOL: {
+                    return newBoolValue(value != 0);
+                }
+                case TAG_INT: {
+                    return newIntValue(static_cast<int64_t>(value));
+                }
+                case TAG_FLOAT: {
+                    return newFloatValue(static_cast<float>(value));
+                }
+            }
+        }
+        case TAG_INT: {
+            int64_t value = getInt(oldValue);
+
+            switch(newTypeTag) {
+                case TAG_NULLABLE: {
+                    return newNullValue();
+                }
+                case TAG_BOOL: {
+                    return newBoolValue(value != 0);
+                }
+                case TAG_CHAR: {
+                    return newCharValue(static_cast<char>(value));
+                }
+                case TAG_FLOAT: {
+                    return newFloatValue(static_cast<float>(value));
+                }
+            }
+        }
+        case TAG_FLOAT: {
+            float value = getFloat(oldValue);
+
+            switch(newTypeTag) {
+                case TAG_NULLABLE: {
+                    return newNullValue();
+                }
+                case TAG_BOOL: {
+                    return newBoolValue(value != 0.0f);
+                }
+                case TAG_CHAR: {
+                    return newCharValue(static_cast<char>(value));
+                }
+                case TAG_INT: {
+                    return newFloatValue(static_cast<int64_t>(value));
+                }
+            }
+        }
+    }
+
+    return newNullValue();
+}
+
 Type getSurperiorNumberType(Type a, Type b) {
-    if(a == typeFloat or b == typeFloat) return typeFloat;
-    if(a == typeInt or b == typeInt) return typeInt;
+    if(a == typeAny || b == typeAny) return typeAny;
+    if(a == typeNumber || b == typeNumber) return typeNumber;
+    if(a == typeFloat || b == typeFloat) return typeFloat;
+    if(a == typeInt || b == typeInt) return typeInt;
     return typeChar;
 }
