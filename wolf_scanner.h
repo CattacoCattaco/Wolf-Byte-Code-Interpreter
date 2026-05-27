@@ -98,7 +98,7 @@ struct Scanner {
         }
 
         if(peek() == '#') {
-            while(peek() != '\n') {
+            while(!isAtEnd() && peek() != '\n') {
                 advance();
             }
         }
@@ -235,13 +235,23 @@ struct Token {
             case TOKEN_EOF: return new char[12]{'(', 'T', 'O', 'K', 'E', 'N', '_', 
                     'E', 'O', 'F', ')', '\0'};
             case TOKEN_NUMBER:
-            case TOKEN_STRING:
             case TOKEN_IDENTIFIER: {
                 char* string = new char[length + 1];
                 for(int i = 0; i < length; i++) {
                     string[i] = start[i];
                 }
                 string[length] = '\0';
+                return string;
+                break;
+            }
+            case TOKEN_STRING: {
+                char* string = new char[length + 3];
+                string[0] = '"';
+                for(int i = 0; i < length; i++) {
+                    string[i + 1] = start[i];
+                }
+                string[length + 1] = '"';
+                string[length + 2] = '\0';
                 return string;
                 break;
             }

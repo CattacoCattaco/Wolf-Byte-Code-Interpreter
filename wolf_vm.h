@@ -155,6 +155,16 @@ struct VM {
                     stack[-1] = newFloatValue(getFloat(a) + getFloat(b));
                     break;
                 }
+                case OP_CONCATENATE: {
+                    Value b = stack.pop();
+                    Value a = stack[-1];
+
+                    char* resultString = getString(a);
+                    strcat(resultString, getString(b));
+                    
+                    stack[-1] = newStringValue(resultString);
+                    break;
+                }
                 case OP_ADD_TAGGED: {
                     Value b = stack.pop();
                     uint8_t bTypeTag = b[0];
@@ -167,6 +177,28 @@ struct VM {
                     Value result;
 
                     switch(aTypeTag) {
+                        case TAG_STRING: {
+                            char* aValue = getString(aDetagged);
+
+                            switch(bTypeTag) {
+                                case TAG_STRING: {
+                                    char* bValue = getString(bDetagged);
+                                    char* resultString = aValue;
+                                    strcat(resultString, bValue);
+                                    result = tagValue(typeString, newStringValue(resultString));
+                                    break;
+                                }
+                                default: {
+                                    char* errorMessage = new char[41];
+                                    strcpy(errorMessage, "No definition of + for types string and ");
+                                    strcat(errorMessage, getTagType(bTypeTag).name);
+                                    strcat(errorMessage, ".\n");
+                                    runtimeError(chunk->getLine(ip - chunk->code.items), errorMessage);
+                                    return INTERPRET_RUNTIME_ERROR;
+                                }
+                            }
+                            break;
+                        }
                         case TAG_CHAR: {
                             char aValue = getChar(aDetagged);
 
@@ -1199,6 +1231,11 @@ struct VM {
                     printf("\n");
                     return INTERPRET_OK;
                 }
+                case OP_PRINT_STRING: {
+                    printf(getString(stack.pop()));
+                    printf("\n");
+                    return INTERPRET_OK;
+                }
                 case OP_PRINT_CHAR: {
                     printChar(stack.pop());
                     printf("\n");
@@ -1224,6 +1261,10 @@ struct VM {
                             printBool(detagged);
                             break;
                         }
+                        case TAG_STRING: {
+                            printf(getString(detagged));
+                            break;
+                        }
                         case TAG_CHAR: {
                             printChar(detagged);
                             break;
@@ -1241,49 +1282,11 @@ struct VM {
                     printf("\n");
                     return INTERPRET_OK;
                 }
-                case OP_CHAR_TO_INT: {
-                    char old = getChar(stack[-1]);
-                    stack[-1] = newIntValue(static_cast<int64_t>(old));
-                    break;
-                }
-                case OP_INT_TO_FLOAT: {
-                    int64_t old = getInt(stack[-1]);
-                    stack[-1] = newFloatValue(static_cast<float>(old));
-                    break;
-                }
-                case OP_INT_TO_CHAR: {
-                    int64_t old = getInt(stack[-1]);
-                    stack[-1] = newCharValue(static_cast<char>(old));
-                    break;
-                }
-                case OP_FLOAT_TO_INT: {
-                    float old = getFloat(stack[-1]);
-                    stack[-1] = newFloatValue(static_cast<int64_t>(old));
-                    break;
-                }
-                case OP_CHAR_TO_BOOL: {
-                    char old = getChar(stack[-1]);
-                    stack[-1] = newBoolValue(old != 0);
-                    break;
-                }
-                case OP_INT_TO_BOOL: {
-                    int64_t old = getInt(stack[-1]);
-                    stack[-1] = newBoolValue(old != 0);
-                    break;
-                }
-                case OP_FLOAT_TO_BOOL: {
-                    int64_t old = getFloat(stack[-1]);
-                    stack[-1] = newBoolValue(old != 0.0f);
-                    break;
-                }
-                case OP_BOOL_TO_CHAR: {
-                    bool old = getBool(stack[-1]);
-                    stack[-1] = newCharValue(old ? 1 : 0);
-                    break;
-                }
-                case OP_BOOL_TO_BOOL64: {
-                    bool old = getBool(stack[-1]);
-                    stack[-1] = newIntValue(old ? -1 : 0);
+                case OP_CONVERT_STATIC: {
+                    uint8_t oldTag = readByte();
+                    uint8_t newTag = readByte();
+                    
+                    stack[-1] = convertType(oldTag, newTag, stack[-1]);
                     break;
                 }
                 case OP_DETAG_AS: {

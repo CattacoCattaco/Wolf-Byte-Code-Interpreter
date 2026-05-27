@@ -9,8 +9,10 @@ extern uint8_t emptyByte;
 extern uint8_t trueByte;
 
 typedef enum {
+    TAG_NONE,
     TAG_NULLABLE,
     TAG_BOOL,
+    TAG_STRING,
     TAG_CHAR,
     TAG_INT,
     TAG_FLOAT,
@@ -60,6 +62,7 @@ extern Type typeAny;
 extern Type typeError;
 extern Type typeNullable;
 extern Type typeBool;
+extern Type typeString;
 extern Type typeNumber;
 extern Type typeChar;
 extern Type typeInt;
@@ -70,15 +73,19 @@ uint32_t getTaggedValueSize(Value value);
 uint32_t getErrorSize(Value value);
 uint32_t getNullableSize(Value value);
 uint32_t getBoolSize(Value value);
+uint32_t getStringSize(Value value);
 uint32_t getCharSize(Value value);
 uint32_t getIntSize(Value value);
 uint32_t getFloatSize(Value value);
 
+uint8_t getTypeTag(Type type);
 Value tagValue(Type originalType, Value untagged);
 Type getTagType(uint8_t tag);
 Value detagValue(Value tagged);
+
 Value newNullValue();
 Value newBoolValue(bool isTrue);
+Value newStringValue(const char* string);
 Value newNumberValue(const char* source);
 Value newNumberValueAsNum(const char* source);
 Value newCharValue(char value);
@@ -86,6 +93,7 @@ Value newIntValue(int64_t value);
 Value newFloatValue(float value);
 
 bool getBool(Value value);
+char* getString(Value value);
 char getChar(Value value);
 int64_t getInt(Value value);
 float getFloat(Value value);

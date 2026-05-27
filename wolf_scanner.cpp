@@ -256,15 +256,64 @@ Token scanToken() {
             }
         }
         case '"': {
+            char* stringChars = new char[1];
+            strcpy(stringChars, "");
+
+            printf("Starting string evaluation\n");
+
             while(scanner.peek() != '"' && !scanner.isAtEnd()) {
                 if(scanner.peek() == '\n') scanner.line++;
-                scanner.advance();
+
+                uint32_t oldLength = strlen(stringChars);
+                stringChars = (char*)reallocate(stringChars, oldLength + 1, oldLength + 2);
+
+                if(scanner.peek() == '\\') {
+                    scanner.advance();
+                    printf("escaped %s\n", new char[2]{scanner.peek(), '\0'});
+                    switch(scanner.peek()) {
+                        case '\'': {
+                            strcat(stringChars, "'");
+                            break;
+                        }
+                        case '"': {
+                            strcat(stringChars, "\"");
+                            break;
+                        }
+                        case 'n': {
+                            strcat(stringChars, "\n");
+                            break;
+                        }
+                        case 'r': {
+                            strcat(stringChars, "\r");
+                            break;
+                        }
+                        case 't': {
+                            strcat(stringChars, "\t");
+                            break;
+                        }
+                        default: {
+                            reallocate(stringChars, oldLength + 1, oldLength + 2);
+                            strcat(stringChars, new char[3]{'\\', scanner.peek(), '\0'});
+                            break;
+                        }
+                    }
+                    scanner.advance();
+                }
+                else {
+                    strcat(stringChars, new char[2]{scanner.advance(), '\0'});
+                }
             }
+
+            printf("String: %s\n", stringChars);
 
             if(scanner.isAtEnd()) return errorToken("Unterminated string.");
 
             scanner.advance();
-            return Token(TOKEN_STRING, scanner);
+
+            Token stringToken = Token(TOKEN_STRING, scanner);
+            stringToken.start = stringChars;
+            stringToken.length = strlen(stringChars);
+            return stringToken;
         }
     }
 

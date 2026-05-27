@@ -39,6 +39,13 @@ Type typeBool = {
     .getSizeFn = getBoolSize,
 };
 
+Type typeString = {
+    .name = "string",
+    .inherits = &typeAny,
+    .defaultValue = &emptyByte,
+    .getSizeFn = getStringSize,
+};
+
 Type typeNumber = {
     .name = "num",
     .inherits = &typeAny,
@@ -90,6 +97,14 @@ uint32_t getBoolSize(Value value) {
     return 1;
 }
 
+uint32_t getStringSize(Value value) {
+    uint32_t length;
+
+    memcpy(&length, value, 4);
+
+    return length + 4;
+}
+
 uint32_t getCharSize(Value value) {
     return 1;
 }
@@ -102,17 +117,25 @@ uint32_t getFloatSize(Value value) {
     return 4;
 }
 
+uint8_t getTypeTag(Type type) {
+    if(type == typeNullable) return TAG_NULLABLE;
+    if(type == typeBool) return TAG_BOOL;
+    if(type == typeString) return TAG_STRING;
+    if(type == typeNumber) return TAG_NUMBER;
+    if(type == typeChar) return TAG_CHAR;
+    if(type == typeInt) return TAG_INT;
+    if(type == typeFloat) return TAG_FLOAT;
+    if(type == typeBool64) return TAG_BOOL64;
+
+    return TAG_NONE;
+}
+
 Value tagValue(Type originalType, Value untagged) {
     uint32_t untaggedSize = originalType.getSizeFn(untagged);
     Value tagged = new uint8_t[untaggedSize + 1];
-    uint8_t tag;
-    if(originalType == typeNullable) tag = TAG_NULLABLE;
-    else if(originalType == typeBool) tag = TAG_BOOL;
-    else if(originalType == typeChar) tag = TAG_CHAR;
-    else if(originalType == typeInt) tag = TAG_INT;
-    else if(originalType == typeFloat) tag = TAG_FLOAT;
-    // Other types should already be tagged.
-    else return untagged;
+    uint8_t tag = getTypeTag(originalType);
+    
+    if(originalType == typeAny || originalType == typeNumber) return untagged;
 
     tagged[0] = tag;
     memcpy(&tagged[1], untagged, untaggedSize + 1);
@@ -123,9 +146,12 @@ Type getTagType(uint8_t tag) {
     switch(tag) {
         case TAG_NULLABLE: return typeNullable;
         case TAG_BOOL: return typeBool;
+        case TAG_STRING: return typeString;
         case TAG_CHAR: return typeChar;
+        case TAG_NUMBER: return typeNumber;
         case TAG_INT: return typeInt;
         case TAG_FLOAT: return typeFloat;
+        case TAG_BOOL64: return typeBool64;
     }
 
     return typeAny;
@@ -148,6 +174,17 @@ Value newNullValue() {
 Value newBoolValue(bool isTrue) {
     Value value;
     value = isTrue ? new uint8_t[1]{255} : new uint8_t[1]{0};
+    return value;
+}
+
+Value newStringValue(const char* characters) {
+    uint32_t length = strlen(characters);
+
+    Value value = new uint8_t[4 + length];
+
+    memcpy(value, &length, 4);
+    memcpy(&value[4], characters, length);
+
     return value;
 }
 
@@ -194,6 +231,17 @@ Value newFloatValue(float amount) {
 
 bool getBool(Value value) {
     return value[0] == 0 ? false : true;
+}
+
+char* getString(Value value) {
+    uint32_t length;
+    memcpy(&length, value, 4);
+
+    char* result = new char[length + 1];
+    memcpy(result, &value[4], length);
+    result[length] = '\0';
+
+    return result;
 }
 
 char getChar(Value value) {

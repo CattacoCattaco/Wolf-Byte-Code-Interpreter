@@ -10,13 +10,21 @@ static int simpleInstruction(const char* name, int offset) {
 
 static int singleTagInstruction(const char* name, Chunk* chunk, int offset) {
 	uint8_t typeTag = chunk->code[offset + 1];
-	printf("%-16s %4d '%s'\n", name, typeTag, getTagType(typeTag).name);
+	printf("%-20s %4d '%s'\n", name, typeTag, getTagType(typeTag).name);
 	return offset + 2;
+}
+
+static int doubleTagInstruction(const char* name, Chunk* chunk, int offset) {
+	uint8_t typeTag1 = chunk->code[offset + 1];
+	uint8_t typeTag2 = chunk->code[offset + 2];
+	printf("%-20s %4d '%s', %4d '%s'\n", name, typeTag1, getTagType(typeTag1).name,
+			typeTag2, getTagType(typeTag2).name);
+	return offset + 3;
 }
 
 static int constantInstruction(const char* name, Chunk* chunk, int offset) {
 	uint8_t address = chunk->code[offset + 1];
-	printf("%-16s %4d '", name, address);
+	printf("%-20s %4d '", name, address);
 	printInt(chunk->constants[address]);
 	printf("'\n");
 	return offset + 2;
@@ -26,7 +34,7 @@ static int longConstantInstruction(const char* name, Chunk* chunk, int offset) {
 	uint32_t address = chunk->code[offset + 1] << 16;
 	address |= chunk->code[offset + 2] << 8;
 	address |= chunk->code[offset + 3];
-	printf("%-16s %4d '", name, address);
+	printf("%-20s %4d '", name, address);
 	printInt(chunk->constants[address]);
 	printf("'\n");
 	return offset + 4;
@@ -71,8 +79,12 @@ int disassembleInstruction(Chunk* chunk, int offset) {
 			return simpleInstruction("OP_ADD_INT", offset);
 		case OP_ADD_FLOAT:
 			return simpleInstruction("OP_ADD_FLOAT", offset);
+		case OP_CONCATENATE:
+			return simpleInstruction("OP_CONCATENATE", offset);
 		case OP_ADD_TAGGED:
 			return simpleInstruction("OP_ADD_TAGGED", offset);
+		case OP_SUBTRACT_TAGGED:
+			return simpleInstruction("OP_SUBTRACT_TAGGED", offset);
 		case OP_MULTIPLY_INT:
 			return simpleInstruction("OP_MULTIPLY_INT", offset);
 		case OP_MULTIPLY_FLOAT:
@@ -113,6 +125,8 @@ int disassembleInstruction(Chunk* chunk, int offset) {
 			return simpleInstruction("OP_RIGHT_SHIFT_TAGGED", offset);
 		case OP_PRINT_BOOL:
 			return simpleInstruction("OP_PRINT_BOOL", offset);
+		case OP_PRINT_STRING:
+			return simpleInstruction("OP_PRINT_STRING", offset);
 		case OP_PRINT_CHAR:
 			return simpleInstruction("OP_PRINT_CHAR", offset);
 		case OP_PRINT_INT:
@@ -121,24 +135,8 @@ int disassembleInstruction(Chunk* chunk, int offset) {
 			return simpleInstruction("OP_PRINT_FLOAT", offset);
 		case OP_PRINT_TAGGED:
 			return simpleInstruction("OP_PRINT_TAGGED", offset);
-		case OP_CHAR_TO_INT:
-			return simpleInstruction("OP_CHAR_TO_INT", offset);
-		case OP_INT_TO_FLOAT:
-			return simpleInstruction("OP_INT_TO_FLOAT", offset);
-		case OP_FLOAT_TO_INT:
-			return simpleInstruction("OP_FLOAT_TO_INT", offset);
-		case OP_INT_TO_CHAR:
-			return simpleInstruction("OP_INT_TO_CHAR", offset);
-		case OP_CHAR_TO_BOOL:
-			return simpleInstruction("OP_CHAR_TO_BOOL", offset);
-		case OP_INT_TO_BOOL:
-			return simpleInstruction("OP_INT_TO_BOOL", offset);
-		case OP_FLOAT_TO_BOOL:
-			return simpleInstruction("OP_FLOAT_TO_BOOL", offset);
-		case OP_BOOL_TO_CHAR:
-			return simpleInstruction("OP_BOOL_TO_CHAR", offset);
-		case OP_BOOL_TO_BOOL64:
-			return simpleInstruction("OP_BOOL_TO_BOOL64", offset);
+		case OP_CONVERT_STATIC:
+			return doubleTagInstruction("OP_CONVERT_STATIC", chunk, offset);
 		case OP_DETAG_AS:
 			return singleTagInstruction("OP_DETAG_AS", chunk, offset);
 		case OP_TAG:

@@ -188,6 +188,9 @@ static void endCompile(Type returnType) {
     if(returnType == typeBool) {
         emitByte(OP_PRINT_BOOL, 0);
     }
+    else if(returnType == typeString) {
+        emitByte(OP_PRINT_STRING, 0);
+    }
     else if(returnType == typeChar) {
         emitByte(OP_PRINT_CHAR, 0);
     }
@@ -312,7 +315,7 @@ ParseRule rules[] = {
     [TOKEN_XOR_EQUAL] = {},
     [TOKEN_IDENTIFIER] = {},
     [TOKEN_NUMBER] = {literal, NULL, PREC_PRIMARY},
-    [TOKEN_STRING] = {},
+    [TOKEN_STRING] = {literal, NULL, PREC_PRIMARY},
     [TOKEN_AS] = {NULL, conversion, PREC_CONVERSION},
     [TOKEN_TRUE] = {literal, NULL, PREC_PRIMARY},
     [TOKEN_FALSE] = {literal, NULL, PREC_PRIMARY},
@@ -368,14 +371,17 @@ static Type typeCheckExpression(ASTNode& expression);
 
 static Type typeCheckLiteral(ASTNode& expression) {
     switch(expression.token.type) {
+        case TOKEN_TRUE:
+        case TOKEN_FALSE: {
+            return typeBool;
+        }
+        case TOKEN_STRING: {
+            return typeString;
+        }
         case TOKEN_NUMBER: {
             Value numValue = newNumberValueAsNum(expression.token.asString());
             Type tagType = getTagType(numValue[0]);
             return tagType;
-        }
-        case TOKEN_TRUE:
-        case TOKEN_FALSE: {
-            return typeBool;
         }
     }
 
@@ -475,7 +481,47 @@ static Type typeCheckBinary(ASTNode& expression) {
     if (rightType == typeError) return typeError;
 
     switch(expression.token.type) {
-        case TOKEN_PLUS:
+        case TOKEN_PLUS: {
+            if(leftType == typeString && rightType == typeString) {
+                return typeString;
+            }
+            if(leftType == typeString) {
+                if(rightType.couldBeInstanceOf(typeString)) {
+                    Token fakeAs = Token();
+                    fakeAs.type = TOKEN_AS;
+                    fakeAs.line = expression.operand1->token.line;
+                    expression.operand1 = binaryNode(fakeAs, expression.operand1, 
+                            typeNode(rightType, fakeAs));
+                    expression.operand1->returnType = rightType;
+                    return rightType;
+                }
+                
+                char* errorMessage;
+                strcpy(errorMessage, "Unexpected type: No definition of + for types string and ");
+                strcat(errorMessage, rightType.name);
+                strcat(errorMessage, ".");
+                errorAt(&expression.token, errorMessage);
+                return typeError;
+            }
+            if(rightType == typeString) {
+                if(leftType.couldBeInstanceOf(typeString)) {
+                    Token fakeAs = Token();
+                    fakeAs.type = TOKEN_AS;
+                    fakeAs.line = expression.operand2->token.line;
+                    expression.operand2 = binaryNode(fakeAs, expression.operand2, 
+                            typeNode(leftType, fakeAs));
+                    expression.operand2->returnType = leftType;
+                    return leftType;
+                }
+                
+                char* errorMessage;
+                strcpy(errorMessage, "Unexpected type: No definition of + for types ");
+                strcat(errorMessage, leftType.name);
+                strcat(errorMessage, " and string.");
+                errorAt(&expression.token, errorMessage);
+                return typeError;
+            }
+        }
         case TOKEN_MINUS:
         case TOKEN_STAR:
         case TOKEN_SLASH:
@@ -685,13 +731,9 @@ static Type typeCheckTernary(ASTNode& expression) {
     }
 
     Type returnType = trueResultType;
-    printf("True result type: %s, false result type: %s, return type: %s\n",
-                trueResultType.name, falseResultType.name, returnType.name);
 
     if (trueResultType != falseResultType) {
         returnType = trueResultType.lca(falseResultType);
-        printf("True result type: %s, false result type: %s, return type: %s\n",
-                trueResultType.name, falseResultType.name, returnType.name);
 
         if(trueResultType != returnType) {
             Token fakeAs = Token();
@@ -750,16 +792,20 @@ static void compileExpression(ASTNode* expression);
 
 static void compileLiteral(ASTNode* expression) {
     switch(expression->token.type) {
-        case TOKEN_NUMBER: {
-            emitConstant(newNumberValue(expression->token.asString()), expression->token.line);
-            break;
-        }
         case TOKEN_TRUE: {
             emitConstant(newBoolValue(true), expression->token.line);
             break;
         }
         case TOKEN_FALSE: {
             emitConstant(newBoolValue(false), expression->token.line);
+            break;
+        }
+        case TOKEN_STRING: {
+            emitConstant(newStringValue(expression->token.start), expression->token.line);
+            break;
+        }
+        case TOKEN_NUMBER: {
+            emitConstant(newNumberValue(expression->token.asString()), expression->token.line);
             break;
         }
     }
@@ -844,6 +890,7 @@ static void compileBinary(ASTNode* expression) {
         case TOKEN_PLUS: {
             if(returnType == typeInt) emitByte(OP_ADD_INT, line);
             else if(returnType == typeFloat) emitByte(OP_ADD_FLOAT, line);
+            else if(returnType == typeString) emitByte(OP_CONCATENATE, line);
             else if(returnType == typeNumber || returnType == typeAny) {
                 emitByte(OP_ADD_TAGGED, expression->token.line);
             }
@@ -912,104 +959,38 @@ static void compileBinary(ASTNode* expression) {
                 return;
             }
 
-            if(startType == typeChar) {
-                if(returnType == typeInt) {
-                    emitByte(OP_CHAR_TO_INT, line);
+            if(returnType == typeAny || returnType == typeNumber) {
+                if(startType == typeAny || startType == typeNumber) {
+                    return;
                 }
-                else if(returnType == typeFloat) {
-                    emitByte(OP_CHAR_TO_INT, line);
-                    emitByte(OP_INT_TO_FLOAT, line);
+
+                Type tagType = startType;
+
+                if(returnType == typeNumber && !startType.isInstanceOf(returnType)) {
+                    if(startType == typeBool) {
+                        emitByte(OP_CONVERT_STATIC, expression->token.line);
+                        emitByte(getTypeTag(typeBool), expression->token.line);
+                        emitByte(getTypeTag(typeChar), expression->token.line);
+                        tagType = typeChar;
+                    }
+                    else {
+                        char* errorMessage = (char*)malloc(29 + strlen(startType.name));
+                        strcpy(errorMessage, "Cannot convert ");
+                        strcat(errorMessage, startType.name);
+                        strcpy(errorMessage, " to number.");
+
+                        errorAt(&expression->token, errorMessage);
+                        return;
+                    }
                 }
-                else if(returnType == typeBool) {
-                    emitByte(OP_CHAR_TO_BOOL, line);
-                }
-                else if(returnType == typeAny || returnType == typeNumber) {
-                    emitByte(OP_TAG, line);
-                    emitByte(TAG_CHAR, line);
-                }
+                emitByte(OP_TAG, expression->token.line);
+                emitByte(getTypeTag(startType), expression->token.line);
                 return;
             }
-            if(startType == typeInt) {
-                if(returnType == typeChar) {
-                    emitByte(OP_INT_TO_CHAR, line);
-                }
-                else if(returnType == typeFloat) {
-                    emitByte(OP_INT_TO_FLOAT, line);
-                }
-                else if(returnType == typeBool) {
-                    emitByte(OP_INT_TO_BOOL, line);
-                }
-                else if(returnType == typeAny || returnType == typeNumber) {
-                    emitByte(OP_TAG, line);
-                    emitByte(TAG_INT, line);
-                }
-                return;
-            }
-            if(startType == typeFloat) {
-                if(returnType == typeChar) {
-                    emitByte(OP_FLOAT_TO_INT, line);
-                    emitByte(OP_INT_TO_CHAR, line);
-                }
-                else if(returnType == typeInt) {
-                    emitByte(OP_FLOAT_TO_INT, line);
-                }
-                else if(returnType == typeBool) {
-                    emitByte(OP_FLOAT_TO_BOOL, line);
-                }
-                else if(returnType == typeAny || returnType == typeNumber) {
-                    emitByte(OP_TAG, line);
-                    emitByte(TAG_FLOAT, line);
-                }
-                return;
-            }
-            if(startType == typeBool) {
-                if(returnType == typeChar) {
-                    emitByte(OP_BOOL_TO_CHAR, line);
-                }
-                else if(returnType == typeInt) {
-                    emitByte(OP_BOOL_TO_CHAR, line);
-                    emitByte(OP_CHAR_TO_INT, line);
-                }
-                else if(returnType == typeFloat) {
-                    emitByte(OP_BOOL_TO_CHAR, line);
-                    emitByte(OP_CHAR_TO_INT, line);
-                    emitByte(OP_INT_TO_FLOAT, line);
-                }
-                else if(returnType == typeBool64) {
-                    emitByte(OP_BOOL_TO_BOOL64, line);
-                }
-                else if(returnType == typeAny) {
-                    emitByte(OP_TAG, line);
-                    emitByte(TAG_BOOL, line);
-                }
-                else if(returnType == typeNumber) {
-                    emitByte(OP_BOOL_TO_CHAR, line);
-                    emitByte(OP_TAG, line);
-                    emitByte(TAG_CHAR, line);
-                }
-                return;
-            }
-            if(startType == typeAny || startType == typeNumber) {
-                if(returnType == typeBool) {
-                    emitByte(OP_DETAG_AS, line);
-                    emitByte(TAG_BOOL, line);
-                }
-                else if(returnType == typeChar) {
-                    emitByte(OP_DETAG_AS, line);
-                    emitByte(TAG_CHAR, line);
-                }
-                else if(returnType == typeInt) {
-                    emitByte(OP_DETAG_AS, line);
-                    emitByte(TAG_INT, line);
-                }
-                else if(returnType == typeFloat) {
-                    emitByte(OP_DETAG_AS, line);
-                    emitByte(TAG_FLOAT, line);
-                }
-                else if(returnType == typeNumber) {
-                    emitByte(OP_DETAG_AS, line);
-                    emitByte(TAG_NUMBER, line);
-                }
+            else {
+                emitByte(OP_CONVERT_STATIC, expression->token.line);
+                emitByte(getTypeTag(startType), expression->token.line);
+                emitByte(getTypeTag(returnType), expression->token.line);
                 return;
             }
             printf("Failed to find type for as! (start type: %s, return type: %s)\n", 
