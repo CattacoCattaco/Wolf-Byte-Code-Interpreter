@@ -3,6 +3,9 @@
 
 #include "wolf_common.h"
 
+#define ALLOCATE(type, count) \
+    (type*) malloc(sizeof(type) * (count))
+
 #define GROW_CAPACITY(capacity, min_size) \
     (capacity < min_size ? min_size : capacity << 1)
 
