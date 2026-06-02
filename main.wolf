@@ -1,1 +1,1 @@
-((1 + 2 * 5 - (9 / (6 >> 1)) ** (6 & 10 | 5 ^ (2 << 1))) * (2.0 if true and (not false or (true xor not true)) else 5)) + ((-~(1 if true else 2.0) ** 3 * 2 - 4 + 3) & 37 ^ 3 | (7 >> 2 << 6)) #"Hello World!" + "\nHello Joe!"
+"Joe" == "Joe" #((1 + 2 * 5 - (9 / (6 >> 1)) ** (6 & 10 | 5 ^ (2 << 1))) * (2.0 if true and (not false or (true xor not true)) else 5)) + ((-~(1 if true else 2.0) ** 3 * 2 - 4 + 3) & 37 ^ 3 | (7 >> 2 << 6)) #"Hello World!" + "\nHello Joe!"

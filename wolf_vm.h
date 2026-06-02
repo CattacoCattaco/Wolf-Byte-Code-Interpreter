@@ -811,6 +811,384 @@ struct VM {
                     stack[-1] = result;
                     break;
                 }
+                case OP_EQUAL_INT: {
+                    Value b = stack.pop();
+                    Value a = stack[-1];
+                    stack[-1] = newBoolValue(getInt(a) == getInt(b));
+                    break;
+                }
+                case OP_EQUAL_FLOAT: {
+                    Value b = stack.pop();
+                    Value a = stack[-1];
+                    stack[-1] = newBoolValue(getFloat(a) == getFloat(b));
+                    break;
+                }
+                case OP_EQUAL_STRING: {
+                    Value b = stack.pop();
+                    Value a = stack[-1];
+                    stack[-1] = newBoolValue(strcmp(getString(a), getString(b)) == 0);
+                    break;
+                }
+                case OP_EQUAL_TAGGED: {
+                    Value b = stack.pop();
+                    uint8_t bTypeTag = b[0];
+                    Value bDetagged = detagValue(b);
+
+                    Value a = stack[-1];
+                    uint8_t aTypeTag = a[0];
+                    Value aDetagged = detagValue(a);
+
+                    bool result;
+
+                    switch(aTypeTag) {
+                        TAG_STRING: {
+                            if(bTypeTag == TAG_STRING) {
+                                result = strcmp(getString(aDetagged), getString(bDetagged)) == 0;
+                            }
+                            else {
+                                char* errorMessage = new char[42];
+                                strcpy(errorMessage, "No definition of == for types string and ");
+                                strcat(errorMessage, getTagType(bTypeTag).name);
+                                strcat(errorMessage, ".\n");
+                                runtimeError(chunk->getLine(ip - chunk->code.items), errorMessage);
+                                return INTERPRET_RUNTIME_ERROR;
+                            }
+
+                            break;
+                        }
+                        TAG_BOOL: {
+                            if(bTypeTag == TAG_BOOL) {
+                                result = getBool(aDetagged) == getBool(bDetagged);
+                            }
+                            else {
+                                char* errorMessage = new char[40];
+                                strcpy(errorMessage, "No definition of == for types bool and ");
+                                strcat(errorMessage, getTagType(bTypeTag).name);
+                                strcat(errorMessage, ".\n");
+                                runtimeError(chunk->getLine(ip - chunk->code.items), errorMessage);
+                                return INTERPRET_RUNTIME_ERROR;
+                            }
+                            
+                            break;
+                        }
+                        TAG_CHAR: {
+                            char aChar = getChar(aDetagged);
+
+                            switch(bTypeTag) {
+                                case TAG_CHAR: {
+                                    result = aChar == getChar(bDetagged);
+                                }
+                                case TAG_INT: {
+                                    result = static_cast<uint64_t>(aChar) == getInt(bDetagged);
+                                }
+                                case TAG_FLOAT: {
+                                    result = static_cast<float>(aChar) == getFloat(bDetagged);
+                                }
+                                default: {
+                                    char* errorMessage = new char[40];
+                                    strcpy(errorMessage, "No definition of == for types char and ");
+                                    strcat(errorMessage, getTagType(bTypeTag).name);
+                                    strcat(errorMessage, ".\n");
+                                    runtimeError(chunk->getLine(ip - chunk->code.items), errorMessage);
+                                    return INTERPRET_RUNTIME_ERROR;
+                                }
+                            }
+                            
+                            break;
+                        }
+                        TAG_INT: {
+                            uint64_t aInt = getInt(aDetagged);
+
+                            switch(bTypeTag) {
+                                case TAG_CHAR: {
+                                    result = aInt == static_cast<uint64_t>(getChar(bDetagged));
+                                }
+                                case TAG_INT: {
+                                    result = aInt == getInt(bDetagged);
+                                }
+                                case TAG_FLOAT: {
+                                    result = static_cast<float>(aInt) == getFloat(bDetagged);
+                                }
+                                default: {
+                                    char* errorMessage = new char[39];
+                                    strcpy(errorMessage, "No definition of == for types int and ");
+                                    strcat(errorMessage, getTagType(bTypeTag).name);
+                                    strcat(errorMessage, ".\n");
+                                    runtimeError(chunk->getLine(ip - chunk->code.items), errorMessage);
+                                    return INTERPRET_RUNTIME_ERROR;
+                                }
+                            }
+                            
+                            break;
+                        }
+                        TAG_FLOAT: {
+                            float aFloat = getFloat(aDetagged);
+
+                            switch(bTypeTag) {
+                                case TAG_CHAR: {
+                                    result = aFloat == static_cast<float>(getChar(bDetagged));
+                                }
+                                case TAG_INT: {
+                                    result = aFloat == static_cast<float>(getInt(bDetagged));
+                                }
+                                case TAG_FLOAT: {
+                                    result = aFloat == getFloat(bDetagged);
+                                }
+                                default: {
+                                    char* errorMessage = new char[41];
+                                    strcpy(errorMessage, "No definition of == for types float and ");
+                                    strcat(errorMessage, getTagType(bTypeTag).name);
+                                    strcat(errorMessage, ".\n");
+                                    runtimeError(chunk->getLine(ip - chunk->code.items), errorMessage);
+                                    return INTERPRET_RUNTIME_ERROR;
+                                }
+                            }
+                            
+                            break;
+                        }
+                        default: {
+                            char* errorMessage = new char[31];
+                            strcpy(errorMessage, "No definition of == for types ");
+                            strcat(errorMessage, getTagType(aTypeTag).name);
+                            strcat(errorMessage, " and ");
+                            strcat(errorMessage, getTagType(bTypeTag).name);
+                            strcat(errorMessage, ".\n");
+                            runtimeError(chunk->getLine(ip - chunk->code.items), errorMessage);
+                            return INTERPRET_RUNTIME_ERROR;
+                        }
+                    }
+
+                    stack[-1] = newBoolValue(result);
+                    break;
+                }
+                case OP_LESS_INT: {
+                    Value b = stack.pop();
+                    Value a = stack[-1];
+                    stack[-1] = newBoolValue(getInt(a) < getInt(b));
+                    break;
+                }
+                case OP_LESS_FLOAT: {
+                    Value b = stack.pop();
+                    Value a = stack[-1];
+                    stack[-1] = newBoolValue(getFloat(a) < getFloat(b));
+                    break;
+                }
+                case OP_LESS_TAGGED: {
+                    Value b = stack.pop();
+                    uint8_t bTypeTag = b[0];
+                    Value bDetagged = detagValue(b);
+
+                    Value a = stack[-1];
+                    uint8_t aTypeTag = a[0];
+                    Value aDetagged = detagValue(a);
+
+                    bool result;
+
+                    switch(aTypeTag) {
+                        case TAG_CHAR: {
+                            char aChar = getChar(aDetagged);
+
+                            switch(bTypeTag) {
+                                case TAG_CHAR: {
+                                    result = aChar < getChar(bDetagged);
+                                }
+                                case TAG_INT: {
+                                    result = static_cast<uint64_t>(aChar) < getInt(bDetagged);
+                                }
+                                case TAG_FLOAT: {
+                                    result = static_cast<float>(aChar) < getFloat(bDetagged);
+                                }
+                                default: {
+                                    char* errorMessage = new char[39];
+                                    strcpy(errorMessage, "No definition of < for types char and ");
+                                    strcat(errorMessage, getTagType(bTypeTag).name);
+                                    strcat(errorMessage, ".\n");
+                                    runtimeError(chunk->getLine(ip - chunk->code.items), errorMessage);
+                                    return INTERPRET_RUNTIME_ERROR;
+                                }
+                            }
+                            
+                            break;
+                        }
+                        case TAG_INT: {
+                            uint64_t aInt = getInt(aDetagged);
+
+                            switch(bTypeTag) {
+                                case TAG_CHAR: {
+                                    result = aInt < static_cast<uint64_t>(getChar(bDetagged));
+                                }
+                                case TAG_INT: {
+                                    result = aInt < getInt(bDetagged);
+                                }
+                                case TAG_FLOAT: {
+                                    result = static_cast<float>(aInt) < getFloat(bDetagged);
+                                }
+                                default: {
+                                    char* errorMessage = new char[38];
+                                    strcpy(errorMessage, "No definition of < for types int and ");
+                                    strcat(errorMessage, getTagType(bTypeTag).name);
+                                    strcat(errorMessage, ".\n");
+                                    runtimeError(chunk->getLine(ip - chunk->code.items), errorMessage);
+                                    return INTERPRET_RUNTIME_ERROR;
+                                }
+                            }
+                            
+                            break;
+                        }
+                        case TAG_FLOAT: {
+                            float aFloat = getFloat(aDetagged);
+
+                            switch(bTypeTag) {
+                                case TAG_CHAR: {
+                                    result = aFloat < static_cast<float>(getChar(bDetagged));
+                                }
+                                case TAG_INT: {
+                                    result = aFloat < static_cast<float>(getInt(bDetagged));
+                                }
+                                case TAG_FLOAT: {
+                                    result = aFloat < getFloat(bDetagged);
+                                }
+                                default: {
+                                    char* errorMessage = new char[40];
+                                    strcpy(errorMessage, "No definition of < for types float and ");
+                                    strcat(errorMessage, getTagType(bTypeTag).name);
+                                    strcat(errorMessage, ".\n");
+                                    runtimeError(chunk->getLine(ip - chunk->code.items), errorMessage);
+                                    return INTERPRET_RUNTIME_ERROR;
+                                }
+                            }
+                            
+                            break;
+                        }
+                        default: {
+                            char* errorMessage = new char[30];
+                            strcpy(errorMessage, "No definition of < for types ");
+                            strcat(errorMessage, getTagType(aTypeTag).name);
+                            strcat(errorMessage, " and ");
+                            strcat(errorMessage, getTagType(bTypeTag).name);
+                            strcat(errorMessage, ".\n");
+                            runtimeError(chunk->getLine(ip - chunk->code.items), errorMessage);
+                            return INTERPRET_RUNTIME_ERROR;
+                        }
+                    }
+
+                    stack[-1] = newBoolValue(result);
+                    break;
+                }
+                case OP_GREATER_INT: {
+                    Value b = stack.pop();
+                    Value a = stack[-1];
+                    stack[-1] = newBoolValue(getInt(a) > getInt(b));
+                    break;
+                }
+                case OP_GREATER_FLOAT: {
+                    Value b = stack.pop();
+                    Value a = stack[-1];
+                    stack[-1] = newBoolValue(getFloat(a) > getFloat(b));
+                    break;
+                }
+                case OP_GREATER_TAGGED: {
+                    Value b = stack.pop();
+                    uint8_t bTypeTag = b[0];
+                    Value bDetagged = detagValue(b);
+
+                    Value a = stack[-1];
+                    uint8_t aTypeTag = a[0];
+                    Value aDetagged = detagValue(a);
+
+                    bool result;
+
+                    switch(aTypeTag) {
+                        case TAG_CHAR: {
+                            char aChar = getChar(aDetagged);
+
+                            switch(bTypeTag) {
+                                case TAG_CHAR: {
+                                    result = aChar > getChar(bDetagged);
+                                }
+                                case TAG_INT: {
+                                    result = static_cast<uint64_t>(aChar) > getInt(bDetagged);
+                                }
+                                case TAG_FLOAT: {
+                                    result = static_cast<float>(aChar) > getFloat(bDetagged);
+                                }
+                                default: {
+                                    char* errorMessage = new char[39];
+                                    strcpy(errorMessage, "No definition of > for types char and ");
+                                    strcat(errorMessage, getTagType(bTypeTag).name);
+                                    strcat(errorMessage, ".\n");
+                                    runtimeError(chunk->getLine(ip - chunk->code.items), errorMessage);
+                                    return INTERPRET_RUNTIME_ERROR;
+                                }
+                            }
+                            
+                            break;
+                        }
+                        case TAG_INT: {
+                            uint64_t aInt = getInt(aDetagged);
+
+                            switch(bTypeTag) {
+                                case TAG_CHAR: {
+                                    result = aInt > static_cast<uint64_t>(getChar(bDetagged));
+                                }
+                                case TAG_INT: {
+                                    result = aInt > getInt(bDetagged);
+                                }
+                                case TAG_FLOAT: {
+                                    result = static_cast<float>(aInt) > getFloat(bDetagged);
+                                }
+                                default: {
+                                    char* errorMessage = new char[38];
+                                    strcpy(errorMessage, "No definition of > for types int and ");
+                                    strcat(errorMessage, getTagType(bTypeTag).name);
+                                    strcat(errorMessage, ".\n");
+                                    runtimeError(chunk->getLine(ip - chunk->code.items), errorMessage);
+                                    return INTERPRET_RUNTIME_ERROR;
+                                }
+                            }
+                            
+                            break;
+                        }
+                        case TAG_FLOAT: {
+                            float aFloat = getFloat(aDetagged);
+
+                            switch(bTypeTag) {
+                                case TAG_CHAR: {
+                                    result = aFloat > static_cast<float>(getChar(bDetagged));
+                                }
+                                case TAG_INT: {
+                                    result = aFloat > static_cast<float>(getInt(bDetagged));
+                                }
+                                case TAG_FLOAT: {
+                                    result = aFloat > getFloat(bDetagged);
+                                }
+                                default: {
+                                    char* errorMessage = new char[40];
+                                    strcpy(errorMessage, "No definition of > for types float and ");
+                                    strcat(errorMessage, getTagType(bTypeTag).name);
+                                    strcat(errorMessage, ".\n");
+                                    runtimeError(chunk->getLine(ip - chunk->code.items), errorMessage);
+                                    return INTERPRET_RUNTIME_ERROR;
+                                }
+                            }
+                            
+                            break;
+                        }
+                        default: {
+                            char* errorMessage = new char[30];
+                            strcpy(errorMessage, "No definition of > for types ");
+                            strcat(errorMessage, getTagType(aTypeTag).name);
+                            strcat(errorMessage, " and ");
+                            strcat(errorMessage, getTagType(bTypeTag).name);
+                            strcat(errorMessage, ".\n");
+                            runtimeError(chunk->getLine(ip - chunk->code.items), errorMessage);
+                            return INTERPRET_RUNTIME_ERROR;
+                        }
+                    }
+
+                    stack[-1] = newBoolValue(result);
+                    break;
+                }
                 case OP_AND_INT: {
                     Value b = stack.pop();
                     Value a = stack[-1];
