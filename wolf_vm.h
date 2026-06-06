@@ -82,7 +82,7 @@ struct VM {
                 case OP_BIT_NOT_TAGGED: {
                     Value a = stack[-1];
 
-                    uint8_t typeTag = a[0];
+                    uint8_t typeTag = a.bytes[0];
                     Value detagged = detagValue(a);
                     switch(typeTag) {
                         case TAG_CHAR: {
@@ -117,7 +117,7 @@ struct VM {
                 case OP_NEGATE_TAGGED: {
                     Value a = stack[-1];
 
-                    uint8_t typeTag = a[0];
+                    uint8_t typeTag = a.bytes[0];
                     Value detagged = detagValue(a);
                     switch(typeTag) {
                         case TAG_CHAR: {
@@ -167,11 +167,11 @@ struct VM {
                 }
                 case OP_ADD_TAGGED: {
                     Value b = stack.pop();
-                    uint8_t bTypeTag = b[0];
+                    uint8_t bTypeTag = b.bytes[0];
                     Value bDetagged = detagValue(b);
 
                     Value a = stack[-1];
-                    uint8_t aTypeTag = a[0];
+                    uint8_t aTypeTag = a.bytes[0];
                     Value aDetagged = detagValue(a);
 
                     Value result;
@@ -306,11 +306,11 @@ struct VM {
                 }
                 case OP_SUBTRACT_TAGGED: {
                     Value b = stack.pop();
-                    uint8_t bTypeTag = b[0];
+                    uint8_t bTypeTag = b.bytes[0];
                     Value bDetagged = detagValue(b);
 
                     Value a = stack[-1];
-                    uint8_t aTypeTag = a[0];
+                    uint8_t aTypeTag = a.bytes[0];
                     Value aDetagged = detagValue(a);
 
                     Value result;
@@ -435,11 +435,11 @@ struct VM {
                 }
                 case OP_MULTIPLY_TAGGED: {
                     Value b = stack.pop();
-                    uint8_t bTypeTag = b[0];
+                    uint8_t bTypeTag = b.bytes[0];
                     Value bDetagged = detagValue(b);
 
                     Value a = stack[-1];
-                    uint8_t aTypeTag = a[0];
+                    uint8_t aTypeTag = a.bytes[0];
                     Value aDetagged = detagValue(a);
 
                     Value result;
@@ -564,11 +564,11 @@ struct VM {
                 }
                 case OP_DIVIDE_TAGGED: {
                     Value b = stack.pop();
-                    uint8_t bTypeTag = b[0];
+                    uint8_t bTypeTag = b.bytes[0];
                     Value bDetagged = detagValue(b);
 
                     Value a = stack[-1];
-                    uint8_t aTypeTag = a[0];
+                    uint8_t aTypeTag = a.bytes[0];
                     Value aDetagged = detagValue(a);
 
                     Value result;
@@ -693,11 +693,11 @@ struct VM {
                 }
                 case OP_EXPONENTIATE_TAGGED: {
                     Value b = stack.pop();
-                    uint8_t bTypeTag = b[0];
+                    uint8_t bTypeTag = b.bytes[0];
                     Value bDetagged = detagValue(b);
 
                     Value a = stack[-1];
-                    uint8_t aTypeTag = a[0];
+                    uint8_t aTypeTag = a.bytes[0];
                     Value aDetagged = detagValue(a);
 
                     Value result;
@@ -831,11 +831,11 @@ struct VM {
                 }
                 case OP_EQUAL_TAGGED: {
                     Value b = stack.pop();
-                    uint8_t bTypeTag = b[0];
+                    uint8_t bTypeTag = b.bytes[0];
                     Value bDetagged = detagValue(b);
 
                     Value a = stack[-1];
-                    uint8_t aTypeTag = a[0];
+                    uint8_t aTypeTag = a.bytes[0];
                     Value aDetagged = detagValue(a);
 
                     bool result;
@@ -975,11 +975,11 @@ struct VM {
                 }
                 case OP_LESS_TAGGED: {
                     Value b = stack.pop();
-                    uint8_t bTypeTag = b[0];
+                    uint8_t bTypeTag = b.bytes[0];
                     Value bDetagged = detagValue(b);
 
                     Value a = stack[-1];
-                    uint8_t aTypeTag = a[0];
+                    uint8_t aTypeTag = a.bytes[0];
                     Value aDetagged = detagValue(a);
 
                     bool result;
@@ -1089,11 +1089,11 @@ struct VM {
                 }
                 case OP_GREATER_TAGGED: {
                     Value b = stack.pop();
-                    uint8_t bTypeTag = b[0];
+                    uint8_t bTypeTag = b.bytes[0];
                     Value bDetagged = detagValue(b);
 
                     Value a = stack[-1];
-                    uint8_t aTypeTag = a[0];
+                    uint8_t aTypeTag = a.bytes[0];
                     Value aDetagged = detagValue(a);
 
                     bool result;
@@ -1197,11 +1197,11 @@ struct VM {
                 }
                 case OP_AND_TAGGED: {
                     Value b = stack.pop();
-                    uint8_t bTypeTag = b[0];
+                    uint8_t bTypeTag = b.bytes[0];
                     Value bDetagged = detagValue(b);
 
                     Value a = stack[-1];
-                    uint8_t aTypeTag = a[0];
+                    uint8_t aTypeTag = a.bytes[0];
                     Value aDetagged = detagValue(a);
 
                     Value result;
@@ -1280,11 +1280,11 @@ struct VM {
                 }
                 case OP_OR_TAGGED: {
                     Value b = stack.pop();
-                    uint8_t bTypeTag = b[0];
+                    uint8_t bTypeTag = b.bytes[0];
                     Value bDetagged = detagValue(b);
 
                     Value a = stack[-1];
-                    uint8_t aTypeTag = a[0];
+                    uint8_t aTypeTag = a.bytes[0];
                     Value aDetagged = detagValue(a);
 
                     Value result;
@@ -1363,11 +1363,11 @@ struct VM {
                 }
                 case OP_XOR_TAGGED: {
                     Value b = stack.pop();
-                    uint8_t bTypeTag = b[0];
+                    uint8_t bTypeTag = b.bytes[0];
                     Value bDetagged = detagValue(b);
 
                     Value a = stack[-1];
-                    uint8_t aTypeTag = a[0];
+                    uint8_t aTypeTag = a.bytes[0];
                     Value aDetagged = detagValue(a);
 
                     Value result;
@@ -1446,11 +1446,11 @@ struct VM {
                 }
                 case OP_LEFT_SHIFT_TAGGED: {
                     Value b = stack.pop();
-                    uint8_t bTypeTag = b[0];
+                    uint8_t bTypeTag = b.bytes[0];
                     Value bDetagged = detagValue(b);
 
                     Value a = stack[-1];
-                    uint8_t aTypeTag = a[0];
+                    uint8_t aTypeTag = a.bytes[0];
                     Value aDetagged = detagValue(a);
 
                     Value result;
@@ -1529,11 +1529,11 @@ struct VM {
                 }
                 case OP_RIGHT_SHIFT_TAGGED: {
                     Value b = stack.pop();
-                    uint8_t bTypeTag = b[0];
+                    uint8_t bTypeTag = b.bytes[0];
                     Value bDetagged = detagValue(b);
 
                     Value a = stack[-1];
-                    uint8_t aTypeTag = a[0];
+                    uint8_t aTypeTag = a.bytes[0];
                     Value aDetagged = detagValue(a);
 
                     Value result;
@@ -1631,7 +1631,7 @@ struct VM {
                 }
                 case OP_PRINT_TAGGED: {
                     Value tagged = stack.pop();
-                    uint8_t tag = tagged[0];
+                    uint8_t tag = tagged.bytes[0];
                     Value detagged = detagValue(tagged);
 
                     switch(tag) {
@@ -1670,7 +1670,7 @@ struct VM {
                 case OP_DETAG_AS: {
                     uint8_t newTag = readByte();
 
-                    uint8_t oldTag = stack[-1][0];
+                    uint8_t oldTag = stack[-1].bytes[0];
                     Value detagged = detagValue(stack[-1]);
 
                     stack[-1] = convertType(oldTag, newTag, detagged);

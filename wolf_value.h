@@ -6,7 +6,6 @@
 #include "wolf_common.h"
 
 extern uint8_t emptyByte;
-extern uint8_t trueByte;
 
 typedef enum {
     TAG_NONE,
@@ -16,19 +15,24 @@ typedef enum {
     TAG_CHAR,
     TAG_INT,
     TAG_FLOAT,
-    TAG_BOOL64,
     TAG_NUMBER, // Only used for conversion
 } TypeTag;
 
-typedef uint8_t* Value;
+union Value {
+    char c;
+    uint64_t i;
+    float f;
+    uint8_t* bytes;
+};
 
 typedef uint32_t (*GetSizeFn)(Value);
 
 struct Type {
     const char* name = "";
     Type* inherits = NULL;
-    uint8_t* defaultValue = &emptyByte;
+    Value defaultValue = *(new Value{.bytes = NULL});
     GetSizeFn getSizeFn = NULL;
+    bool inPlace = false;
 
     bool operator==(Type other) {
         return strcmp(name, other.name) == 0;
@@ -67,7 +71,6 @@ extern Type typeNumber;
 extern Type typeChar;
 extern Type typeInt;
 extern Type typeFloat;
-extern Type typeBool64;
 
 uint32_t getTaggedValueSize(Value value);
 uint32_t getErrorSize(Value value);
@@ -97,6 +100,7 @@ char* getString(Value value);
 char getChar(Value value);
 int64_t getInt(Value value);
 float getFloat(Value value);
+uint8_t* getBytes(Value value);
 
 void printBool(Value value);
 void printChar(Value value);

@@ -380,7 +380,7 @@ static Type typeCheckLiteral(ASTNode& expression) {
         }
         case TOKEN_NUMBER: {
             Value numValue = newNumberValueAsNum(expression.token.asString());
-            Type tagType = getTagType(numValue[0]);
+            Type tagType = getTagType(numValue.bytes[0]);
             return tagType;
         }
     }
@@ -455,10 +455,6 @@ static Type typeCheckUnary(ASTNode& expression) {
             Token fakeAs = Token();
             fakeAs.type = TOKEN_AS;
             fakeAs.line = expression.token.line;
-            expression.operand1 = binaryNode(fakeAs, expression.operand1, 
-                    typeNode(typeBool64, fakeAs));
-            expression.operand1->returnType = typeBool64;
-            
             expression.returnType = typeInt;
             ASTNode* old = (ASTNode*)malloc(sizeof(expression));
             memcpy(old, &expression, sizeof(expression));
@@ -592,24 +588,29 @@ static Type typeCheckBinary(ASTNode& expression) {
         case TOKEN_BIT_XOR:
         case TOKEN_LEFT_SHIFT:
         case TOKEN_RIGHT_SHIFT: {
+            bool isShift = expression.token.type == TOKEN_LEFT_SHIFT || 
+                    expression.token.type == TOKEN_RIGHT_SHIFT;
+            
             if(leftType == rightType && leftType == typeChar) {
-                Token fakeAs = Token();
-                fakeAs.type = TOKEN_AS;
-                fakeAs.line = expression.token.line;
+                if(isShift) {
+                    Token fakeAs = Token();
+                    fakeAs.type = TOKEN_AS;
+                    fakeAs.line = expression.token.line;
 
-                expression.operand1 = binaryNode(fakeAs, expression.operand1, 
-                        typeNode(typeInt, fakeAs));
-                expression.operand1->returnType = typeInt;
+                    expression.operand1 = binaryNode(fakeAs, expression.operand1, 
+                            typeNode(typeInt, fakeAs));
+                    expression.operand1->returnType = typeInt;
 
-                expression.operand2 = binaryNode(fakeAs, expression.operand2, 
-                        typeNode(typeInt, fakeAs));
-                expression.operand2->returnType = typeInt;
+                    expression.operand2 = binaryNode(fakeAs, expression.operand2, 
+                            typeNode(typeInt, fakeAs));
+                    expression.operand2->returnType = typeInt;
 
-                expression.returnType = typeInt;
-                ASTNode* old = (ASTNode*)malloc(sizeof(expression));
-                memcpy(old, &expression, sizeof(expression));
-                expression = *binaryNode(fakeAs, old, 
+                    expression.returnType = typeInt;
+                    ASTNode* old = (ASTNode*)malloc(sizeof(expression));
+                    memcpy(old, &expression, sizeof(expression));
+                    expression = *binaryNode(fakeAs, old, 
                         typeNode(typeChar, fakeAs));
+                }
                 
                 return typeChar;
             }
@@ -679,20 +680,6 @@ static Type typeCheckBinary(ASTNode& expression) {
                     expression.operand2 = binaryNode(fakeAs, expression.operand2, 
                             typeNode(typeInt, fakeAs));
                     expression.operand2->returnType = typeInt;
-                }
-                else if(leftType == typeBool) {
-                    Token fakeAs = Token();
-                    fakeAs.type = TOKEN_AS;
-                    fakeAs.line = expression.operand1->token.line;
-                    expression.operand1 = binaryNode(fakeAs, expression.operand1, 
-                            typeNode(typeBool64, fakeAs));
-                    expression.operand1->returnType = typeBool64;
-                    
-                    fakeAs.type = TOKEN_AS;
-                    fakeAs.line = expression.operand2->token.line;
-                    expression.operand2 = binaryNode(fakeAs, expression.operand2, 
-                            typeNode(typeBool64, fakeAs));
-                    expression.operand2->returnType = typeBool64;
                 }
 
                 return typeBool;
@@ -863,24 +850,6 @@ static Type typeCheckBinary(ASTNode& expression) {
                         typeNode(typeBool, fakeAs));
                 expression.operand2->returnType = typeBool;
             }
-
-            Token fakeAs = Token();
-            fakeAs.type = TOKEN_AS;
-            fakeAs.line = expression.token.line;
-
-            expression.operand1 = binaryNode(fakeAs, expression.operand1, 
-                    typeNode(typeBool64, fakeAs));
-            expression.operand1->returnType = typeBool64;
-
-            expression.operand2 = binaryNode(fakeAs, expression.operand2, 
-                    typeNode(typeBool64, fakeAs));
-            expression.operand2->returnType = typeBool64;
-
-            expression.returnType = typeInt;
-            ASTNode* old = (ASTNode*)malloc(sizeof(expression));
-            memcpy(old, &expression, sizeof(expression));
-            expression = *binaryNode(fakeAs, old, 
-                    typeNode(typeBool, fakeAs));
 
             return typeBool;
         }
@@ -1122,7 +1091,7 @@ static void compileBinary(ASTNode* expression) {
             return;
         }
         case TOKEN_EQUAL_EQUAL: {
-            if(leftType == typeInt || leftType == typeBool64) emitByte(OP_EQUAL_INT, line);
+            if(leftType == typeInt) emitByte(OP_EQUAL_INT, line);
             else if(leftType == typeFloat) emitByte(OP_EQUAL_FLOAT, line);
             else if(leftType == typeString) emitByte(OP_EQUAL_STRING, line);
             else if(leftType == typeNumber || leftType == typeAny) emitByte(OP_EQUAL_TAGGED, line);
@@ -1130,45 +1099,21 @@ static void compileBinary(ASTNode* expression) {
             return;
         }
         case TOKEN_NOT_EQUAL: {
-            if(leftType == typeInt  || leftType == typeBool64) {
+            if(leftType == typeInt) {
                 emitByte(OP_EQUAL_INT, line);
-                emitByte(OP_CONVERT_STATIC, line);
-                emitByte(TAG_BOOL, line);
-                emitByte(TAG_BOOL64, line);
                 emitByte(OP_NOT_INT, line);
-                emitByte(OP_CONVERT_STATIC, line);
-                emitByte(TAG_INT, line);
-                emitByte(TAG_BOOL, line);
             }
             else if(leftType == typeFloat) {
                 emitByte(OP_EQUAL_FLOAT, line);
-                emitByte(OP_CONVERT_STATIC, line);
-                emitByte(TAG_BOOL, line);
-                emitByte(TAG_BOOL64, line);
                 emitByte(OP_NOT_INT, line);
-                emitByte(OP_CONVERT_STATIC, line);
-                emitByte(TAG_INT, line);
-                emitByte(TAG_BOOL, line);
             }
             else if(leftType == typeString) {
                 emitByte(OP_EQUAL_STRING, line);
-                emitByte(OP_CONVERT_STATIC, line);
-                emitByte(TAG_BOOL, line);
-                emitByte(TAG_BOOL64, line);
                 emitByte(OP_NOT_INT, line);
-                emitByte(OP_CONVERT_STATIC, line);
-                emitByte(TAG_INT, line);
-                emitByte(TAG_BOOL, line);
             }
             else if(leftType == typeNumber || leftType == typeAny) {
                 emitByte(OP_EQUAL_TAGGED, line);
-                emitByte(OP_CONVERT_STATIC, line);
-                emitByte(TAG_BOOL, line);
-                emitByte(TAG_BOOL64, line);
                 emitByte(OP_NOT_INT, line);
-                emitByte(OP_CONVERT_STATIC, line);
-                emitByte(TAG_INT, line);
-                emitByte(TAG_BOOL, line);
             }
             else printf("Failed to find type for inequality check!\n");
             return;
@@ -1188,69 +1133,33 @@ static void compileBinary(ASTNode* expression) {
             return;
         }
         case TOKEN_LESS_EQUAL: {
-            if(leftType == typeInt  || leftType == typeBool64) {
+            if(leftType == typeInt) {
                 emitByte(OP_GREATER_INT, line);
-                emitByte(OP_CONVERT_STATIC, line);
-                emitByte(TAG_BOOL, line);
-                emitByte(TAG_BOOL64, line);
                 emitByte(OP_NOT_INT, line);
-                emitByte(OP_CONVERT_STATIC, line);
-                emitByte(TAG_INT, line);
-                emitByte(TAG_BOOL, line);
             }
             else if(leftType == typeFloat) {
                 emitByte(OP_GREATER_FLOAT, line);
-                emitByte(OP_CONVERT_STATIC, line);
-                emitByte(TAG_BOOL, line);
-                emitByte(TAG_BOOL64, line);
                 emitByte(OP_NOT_INT, line);
-                emitByte(OP_CONVERT_STATIC, line);
-                emitByte(TAG_INT, line);
-                emitByte(TAG_BOOL, line);
             }
             else if(leftType == typeNumber || leftType == typeAny) {
                 emitByte(OP_GREATER_TAGGED, line);
-                emitByte(OP_CONVERT_STATIC, line);
-                emitByte(TAG_BOOL, line);
-                emitByte(TAG_BOOL64, line);
                 emitByte(OP_NOT_INT, line);
-                emitByte(OP_CONVERT_STATIC, line);
-                emitByte(TAG_INT, line);
-                emitByte(TAG_BOOL, line);
             }
             else printf("Failed to find type for less than or equal to!\n");
             return;
         }
         case TOKEN_GREATER_EQUAL: {
-            if(leftType == typeInt  || leftType == typeBool64) {
+            if(leftType == typeInt) {
                 emitByte(OP_LESS_INT, line);
-                emitByte(OP_CONVERT_STATIC, line);
-                emitByte(TAG_BOOL, line);
-                emitByte(TAG_BOOL64, line);
                 emitByte(OP_NOT_INT, line);
-                emitByte(OP_CONVERT_STATIC, line);
-                emitByte(TAG_INT, line);
-                emitByte(TAG_BOOL, line);
             }
             else if(leftType == typeFloat) {
                 emitByte(OP_LESS_FLOAT, line);
-                emitByte(OP_CONVERT_STATIC, line);
-                emitByte(TAG_BOOL, line);
-                emitByte(TAG_BOOL64, line);
                 emitByte(OP_NOT_INT, line);
-                emitByte(OP_CONVERT_STATIC, line);
-                emitByte(TAG_INT, line);
-                emitByte(TAG_BOOL, line);
             }
             else if(leftType == typeNumber || leftType == typeAny) {
                 emitByte(OP_LESS_TAGGED, line);
-                emitByte(OP_CONVERT_STATIC, line);
-                emitByte(TAG_BOOL, line);
-                emitByte(TAG_BOOL64, line);
                 emitByte(OP_NOT_INT, line);
-                emitByte(OP_CONVERT_STATIC, line);
-                emitByte(TAG_INT, line);
-                emitByte(TAG_BOOL, line);
             }
             else printf("Failed to find type for greater than or equal to!\n");
             return;

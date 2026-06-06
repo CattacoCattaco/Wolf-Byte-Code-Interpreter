@@ -6,83 +6,77 @@
 #include "wolf_memory_manager.h"
 
 uint8_t emptyByte = 0;
-uint8_t trueByte = 0;
-
-uint8_t defaultInt[8] = {0, 0, 0, 0, 0, 0, 0, 0};
-uint8_t defaultFloat[4] = {0, 0, 0, 0};
 
 Type typeAny = {
     .name = "any",
     .inherits = NULL,
-    .defaultValue = &emptyByte,
+    .defaultValue = *(new Value{.bytes = NULL}),
     .getSizeFn = getTaggedValueSize,
 };
 
 Type typeError = {
     .name = "error",
     .inherits = &typeAny,
-    .defaultValue = &emptyByte,
+    .defaultValue = *(new Value{.i = 0}),
     .getSizeFn = getErrorSize,
 };
 
 Type typeNullable = {
     .name = "nullable",
     .inherits = &typeAny,
-    .defaultValue = &emptyByte,
+    .defaultValue = *(new Value{.bytes = NULL}),
     .getSizeFn = getNullableSize,
 };
 
 Type typeBool = {
     .name = "bool",
     .inherits = &typeAny,
-    .defaultValue = &emptyByte,
+    .defaultValue = *(new Value{.i = 0}),
     .getSizeFn = getBoolSize,
+    .inPlace = true,
 };
 
 Type typeString = {
     .name = "string",
     .inherits = &typeAny,
-    .defaultValue = &emptyByte,
+    .defaultValue = *(new Value{.bytes = NULL}),
     .getSizeFn = getStringSize,
 };
 
 Type typeNumber = {
     .name = "num",
     .inherits = &typeAny,
-    .defaultValue = &emptyByte,
+    .defaultValue = *(new Value{.bytes = NULL}),
     .getSizeFn = getTaggedValueSize,
 };
 
 Type typeChar = {
     .name = "char",
     .inherits = &typeNumber,
-    .defaultValue = &emptyByte,
+    .defaultValue = *(new Value{.c = 0}),
     .getSizeFn = getCharSize,
+    .inPlace = true,
 };
 
 Type typeInt = {
     .name = "int",
     .inherits = &typeNumber,
-    .defaultValue = defaultInt,
+    .defaultValue = *(new Value{.i = 0}),
     .getSizeFn = getIntSize,
+    .inPlace = true,
 };
 
 Type typeFloat = {
     .name = "float",
     .inherits = &typeNumber,
-    .defaultValue = defaultFloat,
+    .defaultValue = *(new Value{.f = 0.0f}),
     .getSizeFn = getFloatSize,
-};
-
-Type typeBool64 = {
-    .name = "bool64 (internal)",
-    .inherits = &typeNumber,
-    .defaultValue = defaultInt,
-    .getSizeFn = getIntSize,
+    .inPlace = true,
 };
 
 uint32_t getTaggedValueSize(Value value) {
-    return getTagType(value[0]).getSizeFn(detagValue(value));
+    uint8_t* bytes = getBytes(value);
+    return getTagType(bytes[0]).getSizeFn(detagValue(value));
 }
 
 uint32_t getErrorSize(Value value) {
@@ -94,13 +88,13 @@ uint32_t getNullableSize(Value value) {
 }
 
 uint32_t getBoolSize(Value value) {
-    return 1;
+    return 8;
 }
 
 uint32_t getStringSize(Value value) {
     uint32_t length;
 
-    memcpy(&length, value, 4);
+    memcpy(&length, value.bytes, 4);
 
     return length + 4;
 }
@@ -125,20 +119,25 @@ uint8_t getTypeTag(Type type) {
     if(type == typeChar) return TAG_CHAR;
     if(type == typeInt) return TAG_INT;
     if(type == typeFloat) return TAG_FLOAT;
-    if(type == typeBool64) return TAG_BOOL64;
 
     return TAG_NONE;
 }
 
 Value tagValue(Type originalType, Value untagged) {
     uint32_t untaggedSize = originalType.getSizeFn(untagged);
-    Value tagged = new uint8_t[untaggedSize + 1];
+    Value tagged;
+    tagged.bytes = new uint8_t[untaggedSize + 1];
     uint8_t tag = getTypeTag(originalType);
     
     if(originalType == typeAny || originalType == typeNumber) return untagged;
 
-    tagged[0] = tag;
-    memcpy(&tagged[1], untagged, untaggedSize + 1);
+    tagged.bytes[0] = tag;
+    if(originalType.inPlace) {
+        memcpy(&tagged.bytes[1], &untagged, untaggedSize);
+    }
+    else {
+        memcpy(&tagged.bytes[1], untagged.bytes, untaggedSize);
+    }
     return tagged;
 }
 
@@ -151,39 +150,49 @@ Type getTagType(uint8_t tag) {
         case TAG_NUMBER: return typeNumber;
         case TAG_INT: return typeInt;
         case TAG_FLOAT: return typeFloat;
-        case TAG_BOOL64: return typeBool64;
     }
 
     return typeAny;
 }
 
 Value detagValue(Value tagged) {
-    Type type = getTagType(tagged[0]);
-    uint32_t untaggedSize = type.getSizeFn(&tagged[1]);
-    Value untagged = new uint8_t[untaggedSize];
+    Type type = getTagType(tagged.bytes[0]);
+    Value untaggedTemp;
+    untaggedTemp.bytes = &tagged.bytes[1];
+    uint32_t untaggedSize = type.getSizeFn(untaggedTemp);
+    Value untagged;
 
-    memcpy(untagged, &tagged[1], untaggedSize);
+    if(type.inPlace) {
+        memcpy(&untagged, &tagged.bytes[1], untaggedSize);
+    }
+    else {
+        untagged.bytes = new uint8_t[untaggedSize];
+        memcpy(untagged.bytes, &tagged.bytes[1], untaggedSize);
+    }
 
     return untagged;
 }
 
 Value newNullValue() {
-    return &emptyByte;
+    Value value;
+    value.bytes = &emptyByte;
+    return value;
 }
 
 Value newBoolValue(bool isTrue) {
     Value value;
-    value = isTrue ? new uint8_t[1]{255} : new uint8_t[1]{0};
+    value.i = isTrue ? -1 : 0;
     return value;
 }
 
 Value newStringValue(const char* characters) {
     uint32_t length = strlen(characters);
 
-    Value value = new uint8_t[4 + length];
+    Value value;
+    value.bytes = new uint8_t[4 + length];
 
-    memcpy(value, &length, 4);
-    memcpy(&value[4], characters, length);
+    memcpy(value.bytes, &length, 4);
+    memcpy(&value.bytes[4], characters, length);
 
     return value;
 }
@@ -210,58 +219,55 @@ Value newNumberValueAsNum(const char* source) {
 
 Value newCharValue(char amount) {
     Value value;
-    value = (Value)malloc(1);
-    memcpy(value, &amount, sizeof(amount));
+    value.c = amount;
     return value;
 }
 
 Value newIntValue(int64_t amount) {
     Value value;
-    value = (Value)malloc(8);
-    memcpy(value, &amount, sizeof(amount));
+    value.i = amount;
     return value;
 }
 
 Value newFloatValue(float amount) {
     Value value;
-    value = (Value)malloc(4);
-    memcpy(value, &amount, sizeof(amount));
+    value.f = amount;
     return value;
 }
 
 bool getBool(Value value) {
-    return value[0] == 0 ? false : true;
+    return value.i == 0 ? false : true;
 }
 
 char* getString(Value value) {
     uint32_t length;
-    memcpy(&length, value, 4);
+    memcpy(&length, value.bytes, 4);
 
     char* result = new char[length + 1];
-    memcpy(result, &value[4], length);
+    memcpy(result, &value.bytes[4], length);
     result[length] = '\0';
 
     return result;
 }
 
 char getChar(Value value) {
-    return (char) value[0];
+    return value.c;
 }
 
 int64_t getInt(Value value) {
-    int64_t number;
-    memcpy(&number, value, 8);
-    return number;
+    return value.i;
 }
 
 float getFloat(Value value) {
-    float number;
-    memcpy(&number, value, 4);
-    return number;
+    return value.f;
+}
+
+uint8_t* getBytes(Value value) {
+    return value.bytes;
 }
 
 void printBool(Value value) {
-    printf(value[0] == 0 ? "false" : "true");
+    printf(value.i == 0 ? "false" : "true");
 }
 
 void printChar(Value value) {
@@ -297,9 +303,6 @@ Value convertType(uint8_t oldTypeTag, uint8_t newTypeTag, Value oldValue) {
                 }
                 case TAG_FLOAT: {
                     return newFloatValue(value ? 1.0f : 0.0f);
-                }
-                case TAG_BOOL64: {
-                    return newIntValue(value ? -1 : 0);
                 }
             }
         }
