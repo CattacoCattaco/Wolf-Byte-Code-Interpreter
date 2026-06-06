@@ -846,12 +846,7 @@ struct VM {
                                 result = strcmp(getString(aDetagged), getString(bDetagged)) == 0;
                             }
                             else {
-                                char* errorMessage = new char[42];
-                                strcpy(errorMessage, "No definition of == for types string and ");
-                                strcat(errorMessage, getTagType(bTypeTag).name);
-                                strcat(errorMessage, ".\n");
-                                runtimeError(chunk->getLine(ip - chunk->code.items), errorMessage);
-                                return INTERPRET_RUNTIME_ERROR;
+                                result = false;
                             }
 
                             break;
@@ -861,12 +856,7 @@ struct VM {
                                 result = getBool(aDetagged) == getBool(bDetagged);
                             }
                             else {
-                                char* errorMessage = new char[40];
-                                strcpy(errorMessage, "No definition of == for types bool and ");
-                                strcat(errorMessage, getTagType(bTypeTag).name);
-                                strcat(errorMessage, ".\n");
-                                runtimeError(chunk->getLine(ip - chunk->code.items), errorMessage);
-                                return INTERPRET_RUNTIME_ERROR;
+                                result = false;
                             }
                             
                             break;
@@ -877,20 +867,19 @@ struct VM {
                             switch(bTypeTag) {
                                 case TAG_CHAR: {
                                     result = aChar == getChar(bDetagged);
+                                    break;
                                 }
                                 case TAG_INT: {
                                     result = static_cast<uint64_t>(aChar) == getInt(bDetagged);
+                                    break;
                                 }
                                 case TAG_FLOAT: {
                                     result = static_cast<float>(aChar) == getFloat(bDetagged);
+                                    break;
                                 }
                                 default: {
-                                    char* errorMessage = new char[40];
-                                    strcpy(errorMessage, "No definition of == for types char and ");
-                                    strcat(errorMessage, getTagType(bTypeTag).name);
-                                    strcat(errorMessage, ".\n");
-                                    runtimeError(chunk->getLine(ip - chunk->code.items), errorMessage);
-                                    return INTERPRET_RUNTIME_ERROR;
+                                    result = false;
+                                    break;
                                 }
                             }
                             
@@ -902,20 +891,19 @@ struct VM {
                             switch(bTypeTag) {
                                 case TAG_CHAR: {
                                     result = aInt == static_cast<uint64_t>(getChar(bDetagged));
+                                    break;
                                 }
                                 case TAG_INT: {
                                     result = aInt == getInt(bDetagged);
+                                    break;
                                 }
                                 case TAG_FLOAT: {
                                     result = static_cast<float>(aInt) == getFloat(bDetagged);
+                                    break;
                                 }
                                 default: {
-                                    char* errorMessage = new char[39];
-                                    strcpy(errorMessage, "No definition of == for types int and ");
-                                    strcat(errorMessage, getTagType(bTypeTag).name);
-                                    strcat(errorMessage, ".\n");
-                                    runtimeError(chunk->getLine(ip - chunk->code.items), errorMessage);
-                                    return INTERPRET_RUNTIME_ERROR;
+                                    result = false;
+                                    break;
                                 }
                             }
                             
@@ -927,34 +915,27 @@ struct VM {
                             switch(bTypeTag) {
                                 case TAG_CHAR: {
                                     result = aFloat == static_cast<float>(getChar(bDetagged));
+                                    break;
                                 }
                                 case TAG_INT: {
                                     result = aFloat == static_cast<float>(getInt(bDetagged));
+                                    break;
                                 }
                                 case TAG_FLOAT: {
                                     result = aFloat == getFloat(bDetagged);
+                                    break;
                                 }
                                 default: {
-                                    char* errorMessage = new char[41];
-                                    strcpy(errorMessage, "No definition of == for types float and ");
-                                    strcat(errorMessage, getTagType(bTypeTag).name);
-                                    strcat(errorMessage, ".\n");
-                                    runtimeError(chunk->getLine(ip - chunk->code.items), errorMessage);
-                                    return INTERPRET_RUNTIME_ERROR;
+                                    result = false;
+                                    break;
                                 }
                             }
                             
                             break;
                         }
                         default: {
-                            char* errorMessage = new char[31];
-                            strcpy(errorMessage, "No definition of == for types ");
-                            strcat(errorMessage, getTagType(aTypeTag).name);
-                            strcat(errorMessage, " and ");
-                            strcat(errorMessage, getTagType(bTypeTag).name);
-                            strcat(errorMessage, ".\n");
-                            runtimeError(chunk->getLine(ip - chunk->code.items), errorMessage);
-                            return INTERPRET_RUNTIME_ERROR;
+                            result = false;
+                            break;
                         }
                     }
 
@@ -991,12 +972,15 @@ struct VM {
                             switch(bTypeTag) {
                                 case TAG_CHAR: {
                                     result = aChar < getChar(bDetagged);
+                                    break;
                                 }
                                 case TAG_INT: {
                                     result = static_cast<uint64_t>(aChar) < getInt(bDetagged);
+                                    break;
                                 }
                                 case TAG_FLOAT: {
                                     result = static_cast<float>(aChar) < getFloat(bDetagged);
+                                    break;
                                 }
                                 default: {
                                     char* errorMessage = new char[39];
@@ -1016,12 +1000,15 @@ struct VM {
                             switch(bTypeTag) {
                                 case TAG_CHAR: {
                                     result = aInt < static_cast<uint64_t>(getChar(bDetagged));
+                                    break;
                                 }
                                 case TAG_INT: {
                                     result = aInt < getInt(bDetagged);
+                                    break;
                                 }
                                 case TAG_FLOAT: {
                                     result = static_cast<float>(aInt) < getFloat(bDetagged);
+                                    break;
                                 }
                                 default: {
                                     char* errorMessage = new char[38];
@@ -1041,12 +1028,15 @@ struct VM {
                             switch(bTypeTag) {
                                 case TAG_CHAR: {
                                     result = aFloat < static_cast<float>(getChar(bDetagged));
+                                    break;
                                 }
                                 case TAG_INT: {
                                     result = aFloat < static_cast<float>(getInt(bDetagged));
+                                    break;
                                 }
                                 case TAG_FLOAT: {
                                     result = aFloat < getFloat(bDetagged);
+                                    break;
                                 }
                                 default: {
                                     char* errorMessage = new char[40];
@@ -1105,12 +1095,15 @@ struct VM {
                             switch(bTypeTag) {
                                 case TAG_CHAR: {
                                     result = aChar > getChar(bDetagged);
+                                    break;
                                 }
                                 case TAG_INT: {
                                     result = static_cast<uint64_t>(aChar) > getInt(bDetagged);
+                                    break;
                                 }
                                 case TAG_FLOAT: {
                                     result = static_cast<float>(aChar) > getFloat(bDetagged);
+                                    break;
                                 }
                                 default: {
                                     char* errorMessage = new char[39];
@@ -1130,12 +1123,15 @@ struct VM {
                             switch(bTypeTag) {
                                 case TAG_CHAR: {
                                     result = aInt > static_cast<uint64_t>(getChar(bDetagged));
+                                    break;
                                 }
                                 case TAG_INT: {
                                     result = aInt > getInt(bDetagged);
+                                    break;
                                 }
                                 case TAG_FLOAT: {
                                     result = static_cast<float>(aInt) > getFloat(bDetagged);
+                                    break;
                                 }
                                 default: {
                                     char* errorMessage = new char[38];
@@ -1155,12 +1151,15 @@ struct VM {
                             switch(bTypeTag) {
                                 case TAG_CHAR: {
                                     result = aFloat > static_cast<float>(getChar(bDetagged));
+                                    break;
                                 }
                                 case TAG_INT: {
                                     result = aFloat > static_cast<float>(getInt(bDetagged));
+                                    break;
                                 }
                                 case TAG_FLOAT: {
                                     result = aFloat > getFloat(bDetagged);
+                                    break;
                                 }
                                 default: {
                                     char* errorMessage = new char[40];
