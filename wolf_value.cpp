@@ -282,6 +282,17 @@ void printFloat(Value value) {
     printf("%f", getFloat(value));
 }
 
+bool stringsMatchByChars(Value a, Value b) {
+    return strcmp(getString(a), getString(b)) == 0;
+}
+
+uint32_t hashStringByChars(Value string) {
+    uint32_t length;
+    memcpy(&length, string.bytes, 4);
+
+    return hash<uint8_t>(&string.bytes[4], length);
+}
+
 Value convertType(uint8_t oldTypeTag, uint8_t newTypeTag, Value oldValue) {
     if(oldTypeTag == newTypeTag) {
         return oldValue;

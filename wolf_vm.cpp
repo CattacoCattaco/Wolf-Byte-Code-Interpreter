@@ -24,5 +24,6 @@ InterpretResult run(const char* source) {
     InterpretResult result = vm.run();
 
     vm.chunk->free();
+    delete vm.chunk;
     return result;
 }

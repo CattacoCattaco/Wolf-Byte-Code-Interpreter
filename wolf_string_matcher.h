@@ -68,6 +68,7 @@ template<typename T> struct StringMatcher {
                     newCharMatches[oldSize] = matchString[i];
                     newCharMatches[oldSize + 1] = '\0';
 
+                    delete[] node->charMatches;
                     node->charMatches = newCharMatches;
 
                     StringMatchNode<T> newNode = {};

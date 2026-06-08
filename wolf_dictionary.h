@@ -1,13 +1,34 @@
 #ifndef wolf_dictionary_h
 #define wolf_dictionary_h
 
+#include <stdio.h>
+
 #include "wolf_common.h"
 #include "wolf_memory_manager.h"
 #include "wolf_math.h"
 
 #define DICTIONARY_MAX_LOAD 0.5f
 
-template<typename T> uint32_t hash(T value);
+template<typename T> uint32_t hash(T* value, size_t byte_length) {
+    uint32_t hash = 2166136261u;
+    uint8_t* bytes = new uint8_t[byte_length];
+    memcpy(bytes, value, byte_length);
+
+    for(int i = 0; i < byte_length; i++) {
+        hash ^= bytes[i];
+        hash *= 16777619;
+    }
+
+    delete[] bytes;
+
+    return hash;
+}
+
+template<typename T> uint32_t hash(T value) {
+    size_t length = sizeof(value);
+
+    return hash<T>(&value, length);
+}
 
 template<typename TKey, typename TValue> struct DictionaryEntry {
     TKey key;
@@ -19,6 +40,8 @@ template<typename TKey, typename TValue> struct Dictionary {
     int capacity;
     DictionaryEntry<TKey, TValue>* entries;
     bool (*keyMatchFunc)(TKey, TKey);
+    bool (*valueMatchFunc)(TValue, TValue);
+    uint32_t (*keyHashFunc)(TKey);
     TKey emptyKey;
     TValue emptyValue;
     TValue tombstoneKey;
@@ -27,17 +50,18 @@ template<typename TKey, typename TValue> struct Dictionary {
         count = 0;
         capacity = 0;
         entries = NULL;
+        keyHashFunc = hash<TKey>;
     }
 
     DictionaryEntry<TKey, TValue>* findEntry(TKey key) {
-        uint32_t index = hash(key) % capacity;
+        uint32_t index = keyHashFunc(key) % capacity;
 
         DictionaryEntry<TKey, TValue>* tombstone = NULL;
 
         for(int64_t i = 1; true; i++) {
             DictionaryEntry<TKey, TValue>* entry = &entries[index];
-            if(entry->key == emptyKey) {
-                if(entry->value == emptyValue) {
+            if(keyMatchFunc(entry->key, emptyKey)) {
+                if(valueMatchFunc(entry->value, emptyValue)) {
                     return tombstone == NULL ? entry : tombstone;
                 }
                 else if(tombstone == NULL) {
@@ -49,7 +73,7 @@ template<typename TKey, typename TValue> struct Dictionary {
             }
 
             index += i * i;
-            index %= count;
+            index %= capacity;
         }
     }
 
@@ -61,13 +85,13 @@ template<typename TKey, typename TValue> struct Dictionary {
     }
 
     void set(TKey key, TValue value) {
-        if(count + 1 > capacity + DICTIONARY_MAX_LOAD) {
-            int newCapacity = GROW_CAPACITY(capacity, 8);
+        if(count + 1 > capacity * DICTIONARY_MAX_LOAD) {
+            int newCapacity = GROW_CAPACITY(capacity, 4);
             adjustCapacity(newCapacity);
         }
 
         DictionaryEntry<TKey, TValue>* entry = findEntry(key);
-        if(entry->key == emptyKey && entry->value == emptyValue) count++;
+        if(keyMatchFunc(entry->key, emptyKey) && valueMatchFunc(entry->value, emptyValue)) count++;
 
         entry->key = key;
         entry->value = value;
@@ -81,7 +105,7 @@ template<typename TKey, typename TValue> struct Dictionary {
 
         DictionaryEntry<TKey, TValue>* entry = findEntry(key);
 
-        if(entry->key == emptyKey) {
+        if(keyMatchFunc(entry->key, emptyKey)) {
             success = false;
             return emptyValue;
         }
@@ -110,14 +134,13 @@ template<typename TKey, typename TValue> struct Dictionary {
 
     bool hasEntry(TKey key) {
         if(count == 0) return false;
-        return findEntry(key) != NULL;
+        return !keyMatchFunc(findEntry(key)->key, emptyKey);
     }
 
     void adjustCapacity(int newCapacity) {
-        DictionaryEntry<TKey, TValue>* newEntries = new DictionaryEntry<TKey, TValue>[capacity];
+        DictionaryEntry<TKey, TValue>* newEntries = new DictionaryEntry<TKey, TValue>[newCapacity];
         for(int i = 0; i < newCapacity; i++) {
-            entries[i].key = emptyKey;
-            entries[i].value = emptyValue;
+            newEntries[i] = DictionaryEntry<TKey, TValue>{emptyKey, emptyValue};
         }
 
         Dictionary<TKey, TValue> newDict = Dictionary<TKey, TValue>();
@@ -126,18 +149,24 @@ template<typename TKey, typename TValue> struct Dictionary {
 
         for(int i = 0; i < capacity; i++) {
             DictionaryEntry<TKey, TValue> oldEntry = entries[i];
-            if(oldEntry.key == emptyKey) continue;
+            if(keyMatchFunc(oldEntry.key, emptyKey)) continue;
 
             DictionaryEntry<TKey, TValue>* newEntrySlot = newDict.findEntry(oldEntry.key);
-            newEntrySlot.key = oldEntry.key;
-            newEntrySlot.value = oldEntry.value;
+            newEntrySlot->key = oldEntry.key;
+            newEntrySlot->value = oldEntry.value;
+            newDict.count += 1;
         }
 
-        FREE_ARRAY(DictionaryEntry<TKey COMMA TValue>, entries, count);
+        if(capacity > 0) {
+            FREE_ARRAY(DictionaryEntry<TKey COMMA TValue>, entries, capacity);
+        }
 
         capacity = newDict.capacity;
         count = newDict.count;
         entries = newDict.entries;
+
+        newDict.free();
+        delete newDict;
     }
 
     void appendDict(Dictionary<TKey, TValue> other) {

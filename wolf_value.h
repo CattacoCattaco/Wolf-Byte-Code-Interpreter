@@ -4,6 +4,7 @@
 #include <cstring>
 
 #include "wolf_common.h"
+#include "wolf_dictionary.h"
 
 extern uint8_t emptyByte;
 
@@ -106,6 +107,9 @@ void printBool(Value value);
 void printChar(Value value);
 void printInt(Value value);
 void printFloat(Value value);
+
+bool stringsMatchByChars(Value a, Value b);
+uint32_t hashStringByChars(Value string);
 
 Value convertType(uint8_t oldTypeTag, uint8_t newTypeTag, Value oldValue);
 

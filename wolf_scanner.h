@@ -137,7 +137,9 @@ struct Scanner {
             match[i] = start[i];
         }
         match[current - start] = '\0';
-        return identifierMatcher.checkResult(match, TOKEN_IDENTIFIER);
+        TokenType result = identifierMatcher.checkResult(match, TOKEN_IDENTIFIER);
+        delete[] match;
+        return result;
     }
 };
 
@@ -242,7 +244,6 @@ struct Token {
                 }
                 string[length] = '\0';
                 return string;
-                break;
             }
             case TOKEN_STRING: {
                 char* string = new char[length + 3];
@@ -253,7 +254,6 @@ struct Token {
                 string[length + 1] = '"';
                 string[length + 2] = '\0';
                 return string;
-                break;
             }
         }
 

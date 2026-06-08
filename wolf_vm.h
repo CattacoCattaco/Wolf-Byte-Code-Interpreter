@@ -24,7 +24,7 @@ struct VM {
     ResizableArray<Value> stack;
 
     VM() {
-        chunk = new Chunk();
+        chunk = NULL;
         stack = stack.free();
     }
 
@@ -99,6 +99,7 @@ struct VM {
                             strcat(errorMessage, getTagType(typeTag).name);
                             strcat(errorMessage, ".\n");
                             runtimeError(chunk->getLine(ip - chunk->code.items), errorMessage);
+                            delete[] errorMessage;
                             return INTERPRET_RUNTIME_ERROR;
                         }
                     }
@@ -138,6 +139,7 @@ struct VM {
                             strcat(errorMessage, getTagType(typeTag).name);
                             strcat(errorMessage, ".\n");
                             runtimeError(chunk->getLine(ip - chunk->code.items), errorMessage);
+                            delete[] errorMessage;
                             return INTERPRET_RUNTIME_ERROR;
                         }
                     }
@@ -194,6 +196,7 @@ struct VM {
                                     strcat(errorMessage, getTagType(bTypeTag).name);
                                     strcat(errorMessage, ".\n");
                                     runtimeError(chunk->getLine(ip - chunk->code.items), errorMessage);
+                                    delete[] errorMessage;
                                     return INTERPRET_RUNTIME_ERROR;
                                 }
                             }
@@ -224,6 +227,7 @@ struct VM {
                                     strcat(errorMessage, getTagType(bTypeTag).name);
                                     strcat(errorMessage, ".\n");
                                     runtimeError(chunk->getLine(ip - chunk->code.items), errorMessage);
+                                    delete[] errorMessage;
                                     return INTERPRET_RUNTIME_ERROR;
                                 }
                             }
@@ -254,6 +258,7 @@ struct VM {
                                     strcat(errorMessage, getTagType(bTypeTag).name);
                                     strcat(errorMessage, ".\n");
                                     runtimeError(chunk->getLine(ip - chunk->code.items), errorMessage);
+                                    delete[] errorMessage;
                                     return INTERPRET_RUNTIME_ERROR;
                                 }
                             }
@@ -284,6 +289,7 @@ struct VM {
                                     strcat(errorMessage, getTagType(bTypeTag).name);
                                     strcat(errorMessage, ".\n");
                                     runtimeError(chunk->getLine(ip - chunk->code.items), errorMessage);
+                                    delete[] errorMessage;
                                     return INTERPRET_RUNTIME_ERROR;
                                 }
                             }
@@ -297,6 +303,7 @@ struct VM {
                             strcat(errorMessage, getTagType(bTypeTag).name);
                             strcat(errorMessage, ".\n");
                             runtimeError(chunk->getLine(ip - chunk->code.items), errorMessage);
+                            delete[] errorMessage;
                             return INTERPRET_RUNTIME_ERROR;
                         }
                     }
@@ -341,6 +348,7 @@ struct VM {
                                     strcat(errorMessage, getTagType(bTypeTag).name);
                                     strcat(errorMessage, ".\n");
                                     runtimeError(chunk->getLine(ip - chunk->code.items), errorMessage);
+                                    delete[] errorMessage;
                                     return INTERPRET_RUNTIME_ERROR;
                                 }
                             }
@@ -371,6 +379,7 @@ struct VM {
                                     strcat(errorMessage, getTagType(bTypeTag).name);
                                     strcat(errorMessage, ".\n");
                                     runtimeError(chunk->getLine(ip - chunk->code.items), errorMessage);
+                                    delete[] errorMessage;
                                     return INTERPRET_RUNTIME_ERROR;
                                 }
                             }
@@ -401,6 +410,7 @@ struct VM {
                                     strcat(errorMessage, getTagType(bTypeTag).name);
                                     strcat(errorMessage, ".\n");
                                     runtimeError(chunk->getLine(ip - chunk->code.items), errorMessage);
+                                    delete[] errorMessage;
                                     return INTERPRET_RUNTIME_ERROR;
                                 }
                             }
@@ -414,6 +424,7 @@ struct VM {
                             strcat(errorMessage, getTagType(bTypeTag).name);
                             strcat(errorMessage, ".\n");
                             runtimeError(chunk->getLine(ip - chunk->code.items), errorMessage);
+                            delete[] errorMessage;
                             return INTERPRET_RUNTIME_ERROR;
                         }
                     }
@@ -470,6 +481,7 @@ struct VM {
                                     strcat(errorMessage, getTagType(bTypeTag).name);
                                     strcat(errorMessage, ".\n");
                                     runtimeError(chunk->getLine(ip - chunk->code.items), errorMessage);
+                                    delete[] errorMessage;
                                     return INTERPRET_RUNTIME_ERROR;
                                 }
                             }
@@ -500,6 +512,7 @@ struct VM {
                                     strcat(errorMessage, getTagType(bTypeTag).name);
                                     strcat(errorMessage, ".\n");
                                     runtimeError(chunk->getLine(ip - chunk->code.items), errorMessage);
+                                    delete[] errorMessage;
                                     return INTERPRET_RUNTIME_ERROR;
                                 }
                             }
@@ -530,6 +543,7 @@ struct VM {
                                     strcat(errorMessage, getTagType(bTypeTag).name);
                                     strcat(errorMessage, ".\n");
                                     runtimeError(chunk->getLine(ip - chunk->code.items), errorMessage);
+                                    delete[] errorMessage;
                                     return INTERPRET_RUNTIME_ERROR;
                                 }
                             }
@@ -543,6 +557,7 @@ struct VM {
                             strcat(errorMessage, getTagType(bTypeTag).name);
                             strcat(errorMessage, ".\n");
                             runtimeError(chunk->getLine(ip - chunk->code.items), errorMessage);
+                            delete[] errorMessage;
                             return INTERPRET_RUNTIME_ERROR;
                         }
                     }
@@ -599,6 +614,7 @@ struct VM {
                                     strcat(errorMessage, getTagType(bTypeTag).name);
                                     strcat(errorMessage, ".\n");
                                     runtimeError(chunk->getLine(ip - chunk->code.items), errorMessage);
+                                    delete[] errorMessage;
                                     return INTERPRET_RUNTIME_ERROR;
                                 }
                             }
@@ -629,6 +645,7 @@ struct VM {
                                     strcat(errorMessage, getTagType(bTypeTag).name);
                                     strcat(errorMessage, ".\n");
                                     runtimeError(chunk->getLine(ip - chunk->code.items), errorMessage);
+                                    delete[] errorMessage;
                                     return INTERPRET_RUNTIME_ERROR;
                                 }
                             }
@@ -659,6 +676,7 @@ struct VM {
                                     strcat(errorMessage, getTagType(bTypeTag).name);
                                     strcat(errorMessage, ".\n");
                                     runtimeError(chunk->getLine(ip - chunk->code.items), errorMessage);
+                                    delete[] errorMessage;
                                     return INTERPRET_RUNTIME_ERROR;
                                 }
                             }
@@ -672,6 +690,7 @@ struct VM {
                             strcat(errorMessage, getTagType(bTypeTag).name);
                             strcat(errorMessage, ".\n");
                             runtimeError(chunk->getLine(ip - chunk->code.items), errorMessage);
+                            delete[] errorMessage;
                             return INTERPRET_RUNTIME_ERROR;
                         }
                     }
@@ -730,6 +749,7 @@ struct VM {
                                     strcat(errorMessage, getTagType(bTypeTag).name);
                                     strcat(errorMessage, ".\n");
                                     runtimeError(chunk->getLine(ip - chunk->code.items), errorMessage);
+                                    delete[] errorMessage;
                                     return INTERPRET_RUNTIME_ERROR;
                                 }
                             }
@@ -761,6 +781,7 @@ struct VM {
                                     strcat(errorMessage, getTagType(bTypeTag).name);
                                     strcat(errorMessage, ".\n");
                                     runtimeError(chunk->getLine(ip - chunk->code.items), errorMessage);
+                                    delete[] errorMessage;
                                     return INTERPRET_RUNTIME_ERROR;
                                 }
                             }
@@ -791,6 +812,7 @@ struct VM {
                                     strcat(errorMessage, getTagType(bTypeTag).name);
                                     strcat(errorMessage, ".\n");
                                     runtimeError(chunk->getLine(ip - chunk->code.items), errorMessage);
+                                    delete[] errorMessage;
                                     return INTERPRET_RUNTIME_ERROR;
                                 }
                             }
@@ -804,6 +826,7 @@ struct VM {
                             strcat(errorMessage, getTagType(bTypeTag).name);
                             strcat(errorMessage, ".\n");
                             runtimeError(chunk->getLine(ip - chunk->code.items), errorMessage);
+                            delete[] errorMessage;
                             return INTERPRET_RUNTIME_ERROR;
                         }
                     }
@@ -988,6 +1011,7 @@ struct VM {
                                     strcat(errorMessage, getTagType(bTypeTag).name);
                                     strcat(errorMessage, ".\n");
                                     runtimeError(chunk->getLine(ip - chunk->code.items), errorMessage);
+                                    delete[] errorMessage;
                                     return INTERPRET_RUNTIME_ERROR;
                                 }
                             }
@@ -1016,6 +1040,7 @@ struct VM {
                                     strcat(errorMessage, getTagType(bTypeTag).name);
                                     strcat(errorMessage, ".\n");
                                     runtimeError(chunk->getLine(ip - chunk->code.items), errorMessage);
+                                    delete[] errorMessage;
                                     return INTERPRET_RUNTIME_ERROR;
                                 }
                             }
@@ -1044,6 +1069,7 @@ struct VM {
                                     strcat(errorMessage, getTagType(bTypeTag).name);
                                     strcat(errorMessage, ".\n");
                                     runtimeError(chunk->getLine(ip - chunk->code.items), errorMessage);
+                                    delete[] errorMessage;
                                     return INTERPRET_RUNTIME_ERROR;
                                 }
                             }
@@ -1058,6 +1084,7 @@ struct VM {
                             strcat(errorMessage, getTagType(bTypeTag).name);
                             strcat(errorMessage, ".\n");
                             runtimeError(chunk->getLine(ip - chunk->code.items), errorMessage);
+                            delete[] errorMessage;
                             return INTERPRET_RUNTIME_ERROR;
                         }
                     }
@@ -1111,6 +1138,7 @@ struct VM {
                                     strcat(errorMessage, getTagType(bTypeTag).name);
                                     strcat(errorMessage, ".\n");
                                     runtimeError(chunk->getLine(ip - chunk->code.items), errorMessage);
+                                    delete[] errorMessage;
                                     return INTERPRET_RUNTIME_ERROR;
                                 }
                             }
@@ -1139,6 +1167,7 @@ struct VM {
                                     strcat(errorMessage, getTagType(bTypeTag).name);
                                     strcat(errorMessage, ".\n");
                                     runtimeError(chunk->getLine(ip - chunk->code.items), errorMessage);
+                                    delete[] errorMessage;
                                     return INTERPRET_RUNTIME_ERROR;
                                 }
                             }
@@ -1167,6 +1196,7 @@ struct VM {
                                     strcat(errorMessage, getTagType(bTypeTag).name);
                                     strcat(errorMessage, ".\n");
                                     runtimeError(chunk->getLine(ip - chunk->code.items), errorMessage);
+                                    delete[] errorMessage;
                                     return INTERPRET_RUNTIME_ERROR;
                                 }
                             }
@@ -1181,6 +1211,7 @@ struct VM {
                             strcat(errorMessage, getTagType(bTypeTag).name);
                             strcat(errorMessage, ".\n");
                             runtimeError(chunk->getLine(ip - chunk->code.items), errorMessage);
+                            delete[] errorMessage;
                             return INTERPRET_RUNTIME_ERROR;
                         }
                     }
@@ -1226,6 +1257,7 @@ struct VM {
                                     strcat(errorMessage, getTagType(bTypeTag).name);
                                     strcat(errorMessage, ".\n");
                                     runtimeError(chunk->getLine(ip - chunk->code.items), errorMessage);
+                                    delete[] errorMessage;
                                     return INTERPRET_RUNTIME_ERROR;
                                 }
                             }
@@ -1251,6 +1283,7 @@ struct VM {
                                     strcat(errorMessage, getTagType(bTypeTag).name);
                                     strcat(errorMessage, ".\n");
                                     runtimeError(chunk->getLine(ip - chunk->code.items), errorMessage);
+                                    delete[] errorMessage;
                                     return INTERPRET_RUNTIME_ERROR;
                                 }
                             }
@@ -1264,6 +1297,7 @@ struct VM {
                             strcat(errorMessage, getTagType(bTypeTag).name);
                             strcat(errorMessage, ".\n");
                             runtimeError(chunk->getLine(ip - chunk->code.items), errorMessage);
+                            delete[] errorMessage;
                             return INTERPRET_RUNTIME_ERROR;
                         }
                     }
@@ -1309,6 +1343,7 @@ struct VM {
                                     strcat(errorMessage, getTagType(bTypeTag).name);
                                     strcat(errorMessage, ".\n");
                                     runtimeError(chunk->getLine(ip - chunk->code.items), errorMessage);
+                                    delete[] errorMessage;
                                     return INTERPRET_RUNTIME_ERROR;
                                 }
                             }
@@ -1334,6 +1369,7 @@ struct VM {
                                     strcat(errorMessage, getTagType(bTypeTag).name);
                                     strcat(errorMessage, ".\n");
                                     runtimeError(chunk->getLine(ip - chunk->code.items), errorMessage);
+                                    delete[] errorMessage;
                                     return INTERPRET_RUNTIME_ERROR;
                                 }
                             }
@@ -1347,6 +1383,7 @@ struct VM {
                             strcat(errorMessage, getTagType(bTypeTag).name);
                             strcat(errorMessage, ".\n");
                             runtimeError(chunk->getLine(ip - chunk->code.items), errorMessage);
+                            delete[] errorMessage;
                             return INTERPRET_RUNTIME_ERROR;
                         }
                     }
@@ -1392,6 +1429,7 @@ struct VM {
                                     strcat(errorMessage, getTagType(bTypeTag).name);
                                     strcat(errorMessage, ".\n");
                                     runtimeError(chunk->getLine(ip - chunk->code.items), errorMessage);
+                                    delete[] errorMessage;
                                     return INTERPRET_RUNTIME_ERROR;
                                 }
                             }
@@ -1417,6 +1455,7 @@ struct VM {
                                     strcat(errorMessage, getTagType(bTypeTag).name);
                                     strcat(errorMessage, ".\n");
                                     runtimeError(chunk->getLine(ip - chunk->code.items), errorMessage);
+                                    delete[] errorMessage;
                                     return INTERPRET_RUNTIME_ERROR;
                                 }
                             }
@@ -1430,6 +1469,7 @@ struct VM {
                             strcat(errorMessage, getTagType(bTypeTag).name);
                             strcat(errorMessage, ".\n");
                             runtimeError(chunk->getLine(ip - chunk->code.items), errorMessage);
+                            delete[] errorMessage;
                             return INTERPRET_RUNTIME_ERROR;
                         }
                     }
@@ -1475,6 +1515,7 @@ struct VM {
                                     strcat(errorMessage, getTagType(bTypeTag).name);
                                     strcat(errorMessage, ".\n");
                                     runtimeError(chunk->getLine(ip - chunk->code.items), errorMessage);
+                                    delete[] errorMessage;
                                     return INTERPRET_RUNTIME_ERROR;
                                 }
                             }
@@ -1500,6 +1541,7 @@ struct VM {
                                     strcat(errorMessage, getTagType(bTypeTag).name);
                                     strcat(errorMessage, ".\n");
                                     runtimeError(chunk->getLine(ip - chunk->code.items), errorMessage);
+                                    delete[] errorMessage;
                                     return INTERPRET_RUNTIME_ERROR;
                                 }
                             }
@@ -1513,6 +1555,7 @@ struct VM {
                             strcat(errorMessage, getTagType(bTypeTag).name);
                             strcat(errorMessage, ".\n");
                             runtimeError(chunk->getLine(ip - chunk->code.items), errorMessage);
+                            delete[] errorMessage;
                             return INTERPRET_RUNTIME_ERROR;
                         }
                     }
@@ -1558,6 +1601,7 @@ struct VM {
                                     strcat(errorMessage, getTagType(bTypeTag).name);
                                     strcat(errorMessage, ".\n");
                                     runtimeError(chunk->getLine(ip - chunk->code.items), errorMessage);
+                                    delete[] errorMessage;
                                     return INTERPRET_RUNTIME_ERROR;
                                 }
                             }
@@ -1583,6 +1627,7 @@ struct VM {
                                     strcat(errorMessage, getTagType(bTypeTag).name);
                                     strcat(errorMessage, ".\n");
                                     runtimeError(chunk->getLine(ip - chunk->code.items), errorMessage);
+                                    delete[] errorMessage;
                                     return INTERPRET_RUNTIME_ERROR;
                                 }
                             }
@@ -1596,6 +1641,7 @@ struct VM {
                             strcat(errorMessage, getTagType(bTypeTag).name);
                             strcat(errorMessage, ".\n");
                             runtimeError(chunk->getLine(ip - chunk->code.items), errorMessage);
+                            delete[] errorMessage;
                             return INTERPRET_RUNTIME_ERROR;
                         }
                     }

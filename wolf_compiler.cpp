@@ -410,7 +410,7 @@ static Type typeCheckUnary(ASTNode& expression) {
                 expression.operand1->returnType = typeInt;
                 
                 expression.returnType = typeInt;
-                ASTNode* old = (ASTNode*)malloc(sizeof(expression));
+                ASTNode* old = new ASTNode;
                 memcpy(old, &expression, sizeof(expression));
                 expression = *binaryNode(fakeAs, old, 
                         typeNode(typeChar, fakeAs));
@@ -456,7 +456,7 @@ static Type typeCheckUnary(ASTNode& expression) {
             fakeAs.type = TOKEN_AS;
             fakeAs.line = expression.token.line;
             expression.returnType = typeInt;
-            ASTNode* old = (ASTNode*)malloc(sizeof(expression));
+            ASTNode* old = new ASTNode;
             memcpy(old, &expression, sizeof(expression));
             expression = *binaryNode(fakeAs, old, 
                     typeNode(typeBool, fakeAs));
@@ -536,7 +536,7 @@ static Type typeCheckBinary(ASTNode& expression) {
                 expression.operand2->returnType = typeInt;
 
                 expression.returnType = typeInt;
-                ASTNode* old = (ASTNode*)malloc(sizeof(expression));
+                ASTNode* old = new ASTNode;
                 memcpy(old, &expression, sizeof(expression));
                 expression = *binaryNode(fakeAs, old, 
                         typeNode(typeChar, fakeAs));
@@ -606,12 +606,12 @@ static Type typeCheckBinary(ASTNode& expression) {
                     expression.operand2->returnType = typeInt;
 
                     expression.returnType = typeInt;
-                    ASTNode* old = (ASTNode*)malloc(sizeof(expression));
+                    ASTNode* old = new ASTNode;
                     memcpy(old, &expression, sizeof(expression));
                     expression = *binaryNode(fakeAs, old, 
                         typeNode(typeChar, fakeAs));
                 }
-                
+
                 return typeChar;
             }
 
@@ -1199,12 +1199,13 @@ static void compileBinary(ASTNode* expression) {
                         tagType = typeChar;
                     }
                     else {
-                        char* errorMessage = (char*)malloc(29 + strlen(startType.name));
+                        char* errorMessage = new char[29 + strlen(startType.name)];
                         strcpy(errorMessage, "Cannot convert ");
                         strcat(errorMessage, startType.name);
                         strcpy(errorMessage, " to number.");
 
                         errorAt(&expression->token, errorMessage);
+                        delete[] errorMessage;
                         return;
                     }
                 }
@@ -1237,21 +1238,23 @@ static void compileExpression(ASTNode* expression) {
     switch(expression->nodeType) {
         case AST_LITERAL: {
             compileLiteral(expression);
-            return;
+            break;
         }
         case AST_UNARY: {
             compileUnary(expression);
-            return;
+            break;
         }
         case AST_BINARY: {
             compileBinary(expression);
-            return;
+            break;
         }
         case AST_TERNARY: {
             compileTernary(expression);
-            return;
+            break;
         }
     }
+
+    delete expression;
 }
 
 bool compile(const char* source, Chunk* chunk) {

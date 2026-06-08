@@ -269,7 +269,6 @@ Token scanToken() {
 
                 if(scanner.peek() == '\\') {
                     scanner.advance();
-                    printf("escaped %s\n", new char[2]{scanner.peek(), '\0'});
                     switch(scanner.peek()) {
                         case '\'': {
                             strcat(stringChars, "'");
@@ -292,15 +291,16 @@ Token scanToken() {
                             break;
                         }
                         default: {
-                            reallocate(stringChars, oldLength + 1, oldLength + 2);
-                            strcat(stringChars, new char[3]{'\\', scanner.peek(), '\0'});
-                            break;
+                            strcat(stringChars, "\\");
+                            continue;
                         }
                     }
                     scanner.advance();
                 }
                 else {
-                    strcat(stringChars, new char[2]{scanner.advance(), '\0'});
+                    char* added = new char[2]{scanner.advance(), '\0'};
+                    strcat(stringChars, added);
+                    delete[] added;
                 }
             }
 
