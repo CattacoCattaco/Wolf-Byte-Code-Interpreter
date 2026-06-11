@@ -14,14 +14,22 @@ VM& getVM() {
 
 InterpretResult run(const char* source) {
     vm.chunk = new Chunk();
+    vm.stringDeduplicator = StringDeduplicator();
 
-    if(!compile(source, vm.chunk)) {
+    if(!compile(source, vm.chunk, vm.stringDeduplicator)) {
         vm.chunk->free();
+        delete vm.chunk;
+        vm.stringDeduplicator.free();
         return INTERPRET_COMPILE_ERROR;
     }
 
+    vm.stringDeduplicator.printRefCounts();
+
     vm.ip = vm.chunk->code.items;
     InterpretResult result = vm.run();
+
+    vm.stringDeduplicator.printRefCounts();
+    vm.stringDeduplicator.free();
 
     vm.chunk->free();
     delete vm.chunk;

@@ -44,7 +44,7 @@ template<typename TKey, typename TValue> struct Dictionary {
     uint32_t (*keyHashFunc)(TKey);
     TKey emptyKey;
     TValue emptyValue;
-    TValue tombstoneKey;
+    TValue tombstoneValue;
 
     Dictionary<TKey, TValue>() {
         count = 0;
@@ -54,6 +54,10 @@ template<typename TKey, typename TValue> struct Dictionary {
     }
 
     DictionaryEntry<TKey, TValue>* findEntry(TKey key) {
+        if(capacity == 0) {
+            return NULL;
+        }
+
         uint32_t index = keyHashFunc(key) % capacity;
 
         DictionaryEntry<TKey, TValue>* tombstone = NULL;
@@ -86,7 +90,7 @@ template<typename TKey, typename TValue> struct Dictionary {
 
     void set(TKey key, TValue value) {
         if(count + 1 > capacity * DICTIONARY_MAX_LOAD) {
-            int newCapacity = GROW_CAPACITY(capacity, 4);
+            int newCapacity = GROW_CAPACITY(capacity, 32);
             adjustCapacity(newCapacity);
         }
 
@@ -127,7 +131,7 @@ template<typename TKey, typename TValue> struct Dictionary {
         }
 
         entry->key = emptyKey;
-        entry->value = tombstoneKey;
+        entry->value = tombstoneValue;
         success = true;
         return;
     }
@@ -140,7 +144,7 @@ template<typename TKey, typename TValue> struct Dictionary {
     void adjustCapacity(int newCapacity) {
         DictionaryEntry<TKey, TValue>* newEntries = new DictionaryEntry<TKey, TValue>[newCapacity];
         for(int i = 0; i < newCapacity; i++) {
-            newEntries[i] = DictionaryEntry<TKey, TValue>{emptyKey, emptyValue};
+            newEntries[i] = {emptyKey, emptyValue};
         }
 
         Dictionary<TKey, TValue> newDict = Dictionary<TKey, TValue>();
@@ -164,9 +168,6 @@ template<typename TKey, typename TValue> struct Dictionary {
         capacity = newDict.capacity;
         count = newDict.count;
         entries = newDict.entries;
-
-        newDict.free();
-        delete newDict;
     }
 
     void appendDict(Dictionary<TKey, TValue> other) {

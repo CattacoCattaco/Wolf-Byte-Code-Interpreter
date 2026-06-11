@@ -47,26 +47,10 @@ static void runFile(const char* path) {
 }
 
 int main(int argc, const char* argv[]) {
-    Dictionary<Value, int64_t> strings = Dictionary<Value, int64_t>();
-    strings.keyMatchFunc = stringsMatchByChars;
-    strings.valueMatchFunc = [](int64_t a, int64_t b){return a == b;};
-    strings.keyHashFunc = hashStringByChars;
-    strings.emptyKey = newStringValue("");
-    strings.emptyValue = 0;
-    strings.tombstoneKey = -1;
+    getVM() = VM();
 
-    strings.set(newStringValue("A"), 1);
-    strings.set(newStringValue("A"), 5);
-    strings.set(newStringValue("B"), 1);
-    
-    bool success = false;
-    printf("A: %d\n", strings.get(newStringValue("A"), success));
-    printf("B: %d\n", strings.get(newStringValue("B"), success));
+    runFile(argv[1]);
 
-    // getVM() = VM();
-
-    // runFile(argv[1]);
-
-    // getVM().free();
+    getVM().free();
     return 0;
 }

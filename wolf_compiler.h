@@ -65,6 +65,6 @@ ASTNode* typeNode(Token identifierToken);
 ASTNode* unaryNode(Token opToken, ASTNode* operand);
 ASTNode* binaryNode(Token opToken, ASTNode* left, ASTNode* right);
 
-bool compile(const char* source, Chunk* chunk);
+bool compile(const char* source, Chunk* chunk, StringDeduplicator& stringDeduplicator);
 
 #endif

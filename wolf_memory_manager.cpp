@@ -18,7 +18,7 @@ void* reallocate(void* pointer, size_t oldSize, size_t newSize) {
 }
 
 void checkHeap() {
-	printf("checked heap");
+	printf("checked heap\n");
 	int heapstatus = _heapchk();
 	switch(heapstatus) {
 		case _HEAPOK:

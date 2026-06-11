@@ -10,6 +10,7 @@
 #include "wolf_resizable_array.h"
 #include "wolf_debugger.h"
 #include "wolf_value.h"
+#include "wolf_string_deduplicator.h"
 #include "wolf_compiler.h"
 
 typedef enum {
@@ -22,10 +23,12 @@ struct VM {
     Chunk* chunk;
     uint8_t* ip;
     ResizableArray<Value> stack;
+    StringDeduplicator stringDeduplicator;
 
     VM() {
         chunk = NULL;
         stack = stack.free();
+        stringDeduplicator = StringDeduplicator();
     }
 
     InterpretResult interpretChunk() {
@@ -162,9 +165,15 @@ struct VM {
                     Value a = stack[-1];
 
                     char* resultString = getString(a);
-                    strcat(resultString, getString(b));
+                    char* bString = getString(b);
+                    strcat(resultString, bString);
+                    delete[] bString;
+
+                    stringDeduplicator.removeReference(a);
+                    stringDeduplicator.removeReference(b);
                     
                     stack[-1] = newStringValue(resultString);
+                    stack[-1] = stringDeduplicator.addReference(stack[-1]);
                     break;
                 }
                 case OP_ADD_TAGGED: {
@@ -181,13 +190,24 @@ struct VM {
                     switch(aTypeTag) {
                         case TAG_STRING: {
                             char* aValue = getString(aDetagged);
+                            stringDeduplicator.removeReference(a);
 
                             switch(bTypeTag) {
                                 case TAG_STRING: {
                                     char* bValue = getString(bDetagged);
+                                    stringDeduplicator.removeReference(b);
+
                                     char* resultString = aValue;
                                     strcat(resultString, bValue);
-                                    result = tagValue(typeString, newStringValue(resultString));
+
+                                    delete[] bValue;
+                                    
+                                    result = newStringValue(resultString);
+                                    result = stringDeduplicator.addReference(result);
+                                    result = tagValue(typeString, result);
+
+                                    delete[] resultString;
+
                                     break;
                                 }
                                 default: {
@@ -849,7 +869,17 @@ struct VM {
                 case OP_EQUAL_STRING: {
                     Value b = stack.pop();
                     Value a = stack[-1];
-                    stack[-1] = newBoolValue(strcmp(getString(a), getString(b)) == 0);
+
+                    char* aValue = getString(a);
+                    char* bValue = getString(b);
+
+                    stack[-1] = newBoolValue(strcmp(aValue, bValue) == 0);
+
+                    delete[] aValue;
+                    delete[] bValue;
+
+                    stringDeduplicator.removeReference(a);
+                    stringDeduplicator.removeReference(b);
                     break;
                 }
                 case OP_EQUAL_TAGGED: {
@@ -865,12 +895,20 @@ struct VM {
 
                     switch(aTypeTag) {
                         TAG_STRING: {
+                            char* aValue = getString(aDetagged);
+                            stringDeduplicator.removeReference(aDetagged);
+
                             if(bTypeTag == TAG_STRING) {
-                                result = strcmp(getString(aDetagged), getString(bDetagged)) == 0;
+                                char* bValue = getString(bDetagged);
+                                result = strcmp(aValue, bValue) == 0;
+                                stringDeduplicator.removeReference(bDetagged);
+                                delete[] bValue;
                             }
                             else {
                                 result = false;
                             }
+
+                            delete[] aValue;
 
                             break;
                         }
@@ -1655,8 +1693,14 @@ struct VM {
                     return INTERPRET_OK;
                 }
                 case OP_PRINT_STRING: {
-                    printf(getString(stack.pop()));
+                    char* string = getString(stack[-1]);
+                    stringDeduplicator.removeReference(stack.pop());
+                    
+                    printf(string);
                     printf("\n");
+
+                    delete[] string;
+
                     return INTERPRET_OK;
                 }
                 case OP_PRINT_CHAR: {
@@ -1685,7 +1729,11 @@ struct VM {
                             break;
                         }
                         case TAG_STRING: {
-                            printf(getString(detagged));
+                            char* string = getString(detagged);
+                            printf(string);
+
+                            stringDeduplicator.removeReference(detagged);
+                            delete[] string;
                             break;
                         }
                         case TAG_CHAR: {

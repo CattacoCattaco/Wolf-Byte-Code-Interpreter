@@ -126,18 +126,25 @@ uint8_t getTypeTag(Type type) {
 Value tagValue(Type originalType, Value untagged) {
     uint32_t untaggedSize = originalType.getSizeFn(untagged);
     Value tagged;
-    tagged.bytes = new uint8_t[untaggedSize + 1];
     uint8_t tag = getTypeTag(originalType);
     
     if(originalType == typeAny || originalType == typeNumber) return untagged;
 
-    tagged.bytes[0] = tag;
     if(originalType.inPlace) {
-        memcpy(&tagged.bytes[1], &untagged, untaggedSize);
+        tagged.bytes = new uint8_t[untaggedSize + 1];
+        memcpy(&tagged.bytes[1], &untagged.i, untaggedSize);
+    }
+    else if(originalType == typeString) {
+        tagged.bytes = new uint8_t[sizeof(untagged.bytes)];
+        memcpy(&tagged.bytes[1], &untagged, sizeof(untagged.bytes));
     }
     else {
+        tagged.bytes = new uint8_t[untaggedSize + 1];
         memcpy(&tagged.bytes[1], untagged.bytes, untaggedSize);
     }
+
+    tagged.bytes[0] = tag;
+
     return tagged;
 }
 
@@ -164,6 +171,9 @@ Value detagValue(Value tagged) {
 
     if(type.inPlace) {
         memcpy(&untagged, &tagged.bytes[1], untaggedSize);
+    }
+    else if(type == typeString) {
+         memcpy(&untagged, &tagged.bytes[1], sizeof(tagged.bytes));
     }
     else {
         untagged.bytes = new uint8_t[untaggedSize];
@@ -283,7 +293,19 @@ void printFloat(Value value) {
 }
 
 bool stringsMatchByChars(Value a, Value b) {
-    return strcmp(getString(a), getString(b)) == 0;
+    if(a.bytes == NULL || b.bytes == NULL) {
+        return a.bytes == NULL && b.bytes == NULL;
+    }
+    
+    char* aValue = getString(a);
+    char* bValue = getString(b);
+
+    bool match = strcmp(aValue, bValue) == 0;
+
+    delete[] aValue;
+    delete[] bValue;
+
+    return match;
 }
 
 uint32_t hashStringByChars(Value string) {

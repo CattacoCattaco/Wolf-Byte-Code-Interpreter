@@ -4,6 +4,7 @@
 #include "wolf_common.h"
 #include "wolf_string_matcher.h"
 #include "wolf_chunk.h"
+#include "wolf_string_deduplicator.h"
 #include "wolf_compiler.h"
 #include "wolf_scanner.h"
 
@@ -379,8 +380,11 @@ static Type typeCheckLiteral(ASTNode& expression) {
             return typeString;
         }
         case TOKEN_NUMBER: {
-            Value numValue = newNumberValueAsNum(expression.token.asString());
+            char* string = expression.token.asString();
+            Value numValue = newNumberValueAsNum(string);
+            delete[] string;
             Type tagType = getTagType(numValue.bytes[0]);
+            printf("Number type: %s\n", tagType.name);
             return tagType;
         }
     }
@@ -938,9 +942,9 @@ static Type typeCheckExpression(ASTNode& expression) {
     return typeError;
 }
 
-static void compileExpression(ASTNode* expression);
+static void compileExpression(ASTNode* expression, StringDeduplicator& stringDeduplicator);
 
-static void compileLiteral(ASTNode* expression) {
+static void compileLiteral(ASTNode* expression, StringDeduplicator& stringDeduplicator) {
     switch(expression->token.type) {
         case TOKEN_TRUE: {
             emitConstant(newBoolValue(true), expression->token.line);
@@ -951,20 +955,23 @@ static void compileLiteral(ASTNode* expression) {
             break;
         }
         case TOKEN_STRING: {
-            emitConstant(newStringValue(expression->token.start), expression->token.line);
+            emitConstant(createString(expression->token.start, stringDeduplicator), expression->token.line);
+            delete[] expression->token.start;
             break;
         }
         case TOKEN_NUMBER: {
-            emitConstant(newNumberValue(expression->token.asString()), expression->token.line);
+            char* string = expression->token.asString();
+            emitConstant(newNumberValue(string), expression->token.line);
+            delete[] string;
             break;
         }
     }
 }
 
-static void compileUnary(ASTNode* expression) {
-    compileExpression(expression->operand1);
-
+static void compileUnary(ASTNode* expression, StringDeduplicator& stringDeduplicator) {
     Type inputType = expression->operand1->returnType;
+
+    compileExpression(expression->operand1, stringDeduplicator);
 
     switch(expression->token.type) {
         case TOKEN_MINUS: {
@@ -989,13 +996,15 @@ static void compileUnary(ASTNode* expression) {
     }
 }
 
-static void compileBinary(ASTNode* expression) {
-    compileExpression(expression->operand1);
-    compileExpression(expression->operand2);
-
+static void compileBinary(ASTNode* expression, StringDeduplicator& stringDeduplicator) {
     Type returnType = expression->returnType;
     Type leftType = expression->operand1->returnType;
     int line = expression->token.line;
+
+    printf("Binary op: %s\n", expression->token.asString());
+
+    compileExpression(expression->operand1, stringDeduplicator);
+    compileExpression(expression->operand2, stringDeduplicator);
 
     switch(expression->token.type) {
         case TOKEN_BIT_AND: {
@@ -1177,31 +1186,28 @@ static void compileBinary(ASTNode* expression) {
             return;
         }
         case TOKEN_AS: {
-            Type startType = expression->operand1->returnType;
-            int line = expression->token.line;
-
-            if(startType == returnType) {
+            if(leftType == returnType) {
                 return;
             }
 
             if(returnType == typeAny || returnType == typeNumber) {
-                if(startType == typeAny || startType == typeNumber) {
+                if(leftType == typeAny || leftType == typeNumber) {
                     return;
                 }
 
-                Type tagType = startType;
+                Type tagType = leftType;
 
-                if(returnType == typeNumber && !startType.isInstanceOf(returnType)) {
-                    if(startType == typeBool) {
+                if(returnType == typeNumber && !leftType.isInstanceOf(returnType)) {
+                    if(leftType == typeBool) {
                         emitByte(OP_CONVERT_STATIC, expression->token.line);
                         emitByte(getTypeTag(typeBool), expression->token.line);
                         emitByte(getTypeTag(typeChar), expression->token.line);
                         tagType = typeChar;
                     }
                     else {
-                        char* errorMessage = new char[29 + strlen(startType.name)];
+                        char* errorMessage = new char[29 + strlen(leftType.name)];
                         strcpy(errorMessage, "Cannot convert ");
-                        strcat(errorMessage, startType.name);
+                        strcat(errorMessage, leftType.name);
                         strcpy(errorMessage, " to number.");
 
                         errorAt(&expression->token, errorMessage);
@@ -1210,46 +1216,46 @@ static void compileBinary(ASTNode* expression) {
                     }
                 }
                 emitByte(OP_TAG, expression->token.line);
-                emitByte(getTypeTag(startType), expression->token.line);
+                emitByte(getTypeTag(leftType), expression->token.line);
                 return;
             }
             else {
                 emitByte(OP_CONVERT_STATIC, expression->token.line);
-                emitByte(getTypeTag(startType), expression->token.line);
+                emitByte(getTypeTag(leftType), expression->token.line);
                 emitByte(getTypeTag(returnType), expression->token.line);
                 return;
             }
             printf("Failed to find type for as! (start type: %s, return type: %s)\n", 
-                    startType.name, returnType.name);
+                    leftType.name, returnType.name);
             return;
         }
     }
 }
 
-static void compileTernary(ASTNode* expression) {
-    compileExpression(expression->operand1);
-    compileExpression(expression->operand2);
-    compileExpression(expression->operand3);
+static void compileTernary(ASTNode* expression, StringDeduplicator& stringDeduplicator) {
+    compileExpression(expression->operand1, stringDeduplicator);
+    compileExpression(expression->operand2, stringDeduplicator);
+    compileExpression(expression->operand3, stringDeduplicator);
 
     emitByte(OP_TERNARY, expression->token.line);
 }
 
-static void compileExpression(ASTNode* expression) {
+static void compileExpression(ASTNode* expression, StringDeduplicator& stringDeduplicator) {
     switch(expression->nodeType) {
         case AST_LITERAL: {
-            compileLiteral(expression);
+            compileLiteral(expression, stringDeduplicator);
             break;
         }
         case AST_UNARY: {
-            compileUnary(expression);
+            compileUnary(expression, stringDeduplicator);
             break;
         }
         case AST_BINARY: {
-            compileBinary(expression);
+            compileBinary(expression, stringDeduplicator);
             break;
         }
         case AST_TERNARY: {
-            compileTernary(expression);
+            compileTernary(expression, stringDeduplicator);
             break;
         }
     }
@@ -1257,7 +1263,7 @@ static void compileExpression(ASTNode* expression) {
     delete expression;
 }
 
-bool compile(const char* source, Chunk* chunk) {
+bool compile(const char* source, Chunk* chunk, StringDeduplicator& stringDeduplicator) {
     getScanner() = Scanner(source);
 
     parser = Parser();
@@ -1269,7 +1275,7 @@ bool compile(const char* source, Chunk* chunk) {
     printf("AST: \n");
     tree->print();
     printf("\n");
-    compileExpression(tree);
+    compileExpression(tree, stringDeduplicator);
     consume(TOKEN_EOF, "Expected end of expression.");
     endCompile(returnType);
 
