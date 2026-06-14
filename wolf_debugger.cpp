@@ -43,7 +43,7 @@ static int longConstantInstruction(const char* name, Chunk* chunk, int offset) {
 void disassembleChunk(Chunk* chunk, const char* name) {
 	printf("== %s ==\n", name);
 
-	for (int offset = 0; offset < chunk->code.count;) {
+	for (int offset = 0; offset < chunk->code.size();) {
 		offset = disassembleInstruction(chunk, offset);
 	}
 }

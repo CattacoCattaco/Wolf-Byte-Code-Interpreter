@@ -1,9 +1,12 @@
 #ifndef wolf_chunk_h
 #define wolf_chunk_h
 
+#include <vector>
+
 #include "wolf_common.h"
-#include "wolf_resizable_array.h"
 #include "wolf_value.h"
+
+using std::vector;
 
 typedef enum {
     OP_CONSTANT,
@@ -66,14 +69,14 @@ struct LineNumber {
 };
 
 struct Chunk {
-    ResizableArray<uint8_t> code;
-    ResizableArray<Value> constants;
-    ResizableArray<LineNumber> lineNumbers;
+    vector<uint8_t> code;
+    vector<Value> constants;
+    vector<LineNumber> lineNumbers;
 
     Chunk() {
-        code = ResizableArray<uint8_t>(32);
-        constants = ResizableArray<Value>(16);
-        lineNumbers = ResizableArray<LineNumber>(8);
+        code = {};
+        constants = {};
+        lineNumbers = {};
     }
 
     void writeConstant(Value value, unsigned int lineNum) {
@@ -94,41 +97,48 @@ struct Chunk {
     }
 
     void writeByte(uint8_t byte, unsigned int lineNum) {
-        code.append(byte);
+        code.push_back(byte);
         addByteToLine(lineNum);
     }
 
     void addByteToLine(unsigned int lineNum) {
-        int length = lineNumbers.count;
-        if(lineNumbers.count == 0 || lineNumbers[-1].lineNum != lineNum
-                || lineNumbers[-1].byteLength == 255) {
-            lineNumbers.append(LineNumber{1, lineNum});
+        int length = lineNumbers.size();
+        if(length == 0 || lineNumbers[length - 1].lineNum != lineNum
+                || lineNumbers[length - 1].byteLength == 255) {
+            lineNumbers.push_back(LineNumber{1, lineNum});
         }
         else {
-            lineNumbers[-1].byteLength += 1;
+            lineNumbers[length - 1].byteLength += 1;
         }
     }
 
     unsigned int getLine(unsigned int byteNum) {
         unsigned int lineNumsIndex = 0;
         for(unsigned int currentByte = 0; currentByte < byteNum;) {
-            currentByte += lineNumbers[(int) lineNumsIndex].byteLength;
+            currentByte += lineNumbers.at(lineNumsIndex).byteLength;
             if(currentByte <= byteNum) {
                 lineNumsIndex++;
             }
         }
 
-        return lineNumbers[lineNumsIndex].lineNum;
+        return lineNumbers.at(lineNumsIndex).lineNum;
     }
 
     unsigned int appendConstant(Value value) {
-        constants.append(value);
-        return constants.count - 1;
+        constants.push_back(value);
+        return constants.size() - 1;
     }
 
     void free() {
-        code = code.free();
-        constants = constants.free();
+        while(!code.empty()) {
+            code.pop_back();
+        }
+        while(!constants.empty()) {
+            constants.pop_back();
+        }
+        while(!lineNumbers.empty()) {
+            lineNumbers.pop_back();
+        }
     }
 };
 

@@ -10,28 +10,28 @@ uint8_t emptyByte = 0;
 Type typeAny = {
     .name = "any",
     .inherits = NULL,
-    .defaultValue = *(new Value{.bytes = NULL}),
+    .defaultValue = Value((uint64_t) 0),
     .getSizeFn = getTaggedValueSize,
 };
 
 Type typeError = {
     .name = "error",
     .inherits = &typeAny,
-    .defaultValue = *(new Value{.i = 0}),
+    .defaultValue = Value((uint64_t) 0),
     .getSizeFn = getErrorSize,
 };
 
 Type typeNullable = {
     .name = "nullable",
     .inherits = &typeAny,
-    .defaultValue = *(new Value{.bytes = NULL}),
+    .defaultValue = Value((uint64_t) 0),
     .getSizeFn = getNullableSize,
 };
 
 Type typeBool = {
     .name = "bool",
     .inherits = &typeAny,
-    .defaultValue = *(new Value{.i = 0}),
+    .defaultValue = Value((uint64_t) 0),
     .getSizeFn = getBoolSize,
     .inPlace = true,
 };
@@ -39,21 +39,21 @@ Type typeBool = {
 Type typeString = {
     .name = "string",
     .inherits = &typeAny,
-    .defaultValue = *(new Value{.bytes = NULL}),
+    .defaultValue = Value((uint64_t) 0),
     .getSizeFn = getStringSize,
 };
 
 Type typeNumber = {
     .name = "num",
     .inherits = &typeAny,
-    .defaultValue = *(new Value{.bytes = NULL}),
+    .defaultValue = Value((uint64_t) 0),
     .getSizeFn = getTaggedValueSize,
 };
 
 Type typeChar = {
     .name = "char",
     .inherits = &typeNumber,
-    .defaultValue = *(new Value{.c = 0}),
+    .defaultValue = Value((char) 0),
     .getSizeFn = getCharSize,
     .inPlace = true,
 };
@@ -61,7 +61,7 @@ Type typeChar = {
 Type typeInt = {
     .name = "int",
     .inherits = &typeNumber,
-    .defaultValue = *(new Value{.i = 0}),
+    .defaultValue = Value((uint64_t) 0),
     .getSizeFn = getIntSize,
     .inPlace = true,
 };
@@ -69,7 +69,7 @@ Type typeInt = {
 Type typeFloat = {
     .name = "float",
     .inherits = &typeNumber,
-    .defaultValue = *(new Value{.f = 0.0f}),
+    .defaultValue = Value(0.0f),
     .getSizeFn = getFloatSize,
     .inPlace = true,
 };

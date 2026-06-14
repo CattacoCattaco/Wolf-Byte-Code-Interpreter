@@ -259,8 +259,6 @@ Token scanToken() {
             char* stringChars = new char[1];
             strcpy(stringChars, "");
 
-            printf("Starting string evaluation\n");
-
             while(scanner.peek() != '"' && !scanner.isAtEnd()) {
                 if(scanner.peek() == '\n') scanner.line++;
 
@@ -303,8 +301,6 @@ Token scanToken() {
                     delete[] added;
                 }
             }
-
-            printf("String: %s\n", stringChars);
 
             if(scanner.isAtEnd()) return errorToken("Unterminated string.");
 

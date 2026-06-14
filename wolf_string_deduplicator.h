@@ -31,7 +31,6 @@ struct StringDeduplicator {
             return entry->key;
         }
         else {
-            printf("Modified entry\n");
             entry->key = tempValue;
             entry->value = 1;
             strings.count++;
@@ -44,19 +43,12 @@ struct StringDeduplicator {
         DictionaryEntry<Value, int64_t>* entry = strings.findEntry(oldValue);
 
         if(entry == NULL || entry->key.bytes == NULL) {
-            printf("No entry found for %s\n", getString(oldValue));
             return;
         }
 
-        printf("Entry key pointer: %d\n", entry->key.i);
-        printf("Entry refcount: %d\n", entry->value);
-
         entry->value = entry->value - 1;
-        printf("Decreased value\n");
 
         if(entry->value == 0) {
-            printf("Erasing value\n");
-            checkHeap();
             bool success;
             strings.erase(oldValue, success);
             delete[] oldValue.bytes;
@@ -76,7 +68,7 @@ struct StringDeduplicator {
 
     void printRefCounts() {
         printf("String reference counts:\n");
-        if(strings.capacity == 0) {
+        if(strings.capacity == 0 || strings.count == 0) {
             return;
         }
 

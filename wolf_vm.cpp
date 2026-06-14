@@ -1,6 +1,5 @@
 #include "wolf_common.h"
 #include "wolf_chunk.h"
-#include "wolf_resizable_array.h"
 #include "wolf_debugger.h"
 #include "wolf_vm.h"
 #include "wolf_value.h"
@@ -17,21 +16,15 @@ InterpretResult run(const char* source) {
     vm.stringDeduplicator = StringDeduplicator();
 
     if(!compile(source, vm.chunk, vm.stringDeduplicator)) {
-        vm.chunk->free();
-        delete vm.chunk;
-        vm.stringDeduplicator.free();
+        vm.free();
         return INTERPRET_COMPILE_ERROR;
     }
 
     vm.stringDeduplicator.printRefCounts();
 
-    vm.ip = vm.chunk->code.items;
     InterpretResult result = vm.run();
 
     vm.stringDeduplicator.printRefCounts();
-    vm.stringDeduplicator.free();
-
-    vm.chunk->free();
-    delete vm.chunk;
+    vm.free();
     return result;
 }

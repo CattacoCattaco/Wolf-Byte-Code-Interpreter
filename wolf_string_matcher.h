@@ -3,9 +3,11 @@
 
 #include <cstring>
 #include <stdio.h>
+#include <vector>
 
 #include "wolf_memory_manager.h"
-#include "wolf_resizable_array.h"
+
+using std::vector;
 
 template<typename T> struct StringMatchNode {
     char* charMatches = NULL;
@@ -37,8 +39,8 @@ template<typename T> struct StringMatcher {
         startNode = {};
     }
 
-    StringMatcher<T>(ResizableArray<const char*> matchStrings, ResizableArray<T> results) {
-        for(int i = 0; i < matchStrings.count; i++) {
+    StringMatcher<T>(vector<const char*> matchStrings, vector<T> results) {
+        for(int i = 0; i < matchStrings.size(); i++) {
             addString(matchStrings[i], &results[i]);
         }
     }

@@ -7,7 +7,6 @@
 #include "wolf_common.h"
 #include "wolf_math.h"
 #include "wolf_chunk.h"
-#include "wolf_resizable_array.h"
 #include "wolf_debugger.h"
 #include "wolf_value.h"
 #include "wolf_string_deduplicator.h"
@@ -21,18 +20,19 @@ typedef enum {
 
 struct VM {
     Chunk* chunk;
-    uint8_t* ip;
-    ResizableArray<Value> stack;
+    size_t index;
+    vector<Value> stack;
     StringDeduplicator stringDeduplicator;
 
     VM() {
         chunk = NULL;
-        stack = stack.free();
+        index = 0;
+        stack = {};
         stringDeduplicator = StringDeduplicator();
     }
 
     InterpretResult interpretChunk() {
-        ip = chunk->code.items;
+        index = 0;
         return run();
     }
 
@@ -44,15 +44,16 @@ struct VM {
         while(true) {
             #ifdef DEBUG_TRACE_EXECUTION
                 printf("          ");
-                for (int i = 0; i < stack.count; i++) {
+                for (int i = 0; i < stack.size(); i++) {
                     printf("[ ");
                     printInt(stack[i]);
                     printf(" ]");
                 }
                 printf("\n");
-                disassembleInstruction(chunk, (int)(ip - chunk->code.items));
+                disassembleInstruction(chunk, index);
             #endif
 
+            size_t stackStartSize = stack.size();
             uint8_t instruction;
             switch (instruction = readByte()) {
                 case OP_RETURN: {
@@ -60,40 +61,44 @@ struct VM {
                 }
                 case OP_CONSTANT: {
                     Value constant = readConstant();
-                    stack.append(constant);
+                    stack.push_back(constant);
                     break;
                 }
                 case OP_CONSTANT_LONG: {
                     Value constant = readConstantLong();
-                    stack.append(constant);
+                    stack.push_back(constant);
                     break;
                 }
                 case OP_TERNARY: {
-                    Value cond = stack.pop();
-                    Value falseResult = stack.pop();
+                    Value cond = stack[stackStartSize - 1];
+                    Value falseResult = stack[stackStartSize - 2];
+                    stack.pop_back();
+                    stack.pop_back();
 
                     if(!getBool(cond)) {
-                        stack[-1] = falseResult;
+                        stack[stackStartSize - 3] = falseResult;
                     }
                     break;
                 }
                 case OP_NOT_INT: {
-                    Value a = stack[-1];
-                    stack[-1] = newIntValue(~getInt(a));
+                    Value a = stack[stackStartSize - 1];
+                    stack[stackStartSize - 1] = newIntValue(~getInt(a));
                     break;
                 }
                 case OP_BIT_NOT_TAGGED: {
-                    Value a = stack[-1];
+                    Value a = stack[stackStartSize - 1];
 
                     uint8_t typeTag = a.bytes[0];
                     Value detagged = detagValue(a);
                     switch(typeTag) {
                         case TAG_CHAR: {
-                            stack[-1] = tagValue(typeChar, newCharValue(~getChar(detagged)));
+                            stack[stackStartSize - 1] = tagValue(typeChar,
+                                    newCharValue(~getChar(detagged)));
                             break;
                         }
                         case TAG_INT: {
-                            stack[-1] = tagValue(typeInt, newIntValue(~getInt(detagged)));
+                            stack[stackStartSize - 1] = tagValue(typeInt,
+                                    newIntValue(~getInt(detagged)));
                             break;
                         }
                         default: {
@@ -101,7 +106,7 @@ struct VM {
                             strcpy(errorMessage, "No definition of ~ for type ");
                             strcat(errorMessage, getTagType(typeTag).name);
                             strcat(errorMessage, ".\n");
-                            runtimeError(chunk->getLine(ip - chunk->code.items), errorMessage);
+                            runtimeError(chunk->getLine(index), errorMessage);
                             delete[] errorMessage;
                             return INTERPRET_RUNTIME_ERROR;
                         }
@@ -109,31 +114,34 @@ struct VM {
                     break;
                 }
                 case OP_NEGATE_INT: {
-                    Value a = stack[-1];
-                    stack[-1] = newIntValue(-getInt(a));
+                    Value a = stack[stackStartSize - 1];
+                    stack[stackStartSize - 1] = newIntValue(-getInt(a));
                     break;
                 }
                 case OP_NEGATE_FLOAT: {
-                    Value a = stack[-1];
-                    stack[-1] = newFloatValue(-getFloat(a));
+                    Value a = stack[stackStartSize - 1];
+                    stack[stackStartSize - 1] = newFloatValue(-getFloat(a));
                     break;
                 }
                 case OP_NEGATE_TAGGED: {
-                    Value a = stack[-1];
+                    Value a = stack[stackStartSize - 1];
 
                     uint8_t typeTag = a.bytes[0];
                     Value detagged = detagValue(a);
                     switch(typeTag) {
                         case TAG_CHAR: {
-                            stack[-1] = tagValue(typeChar, newCharValue(-getChar(detagged)));
+                            stack[stackStartSize - 1] = tagValue(typeChar,
+                                    newCharValue(-getChar(detagged)));
                             break;
                         }
                         case TAG_INT: {
-                            stack[-1] = tagValue(typeInt, newIntValue(-getInt(detagged)));
+                            stack[stackStartSize - 1] = tagValue(typeInt,
+                                    newIntValue(-getInt(detagged)));
                             break;
                         }
                         case TAG_FLOAT: {
-                            stack[-1] = tagValue(typeFloat, newFloatValue(-getFloat(detagged)));
+                            stack[stackStartSize - 1] = tagValue(typeFloat, 
+                                    newFloatValue(-getFloat(detagged)));
                             break;
                         }
                         default: {
@@ -141,7 +149,7 @@ struct VM {
                             strcpy(errorMessage, "No definition of - for type ");
                             strcat(errorMessage, getTagType(typeTag).name);
                             strcat(errorMessage, ".\n");
-                            runtimeError(chunk->getLine(ip - chunk->code.items), errorMessage);
+                            runtimeError(chunk->getLine(index), errorMessage);
                             delete[] errorMessage;
                             return INTERPRET_RUNTIME_ERROR;
                         }
@@ -149,20 +157,23 @@ struct VM {
                     break;
                 }
                 case OP_ADD_INT: {
-                    Value b = stack.pop();
-                    Value a = stack[-1];
-                    stack[-1] = newIntValue(getInt(a) + getInt(b));
+                    Value b = stack[stackStartSize - 1];
+                    stack.pop_back();
+                    Value a = stack[stackStartSize - 2];
+                    stack[stackStartSize - 2] = newIntValue(getInt(a) + getInt(b));
                     break;
                 }
                 case OP_ADD_FLOAT: {
-                    Value b = stack.pop();
-                    Value a = stack[-1];
-                    stack[-1] = newFloatValue(getFloat(a) + getFloat(b));
+                    Value b = stack[stackStartSize - 1];
+                    stack.pop_back();
+                    Value a = stack[stackStartSize - 2];
+                    stack[stackStartSize - 2] = newFloatValue(getFloat(a) + getFloat(b));
                     break;
                 }
                 case OP_CONCATENATE: {
-                    Value b = stack.pop();
-                    Value a = stack[-1];
+                    Value b = stack[stackStartSize - 1];
+                    stack.pop_back();
+                    Value a = stack[stackStartSize - 2];
 
                     char* resultString = getString(a);
                     char* bString = getString(b);
@@ -172,16 +183,18 @@ struct VM {
                     stringDeduplicator.removeReference(a);
                     stringDeduplicator.removeReference(b);
                     
-                    stack[-1] = newStringValue(resultString);
-                    stack[-1] = stringDeduplicator.addReference(stack[-1]);
+                    stack[stackStartSize - 2] = newStringValue(resultString);
+                    stack[stackStartSize - 2] = stringDeduplicator.addReference(
+                            stack[stackStartSize - 2]);
                     break;
                 }
                 case OP_ADD_TAGGED: {
-                    Value b = stack.pop();
+                    Value b = stack[stackStartSize - 1];
+                    stack.pop_back();
                     uint8_t bTypeTag = b.bytes[0];
                     Value bDetagged = detagValue(b);
 
-                    Value a = stack[-1];
+                    Value a = stack[stackStartSize - 2];
                     uint8_t aTypeTag = a.bytes[0];
                     Value aDetagged = detagValue(a);
 
@@ -215,7 +228,7 @@ struct VM {
                                     strcpy(errorMessage, "No definition of + for types string and ");
                                     strcat(errorMessage, getTagType(bTypeTag).name);
                                     strcat(errorMessage, ".\n");
-                                    runtimeError(chunk->getLine(ip - chunk->code.items), errorMessage);
+                                    runtimeError(chunk->getLine(index), errorMessage);
                                     delete[] errorMessage;
                                     return INTERPRET_RUNTIME_ERROR;
                                 }
@@ -246,7 +259,7 @@ struct VM {
                                     strcpy(errorMessage, "No definition of + for types char and ");
                                     strcat(errorMessage, getTagType(bTypeTag).name);
                                     strcat(errorMessage, ".\n");
-                                    runtimeError(chunk->getLine(ip - chunk->code.items), errorMessage);
+                                    runtimeError(chunk->getLine(index), errorMessage);
                                     delete[] errorMessage;
                                     return INTERPRET_RUNTIME_ERROR;
                                 }
@@ -277,7 +290,7 @@ struct VM {
                                     strcpy(errorMessage, "No definition of + for types int and ");
                                     strcat(errorMessage, getTagType(bTypeTag).name);
                                     strcat(errorMessage, ".\n");
-                                    runtimeError(chunk->getLine(ip - chunk->code.items), errorMessage);
+                                    runtimeError(chunk->getLine(index), errorMessage);
                                     delete[] errorMessage;
                                     return INTERPRET_RUNTIME_ERROR;
                                 }
@@ -308,7 +321,7 @@ struct VM {
                                     strcpy(errorMessage, "No definition of + for types float and ");
                                     strcat(errorMessage, getTagType(bTypeTag).name);
                                     strcat(errorMessage, ".\n");
-                                    runtimeError(chunk->getLine(ip - chunk->code.items), errorMessage);
+                                    runtimeError(chunk->getLine(index), errorMessage);
                                     delete[] errorMessage;
                                     return INTERPRET_RUNTIME_ERROR;
                                 }
@@ -322,21 +335,22 @@ struct VM {
                             strcat(errorMessage, " and ");
                             strcat(errorMessage, getTagType(bTypeTag).name);
                             strcat(errorMessage, ".\n");
-                            runtimeError(chunk->getLine(ip - chunk->code.items), errorMessage);
+                            runtimeError(chunk->getLine(index), errorMessage);
                             delete[] errorMessage;
                             return INTERPRET_RUNTIME_ERROR;
                         }
                     }
 
-                    stack[-1] = result;
+                    stack[stackStartSize - 2] = result;
                     break;
                 }
                 case OP_SUBTRACT_TAGGED: {
-                    Value b = stack.pop();
+                    Value b = stack[stackStartSize - 1];
+                    stack.pop_back();
                     uint8_t bTypeTag = b.bytes[0];
                     Value bDetagged = detagValue(b);
 
-                    Value a = stack[-1];
+                    Value a = stack[stackStartSize - 2];
                     uint8_t aTypeTag = a.bytes[0];
                     Value aDetagged = detagValue(a);
 
@@ -367,7 +381,7 @@ struct VM {
                                     strcpy(errorMessage, "No definition of - for types char and ");
                                     strcat(errorMessage, getTagType(bTypeTag).name);
                                     strcat(errorMessage, ".\n");
-                                    runtimeError(chunk->getLine(ip - chunk->code.items), errorMessage);
+                                    runtimeError(chunk->getLine(index), errorMessage);
                                     delete[] errorMessage;
                                     return INTERPRET_RUNTIME_ERROR;
                                 }
@@ -398,7 +412,7 @@ struct VM {
                                     strcpy(errorMessage, "No definition of - for types int and ");
                                     strcat(errorMessage, getTagType(bTypeTag).name);
                                     strcat(errorMessage, ".\n");
-                                    runtimeError(chunk->getLine(ip - chunk->code.items), errorMessage);
+                                    runtimeError(chunk->getLine(index), errorMessage);
                                     delete[] errorMessage;
                                     return INTERPRET_RUNTIME_ERROR;
                                 }
@@ -429,7 +443,7 @@ struct VM {
                                     strcpy(errorMessage, "No definition of - for types float and ");
                                     strcat(errorMessage, getTagType(bTypeTag).name);
                                     strcat(errorMessage, ".\n");
-                                    runtimeError(chunk->getLine(ip - chunk->code.items), errorMessage);
+                                    runtimeError(chunk->getLine(index), errorMessage);
                                     delete[] errorMessage;
                                     return INTERPRET_RUNTIME_ERROR;
                                 }
@@ -443,33 +457,36 @@ struct VM {
                             strcat(errorMessage, " and ");
                             strcat(errorMessage, getTagType(bTypeTag).name);
                             strcat(errorMessage, ".\n");
-                            runtimeError(chunk->getLine(ip - chunk->code.items), errorMessage);
+                            runtimeError(chunk->getLine(index), errorMessage);
                             delete[] errorMessage;
                             return INTERPRET_RUNTIME_ERROR;
                         }
                     }
 
-                    stack[-1] = result;
+                    stack[stackStartSize - 2] = result;
                     break;
                 }
                 case OP_MULTIPLY_INT: {
-                    Value b = stack.pop();
-                    Value a = stack[-1];
-                    stack[-1] = newIntValue(getInt(a) * getInt(b));
+                    Value b = stack[stackStartSize - 1];
+                    stack.pop_back();
+                    Value a = stack[stackStartSize - 2];
+                    stack[stackStartSize - 2] = newIntValue(getInt(a) * getInt(b));
                     break;
                 }
                 case OP_MULTIPLY_FLOAT: {
-                    Value b = stack.pop();
-                    Value a = stack[-1];
-                    stack[-1] = newFloatValue(getFloat(a) * getFloat(b));
+                    Value b = stack[stackStartSize - 1];
+                    stack.pop_back();
+                    Value a = stack[stackStartSize - 2];
+                    stack[stackStartSize - 2] = newFloatValue(getFloat(a) * getFloat(b));
                     break;
                 }
                 case OP_MULTIPLY_TAGGED: {
-                    Value b = stack.pop();
+                    Value b = stack[stackStartSize - 1];
+                    stack.pop_back();
                     uint8_t bTypeTag = b.bytes[0];
                     Value bDetagged = detagValue(b);
 
-                    Value a = stack[-1];
+                    Value a = stack[stackStartSize - 2];
                     uint8_t aTypeTag = a.bytes[0];
                     Value aDetagged = detagValue(a);
 
@@ -500,7 +517,7 @@ struct VM {
                                     strcpy(errorMessage, "No definition of * for types char and ");
                                     strcat(errorMessage, getTagType(bTypeTag).name);
                                     strcat(errorMessage, ".\n");
-                                    runtimeError(chunk->getLine(ip - chunk->code.items), errorMessage);
+                                    runtimeError(chunk->getLine(index), errorMessage);
                                     delete[] errorMessage;
                                     return INTERPRET_RUNTIME_ERROR;
                                 }
@@ -531,7 +548,7 @@ struct VM {
                                     strcpy(errorMessage, "No definition of * for types int and ");
                                     strcat(errorMessage, getTagType(bTypeTag).name);
                                     strcat(errorMessage, ".\n");
-                                    runtimeError(chunk->getLine(ip - chunk->code.items), errorMessage);
+                                    runtimeError(chunk->getLine(index), errorMessage);
                                     delete[] errorMessage;
                                     return INTERPRET_RUNTIME_ERROR;
                                 }
@@ -562,7 +579,7 @@ struct VM {
                                     strcpy(errorMessage, "No definition of * for types float and ");
                                     strcat(errorMessage, getTagType(bTypeTag).name);
                                     strcat(errorMessage, ".\n");
-                                    runtimeError(chunk->getLine(ip - chunk->code.items), errorMessage);
+                                    runtimeError(chunk->getLine(index), errorMessage);
                                     delete[] errorMessage;
                                     return INTERPRET_RUNTIME_ERROR;
                                 }
@@ -576,33 +593,36 @@ struct VM {
                             strcat(errorMessage, " and ");
                             strcat(errorMessage, getTagType(bTypeTag).name);
                             strcat(errorMessage, ".\n");
-                            runtimeError(chunk->getLine(ip - chunk->code.items), errorMessage);
+                            runtimeError(chunk->getLine(index), errorMessage);
                             delete[] errorMessage;
                             return INTERPRET_RUNTIME_ERROR;
                         }
                     }
 
-                    stack[-1] = result;
+                    stack[stackStartSize - 2] = result;
                     break;
                 }
                 case OP_DIVIDE_INT: {
-                    Value b = stack.pop();
-                    Value a = stack[-1];
-                    stack[-1] = newIntValue(getInt(a) / getInt(b));
+                    Value b = stack[stackStartSize - 1];
+                    stack.pop_back();
+                    Value a = stack[stackStartSize - 2];
+                    stack[stackStartSize - 2] = newIntValue(getInt(a) / getInt(b));
                     break;
                 }
                 case OP_DIVIDE_FLOAT: {
-                    Value b = stack.pop();
-                    Value a = stack[-1];
-                    stack[-1] = newFloatValue(getFloat(a) / getFloat(b));
+                    Value b = stack[stackStartSize - 1];
+                    stack.pop_back();
+                    Value a = stack[stackStartSize - 2];
+                    stack[stackStartSize - 2] = newFloatValue(getFloat(a) / getFloat(b));
                     break;
                 }
                 case OP_DIVIDE_TAGGED: {
-                    Value b = stack.pop();
+                    Value b = stack[stackStartSize - 1];
+                    stack.pop_back();
                     uint8_t bTypeTag = b.bytes[0];
                     Value bDetagged = detagValue(b);
 
-                    Value a = stack[-1];
+                    Value a = stack[stackStartSize - 2];
                     uint8_t aTypeTag = a.bytes[0];
                     Value aDetagged = detagValue(a);
 
@@ -633,7 +653,7 @@ struct VM {
                                     strcpy(errorMessage, "No definition of / for types char and ");
                                     strcat(errorMessage, getTagType(bTypeTag).name);
                                     strcat(errorMessage, ".\n");
-                                    runtimeError(chunk->getLine(ip - chunk->code.items), errorMessage);
+                                    runtimeError(chunk->getLine(index), errorMessage);
                                     delete[] errorMessage;
                                     return INTERPRET_RUNTIME_ERROR;
                                 }
@@ -664,7 +684,7 @@ struct VM {
                                     strcpy(errorMessage, "No definition of / for types int and ");
                                     strcat(errorMessage, getTagType(bTypeTag).name);
                                     strcat(errorMessage, ".\n");
-                                    runtimeError(chunk->getLine(ip - chunk->code.items), errorMessage);
+                                    runtimeError(chunk->getLine(index), errorMessage);
                                     delete[] errorMessage;
                                     return INTERPRET_RUNTIME_ERROR;
                                 }
@@ -695,7 +715,7 @@ struct VM {
                                     strcpy(errorMessage, "No definition of / for types float and ");
                                     strcat(errorMessage, getTagType(bTypeTag).name);
                                     strcat(errorMessage, ".\n");
-                                    runtimeError(chunk->getLine(ip - chunk->code.items), errorMessage);
+                                    runtimeError(chunk->getLine(index), errorMessage);
                                     delete[] errorMessage;
                                     return INTERPRET_RUNTIME_ERROR;
                                 }
@@ -709,33 +729,36 @@ struct VM {
                             strcat(errorMessage, " and ");
                             strcat(errorMessage, getTagType(bTypeTag).name);
                             strcat(errorMessage, ".\n");
-                            runtimeError(chunk->getLine(ip - chunk->code.items), errorMessage);
+                            runtimeError(chunk->getLine(index), errorMessage);
                             delete[] errorMessage;
                             return INTERPRET_RUNTIME_ERROR;
                         }
                     }
 
-                    stack[-1] = result;
+                    stack[stackStartSize - 2] = result;
                     break;
                 }
                 case OP_EXPONENTIATE_INT: {
-                    Value b = stack.pop();
-                    Value a = stack[-1];
-                    stack[-1] = newIntValue(pow(getInt(a), getInt(b)));
+                    Value b = stack[stackStartSize - 1];
+                    stack.pop_back();
+                    Value a = stack[stackStartSize - 2];
+                    stack[stackStartSize - 2] = newIntValue(pow(getInt(a), getInt(b)));
                     break;
                 }
                 case OP_EXPONENTIATE_FLOAT: {
-                    Value b = stack.pop();
-                    Value a = stack[-1];
-                    stack[-1] = newFloatValue(pow(getFloat(a), getFloat(b)));
+                    Value b = stack[stackStartSize - 1];
+                    stack.pop_back();
+                    Value a = stack[stackStartSize - 2];
+                    stack[stackStartSize - 2] = newFloatValue(pow(getFloat(a), getFloat(b)));
                     break;
                 }
                 case OP_EXPONENTIATE_TAGGED: {
-                    Value b = stack.pop();
+                    Value b = stack[stackStartSize - 1];
+                    stack.pop_back();
                     uint8_t bTypeTag = b.bytes[0];
                     Value bDetagged = detagValue(b);
 
-                    Value a = stack[-1];
+                    Value a = stack[stackStartSize - 2];
                     uint8_t aTypeTag = a.bytes[0];
                     Value aDetagged = detagValue(a);
 
@@ -768,7 +791,7 @@ struct VM {
                                     strcpy(errorMessage, "No definition of ** for types char and ");
                                     strcat(errorMessage, getTagType(bTypeTag).name);
                                     strcat(errorMessage, ".\n");
-                                    runtimeError(chunk->getLine(ip - chunk->code.items), errorMessage);
+                                    runtimeError(chunk->getLine(index), errorMessage);
                                     delete[] errorMessage;
                                     return INTERPRET_RUNTIME_ERROR;
                                 }
@@ -800,7 +823,7 @@ struct VM {
                                     strcpy(errorMessage, "No definition of ** for types int and ");
                                     strcat(errorMessage, getTagType(bTypeTag).name);
                                     strcat(errorMessage, ".\n");
-                                    runtimeError(chunk->getLine(ip - chunk->code.items), errorMessage);
+                                    runtimeError(chunk->getLine(index), errorMessage);
                                     delete[] errorMessage;
                                     return INTERPRET_RUNTIME_ERROR;
                                 }
@@ -831,7 +854,7 @@ struct VM {
                                     strcpy(errorMessage, "No definition of ** for types float and ");
                                     strcat(errorMessage, getTagType(bTypeTag).name);
                                     strcat(errorMessage, ".\n");
-                                    runtimeError(chunk->getLine(ip - chunk->code.items), errorMessage);
+                                    runtimeError(chunk->getLine(index), errorMessage);
                                     delete[] errorMessage;
                                     return INTERPRET_RUNTIME_ERROR;
                                 }
@@ -845,35 +868,38 @@ struct VM {
                             strcat(errorMessage, " and ");
                             strcat(errorMessage, getTagType(bTypeTag).name);
                             strcat(errorMessage, ".\n");
-                            runtimeError(chunk->getLine(ip - chunk->code.items), errorMessage);
+                            runtimeError(chunk->getLine(index), errorMessage);
                             delete[] errorMessage;
                             return INTERPRET_RUNTIME_ERROR;
                         }
                     }
 
-                    stack[-1] = result;
+                    stack[stackStartSize - 2] = result;
                     break;
                 }
                 case OP_EQUAL_INT: {
-                    Value b = stack.pop();
-                    Value a = stack[-1];
-                    stack[-1] = newBoolValue(getInt(a) == getInt(b));
+                    Value b = stack[stackStartSize - 1];
+                    stack.pop_back();
+                    Value a = stack[stackStartSize - 2];
+                    stack[stackStartSize - 2] = newBoolValue(getInt(a) == getInt(b));
                     break;
                 }
                 case OP_EQUAL_FLOAT: {
-                    Value b = stack.pop();
-                    Value a = stack[-1];
-                    stack[-1] = newBoolValue(getFloat(a) == getFloat(b));
+                    Value b = stack[stackStartSize - 1];
+                    stack.pop_back();
+                    Value a = stack[stackStartSize - 2];
+                    stack[stackStartSize - 2] = newBoolValue(getFloat(a) == getFloat(b));
                     break;
                 }
                 case OP_EQUAL_STRING: {
-                    Value b = stack.pop();
-                    Value a = stack[-1];
+                    Value b = stack[stackStartSize - 1];
+                    stack.pop_back();
+                    Value a = stack[stackStartSize - 2];
 
                     char* aValue = getString(a);
                     char* bValue = getString(b);
 
-                    stack[-1] = newBoolValue(strcmp(aValue, bValue) == 0);
+                    stack[stackStartSize - 2] = newBoolValue(strcmp(aValue, bValue) == 0);
 
                     delete[] aValue;
                     delete[] bValue;
@@ -883,11 +909,12 @@ struct VM {
                     break;
                 }
                 case OP_EQUAL_TAGGED: {
-                    Value b = stack.pop();
+                    Value b = stack[stackStartSize - 1];
+                    stack.pop_back();
                     uint8_t bTypeTag = b.bytes[0];
                     Value bDetagged = detagValue(b);
 
-                    Value a = stack[-1];
+                    Value a = stack[stackStartSize - 2];
                     uint8_t aTypeTag = a.bytes[0];
                     Value aDetagged = detagValue(a);
 
@@ -1000,27 +1027,30 @@ struct VM {
                         }
                     }
 
-                    stack[-1] = newBoolValue(result);
+                    stack[stackStartSize - 2] = newBoolValue(result);
                     break;
                 }
                 case OP_LESS_INT: {
-                    Value b = stack.pop();
-                    Value a = stack[-1];
-                    stack[-1] = newBoolValue(getInt(a) < getInt(b));
+                    Value b = stack[stackStartSize - 1];
+                    stack.pop_back();
+                    Value a = stack[stackStartSize - 2];
+                    stack[stackStartSize - 2] = newBoolValue(getInt(a) < getInt(b));
                     break;
                 }
                 case OP_LESS_FLOAT: {
-                    Value b = stack.pop();
-                    Value a = stack[-1];
-                    stack[-1] = newBoolValue(getFloat(a) < getFloat(b));
+                    Value b = stack[stackStartSize - 1];
+                    stack.pop_back();
+                    Value a = stack[stackStartSize - 2];
+                    stack[stackStartSize - 2] = newBoolValue(getFloat(a) < getFloat(b));
                     break;
                 }
                 case OP_LESS_TAGGED: {
-                    Value b = stack.pop();
+                    Value b = stack[stackStartSize - 1];
+                    stack.pop_back();
                     uint8_t bTypeTag = b.bytes[0];
                     Value bDetagged = detagValue(b);
 
-                    Value a = stack[-1];
+                    Value a = stack[stackStartSize - 2];
                     uint8_t aTypeTag = a.bytes[0];
                     Value aDetagged = detagValue(a);
 
@@ -1048,7 +1078,7 @@ struct VM {
                                     strcpy(errorMessage, "No definition of < for types char and ");
                                     strcat(errorMessage, getTagType(bTypeTag).name);
                                     strcat(errorMessage, ".\n");
-                                    runtimeError(chunk->getLine(ip - chunk->code.items), errorMessage);
+                                    runtimeError(chunk->getLine(index), errorMessage);
                                     delete[] errorMessage;
                                     return INTERPRET_RUNTIME_ERROR;
                                 }
@@ -1077,7 +1107,7 @@ struct VM {
                                     strcpy(errorMessage, "No definition of < for types int and ");
                                     strcat(errorMessage, getTagType(bTypeTag).name);
                                     strcat(errorMessage, ".\n");
-                                    runtimeError(chunk->getLine(ip - chunk->code.items), errorMessage);
+                                    runtimeError(chunk->getLine(index), errorMessage);
                                     delete[] errorMessage;
                                     return INTERPRET_RUNTIME_ERROR;
                                 }
@@ -1106,7 +1136,7 @@ struct VM {
                                     strcpy(errorMessage, "No definition of < for types float and ");
                                     strcat(errorMessage, getTagType(bTypeTag).name);
                                     strcat(errorMessage, ".\n");
-                                    runtimeError(chunk->getLine(ip - chunk->code.items), errorMessage);
+                                    runtimeError(chunk->getLine(index), errorMessage);
                                     delete[] errorMessage;
                                     return INTERPRET_RUNTIME_ERROR;
                                 }
@@ -1121,33 +1151,36 @@ struct VM {
                             strcat(errorMessage, " and ");
                             strcat(errorMessage, getTagType(bTypeTag).name);
                             strcat(errorMessage, ".\n");
-                            runtimeError(chunk->getLine(ip - chunk->code.items), errorMessage);
+                            runtimeError(chunk->getLine(index), errorMessage);
                             delete[] errorMessage;
                             return INTERPRET_RUNTIME_ERROR;
                         }
                     }
 
-                    stack[-1] = newBoolValue(result);
+                    stack[stackStartSize - 2] = newBoolValue(result);
                     break;
                 }
                 case OP_GREATER_INT: {
-                    Value b = stack.pop();
-                    Value a = stack[-1];
-                    stack[-1] = newBoolValue(getInt(a) > getInt(b));
+                    Value b = stack[stackStartSize - 1];
+                    stack.pop_back();
+                    Value a = stack[stackStartSize - 2];
+                    stack[stackStartSize - 2] = newBoolValue(getInt(a) > getInt(b));
                     break;
                 }
                 case OP_GREATER_FLOAT: {
-                    Value b = stack.pop();
-                    Value a = stack[-1];
-                    stack[-1] = newBoolValue(getFloat(a) > getFloat(b));
+                    Value b = stack[stackStartSize - 1];
+                    stack.pop_back();
+                    Value a = stack[stackStartSize - 2];
+                    stack[stackStartSize - 2] = newBoolValue(getFloat(a) > getFloat(b));
                     break;
                 }
                 case OP_GREATER_TAGGED: {
-                    Value b = stack.pop();
+                    Value b = stack[stackStartSize - 1];
+                    stack.pop_back();
                     uint8_t bTypeTag = b.bytes[0];
                     Value bDetagged = detagValue(b);
 
-                    Value a = stack[-1];
+                    Value a = stack[stackStartSize - 2];
                     uint8_t aTypeTag = a.bytes[0];
                     Value aDetagged = detagValue(a);
 
@@ -1175,7 +1208,7 @@ struct VM {
                                     strcpy(errorMessage, "No definition of > for types char and ");
                                     strcat(errorMessage, getTagType(bTypeTag).name);
                                     strcat(errorMessage, ".\n");
-                                    runtimeError(chunk->getLine(ip - chunk->code.items), errorMessage);
+                                    runtimeError(chunk->getLine(index), errorMessage);
                                     delete[] errorMessage;
                                     return INTERPRET_RUNTIME_ERROR;
                                 }
@@ -1204,7 +1237,7 @@ struct VM {
                                     strcpy(errorMessage, "No definition of > for types int and ");
                                     strcat(errorMessage, getTagType(bTypeTag).name);
                                     strcat(errorMessage, ".\n");
-                                    runtimeError(chunk->getLine(ip - chunk->code.items), errorMessage);
+                                    runtimeError(chunk->getLine(index), errorMessage);
                                     delete[] errorMessage;
                                     return INTERPRET_RUNTIME_ERROR;
                                 }
@@ -1233,7 +1266,7 @@ struct VM {
                                     strcpy(errorMessage, "No definition of > for types float and ");
                                     strcat(errorMessage, getTagType(bTypeTag).name);
                                     strcat(errorMessage, ".\n");
-                                    runtimeError(chunk->getLine(ip - chunk->code.items), errorMessage);
+                                    runtimeError(chunk->getLine(index), errorMessage);
                                     delete[] errorMessage;
                                     return INTERPRET_RUNTIME_ERROR;
                                 }
@@ -1248,27 +1281,29 @@ struct VM {
                             strcat(errorMessage, " and ");
                             strcat(errorMessage, getTagType(bTypeTag).name);
                             strcat(errorMessage, ".\n");
-                            runtimeError(chunk->getLine(ip - chunk->code.items), errorMessage);
+                            runtimeError(chunk->getLine(index), errorMessage);
                             delete[] errorMessage;
                             return INTERPRET_RUNTIME_ERROR;
                         }
                     }
 
-                    stack[-1] = newBoolValue(result);
+                    stack[stackStartSize - 2] = newBoolValue(result);
                     break;
                 }
                 case OP_AND_INT: {
-                    Value b = stack.pop();
-                    Value a = stack[-1];
-                    stack[-1] = newIntValue(getInt(a) & getInt(b));
+                    Value b = stack[stackStartSize - 1];
+                    stack.pop_back();
+                    Value a = stack[stackStartSize - 2];
+                    stack[stackStartSize - 2] = newIntValue(getInt(a) & getInt(b));
                     break;
                 }
                 case OP_AND_TAGGED: {
-                    Value b = stack.pop();
+                    Value b = stack[stackStartSize - 1];
+                    stack.pop_back();
                     uint8_t bTypeTag = b.bytes[0];
                     Value bDetagged = detagValue(b);
 
-                    Value a = stack[-1];
+                    Value a = stack[stackStartSize - 2];
                     uint8_t aTypeTag = a.bytes[0];
                     Value aDetagged = detagValue(a);
 
@@ -1294,7 +1329,7 @@ struct VM {
                                     strcpy(errorMessage, "No definition of & for types char and ");
                                     strcat(errorMessage, getTagType(bTypeTag).name);
                                     strcat(errorMessage, ".\n");
-                                    runtimeError(chunk->getLine(ip - chunk->code.items), errorMessage);
+                                    runtimeError(chunk->getLine(index), errorMessage);
                                     delete[] errorMessage;
                                     return INTERPRET_RUNTIME_ERROR;
                                 }
@@ -1320,7 +1355,7 @@ struct VM {
                                     strcpy(errorMessage, "No definition of & for types int and ");
                                     strcat(errorMessage, getTagType(bTypeTag).name);
                                     strcat(errorMessage, ".\n");
-                                    runtimeError(chunk->getLine(ip - chunk->code.items), errorMessage);
+                                    runtimeError(chunk->getLine(index), errorMessage);
                                     delete[] errorMessage;
                                     return INTERPRET_RUNTIME_ERROR;
                                 }
@@ -1334,27 +1369,29 @@ struct VM {
                             strcat(errorMessage, " and ");
                             strcat(errorMessage, getTagType(bTypeTag).name);
                             strcat(errorMessage, ".\n");
-                            runtimeError(chunk->getLine(ip - chunk->code.items), errorMessage);
+                            runtimeError(chunk->getLine(index), errorMessage);
                             delete[] errorMessage;
                             return INTERPRET_RUNTIME_ERROR;
                         }
                     }
 
-                    stack[-1] = result;
+                    stack[stackStartSize - 2] = result;
                     break;
                 }
                 case OP_OR_INT: {
-                    Value b = stack.pop();
-                    Value a = stack[-1];
-                    stack[-1] = newIntValue(getInt(a) | getInt(b));
+                    Value b = stack[stackStartSize - 1];
+                    stack.pop_back();
+                    Value a = stack[stackStartSize - 2];
+                    stack[stackStartSize - 2] = newIntValue(getInt(a) | getInt(b));
                     break;
                 }
                 case OP_OR_TAGGED: {
-                    Value b = stack.pop();
+                    Value b = stack[stackStartSize - 1];
+                    stack.pop_back();
                     uint8_t bTypeTag = b.bytes[0];
                     Value bDetagged = detagValue(b);
 
-                    Value a = stack[-1];
+                    Value a = stack[stackStartSize - 2];
                     uint8_t aTypeTag = a.bytes[0];
                     Value aDetagged = detagValue(a);
 
@@ -1380,7 +1417,7 @@ struct VM {
                                     strcpy(errorMessage, "No definition of | for types char and ");
                                     strcat(errorMessage, getTagType(bTypeTag).name);
                                     strcat(errorMessage, ".\n");
-                                    runtimeError(chunk->getLine(ip - chunk->code.items), errorMessage);
+                                    runtimeError(chunk->getLine(index), errorMessage);
                                     delete[] errorMessage;
                                     return INTERPRET_RUNTIME_ERROR;
                                 }
@@ -1406,7 +1443,7 @@ struct VM {
                                     strcpy(errorMessage, "No definition of | for types int and ");
                                     strcat(errorMessage, getTagType(bTypeTag).name);
                                     strcat(errorMessage, ".\n");
-                                    runtimeError(chunk->getLine(ip - chunk->code.items), errorMessage);
+                                    runtimeError(chunk->getLine(index), errorMessage);
                                     delete[] errorMessage;
                                     return INTERPRET_RUNTIME_ERROR;
                                 }
@@ -1420,27 +1457,29 @@ struct VM {
                             strcat(errorMessage, " and ");
                             strcat(errorMessage, getTagType(bTypeTag).name);
                             strcat(errorMessage, ".\n");
-                            runtimeError(chunk->getLine(ip - chunk->code.items), errorMessage);
+                            runtimeError(chunk->getLine(index), errorMessage);
                             delete[] errorMessage;
                             return INTERPRET_RUNTIME_ERROR;
                         }
                     }
 
-                    stack[-1] = result;
+                    stack[stackStartSize - 2] = result;
                     break;
                 }
                 case OP_XOR_INT: {
-                    Value b = stack.pop();
-                    Value a = stack[-1];
-                    stack[-1] = newIntValue(getInt(a) ^ getInt(b));
+                    Value b = stack[stackStartSize - 1];
+                    stack.pop_back();
+                    Value a = stack[stackStartSize - 2];
+                    stack[stackStartSize - 2] = newIntValue(getInt(a) ^ getInt(b));
                     break;
                 }
                 case OP_XOR_TAGGED: {
-                    Value b = stack.pop();
+                    Value b = stack[stackStartSize - 1];
+                    stack.pop_back();
                     uint8_t bTypeTag = b.bytes[0];
                     Value bDetagged = detagValue(b);
 
-                    Value a = stack[-1];
+                    Value a = stack[stackStartSize - 2];
                     uint8_t aTypeTag = a.bytes[0];
                     Value aDetagged = detagValue(a);
 
@@ -1466,7 +1505,7 @@ struct VM {
                                     strcpy(errorMessage, "No definition of ^ for types char and ");
                                     strcat(errorMessage, getTagType(bTypeTag).name);
                                     strcat(errorMessage, ".\n");
-                                    runtimeError(chunk->getLine(ip - chunk->code.items), errorMessage);
+                                    runtimeError(chunk->getLine(index), errorMessage);
                                     delete[] errorMessage;
                                     return INTERPRET_RUNTIME_ERROR;
                                 }
@@ -1492,7 +1531,7 @@ struct VM {
                                     strcpy(errorMessage, "No definition of ^ for types int and ");
                                     strcat(errorMessage, getTagType(bTypeTag).name);
                                     strcat(errorMessage, ".\n");
-                                    runtimeError(chunk->getLine(ip - chunk->code.items), errorMessage);
+                                    runtimeError(chunk->getLine(index), errorMessage);
                                     delete[] errorMessage;
                                     return INTERPRET_RUNTIME_ERROR;
                                 }
@@ -1506,27 +1545,29 @@ struct VM {
                             strcat(errorMessage, " and ");
                             strcat(errorMessage, getTagType(bTypeTag).name);
                             strcat(errorMessage, ".\n");
-                            runtimeError(chunk->getLine(ip - chunk->code.items), errorMessage);
+                            runtimeError(chunk->getLine(index), errorMessage);
                             delete[] errorMessage;
                             return INTERPRET_RUNTIME_ERROR;
                         }
                     }
 
-                    stack[-1] = result;
+                    stack[stackStartSize - 2] = result;
                     break;
                 }
                 case OP_LEFT_SHIFT_INT: {
-                    Value b = stack.pop();
-                    Value a = stack[-1];
-                    stack[-1] = newIntValue(getInt(a) << getInt(b));
+                    Value b = stack[stackStartSize - 1];
+                    stack.pop_back();
+                    Value a = stack[stackStartSize - 2];
+                    stack[stackStartSize - 2] = newIntValue(getInt(a) << getInt(b));
                     break;
                 }
                 case OP_LEFT_SHIFT_TAGGED: {
-                    Value b = stack.pop();
+                    Value b = stack[stackStartSize - 1];
+                    stack.pop_back();
                     uint8_t bTypeTag = b.bytes[0];
                     Value bDetagged = detagValue(b);
 
-                    Value a = stack[-1];
+                    Value a = stack[stackStartSize - 2];
                     uint8_t aTypeTag = a.bytes[0];
                     Value aDetagged = detagValue(a);
 
@@ -1552,7 +1593,7 @@ struct VM {
                                     strcpy(errorMessage, "No definition of << for types char and ");
                                     strcat(errorMessage, getTagType(bTypeTag).name);
                                     strcat(errorMessage, ".\n");
-                                    runtimeError(chunk->getLine(ip - chunk->code.items), errorMessage);
+                                    runtimeError(chunk->getLine(index), errorMessage);
                                     delete[] errorMessage;
                                     return INTERPRET_RUNTIME_ERROR;
                                 }
@@ -1578,7 +1619,7 @@ struct VM {
                                     strcpy(errorMessage, "No definition of << for types int and ");
                                     strcat(errorMessage, getTagType(bTypeTag).name);
                                     strcat(errorMessage, ".\n");
-                                    runtimeError(chunk->getLine(ip - chunk->code.items), errorMessage);
+                                    runtimeError(chunk->getLine(index), errorMessage);
                                     delete[] errorMessage;
                                     return INTERPRET_RUNTIME_ERROR;
                                 }
@@ -1592,27 +1633,29 @@ struct VM {
                             strcat(errorMessage, " and ");
                             strcat(errorMessage, getTagType(bTypeTag).name);
                             strcat(errorMessage, ".\n");
-                            runtimeError(chunk->getLine(ip - chunk->code.items), errorMessage);
+                            runtimeError(chunk->getLine(index), errorMessage);
                             delete[] errorMessage;
                             return INTERPRET_RUNTIME_ERROR;
                         }
                     }
 
-                    stack[-1] = result;
+                    stack[stackStartSize - 2] = result;
                     break;
                 }
                 case OP_RIGHT_SHIFT_INT: {
-                    Value b = stack.pop();
-                    Value a = stack[-1];
-                    stack[-1] = newIntValue(getInt(a) >> getInt(b));
+                    Value b = stack[stackStartSize - 1];
+                    stack.pop_back();
+                    Value a = stack[stackStartSize - 2];
+                    stack[stackStartSize - 2] = newIntValue(getInt(a) >> getInt(b));
                     break;
                 }
                 case OP_RIGHT_SHIFT_TAGGED: {
-                    Value b = stack.pop();
+                    Value b = stack[stackStartSize - 1];
+                    stack.pop_back();
                     uint8_t bTypeTag = b.bytes[0];
                     Value bDetagged = detagValue(b);
 
-                    Value a = stack[-1];
+                    Value a = stack[stackStartSize - 2];
                     uint8_t aTypeTag = a.bytes[0];
                     Value aDetagged = detagValue(a);
 
@@ -1638,7 +1681,7 @@ struct VM {
                                     strcpy(errorMessage, "No definition of >> for types char and ");
                                     strcat(errorMessage, getTagType(bTypeTag).name);
                                     strcat(errorMessage, ".\n");
-                                    runtimeError(chunk->getLine(ip - chunk->code.items), errorMessage);
+                                    runtimeError(chunk->getLine(index), errorMessage);
                                     delete[] errorMessage;
                                     return INTERPRET_RUNTIME_ERROR;
                                 }
@@ -1664,7 +1707,7 @@ struct VM {
                                     strcpy(errorMessage, "No definition of >> for types int and ");
                                     strcat(errorMessage, getTagType(bTypeTag).name);
                                     strcat(errorMessage, ".\n");
-                                    runtimeError(chunk->getLine(ip - chunk->code.items), errorMessage);
+                                    runtimeError(chunk->getLine(index), errorMessage);
                                     delete[] errorMessage;
                                     return INTERPRET_RUNTIME_ERROR;
                                 }
@@ -1678,23 +1721,25 @@ struct VM {
                             strcat(errorMessage, " and ");
                             strcat(errorMessage, getTagType(bTypeTag).name);
                             strcat(errorMessage, ".\n");
-                            runtimeError(chunk->getLine(ip - chunk->code.items), errorMessage);
+                            runtimeError(chunk->getLine(index), errorMessage);
                             delete[] errorMessage;
                             return INTERPRET_RUNTIME_ERROR;
                         }
                     }
 
-                    stack[-1] = result;
+                    stack[stackStartSize - 2] = result;
                     break;
                 }
                 case OP_PRINT_BOOL: {
-                    printBool(stack.pop());
+                    printBool(stack[stackStartSize - 1]);
+                    stack.pop_back();
                     printf("\n");
                     return INTERPRET_OK;
                 }
                 case OP_PRINT_STRING: {
-                    char* string = getString(stack[-1]);
-                    stringDeduplicator.removeReference(stack.pop());
+                    char* string = getString(stack[stackStartSize - 1]);
+                    stringDeduplicator.removeReference(stack[stackStartSize - 1]);
+                    stack.pop_back();
                     
                     printf(string);
                     printf("\n");
@@ -1704,22 +1749,26 @@ struct VM {
                     return INTERPRET_OK;
                 }
                 case OP_PRINT_CHAR: {
-                    printChar(stack.pop());
+                    printChar(stack[stackStartSize - 1]);
+                    stack.pop_back();
                     printf("\n");
                     return INTERPRET_OK;
                 }
                 case OP_PRINT_INT: {
-                    printInt(stack.pop());
+                    printInt(stack[stackStartSize - 1]);
+                    stack.pop_back();
                     printf("\n");
                     return INTERPRET_OK;
                 }
                 case OP_PRINT_FLOAT: {
-                    printFloat(stack.pop());
+                    printFloat(stack[stackStartSize - 1]);
+                    stack.pop_back();
                     printf("\n");
                     return INTERPRET_OK;
                 }
                 case OP_PRINT_TAGGED: {
-                    Value tagged = stack.pop();
+                    Value tagged = stack[stackStartSize - 1];
+                    stack.pop_back();
                     uint8_t tag = tagged.bytes[0];
                     Value detagged = detagValue(tagged);
 
@@ -1757,28 +1806,28 @@ struct VM {
                     uint8_t oldTag = readByte();
                     uint8_t newTag = readByte();
                     
-                    stack[-1] = convertType(oldTag, newTag, stack[-1]);
+                    stack[stackStartSize - 1] = convertType(oldTag, newTag, stack[stackStartSize - 1]);
                     break;
                 }
                 case OP_DETAG_AS: {
                     uint8_t newTag = readByte();
 
-                    uint8_t oldTag = stack[-1].bytes[0];
-                    Value detagged = detagValue(stack[-1]);
+                    uint8_t oldTag = stack[stackStartSize - 1].bytes[0];
+                    Value detagged = detagValue(stack[stackStartSize - 1]);
 
-                    stack[-1] = convertType(oldTag, newTag, detagged);
+                    stack[stackStartSize - 1] = convertType(oldTag, newTag, detagged);
                 }
                 case OP_TAG: {
                     uint8_t tag = readByte();
 
-                    stack[-1] = tagValue(getTagType(tag), stack[-1]);
+                    stack[stackStartSize - 1] = tagValue(getTagType(tag), stack[stackStartSize - 1]);
                 }
             }
         }
     }
 
     uint8_t readByte() {
-        return *ip++;
+        return chunk->code[index++];
     }
 
     Value readConstant() {
@@ -1793,9 +1842,14 @@ struct VM {
     }
 
     void free() {
+        stringDeduplicator.free();
         chunk->free();
-        ip = NULL;
-        stack.free();
+        delete chunk;
+        chunk = NULL;
+        index = 0;
+        while(!stack.empty()) {
+            stack.pop_back();
+        }
     }
 };
 

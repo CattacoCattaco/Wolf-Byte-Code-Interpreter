@@ -50,7 +50,6 @@ int main(int argc, const char* argv[]) {
     getVM() = VM();
 
     runFile(argv[1]);
-
-    getVM().free();
+    
     return 0;
 }

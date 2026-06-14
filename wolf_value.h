@@ -24,6 +24,26 @@ union Value {
     uint64_t i;
     float f;
     uint8_t* bytes;
+
+    Value() {
+        i = 0;
+    }
+
+    Value(char newC) {
+        c = newC;
+    }
+
+    Value(uint64_t newI) {
+        i = newI;
+    }
+
+    Value(float newF) {
+        f = newF;
+    }
+
+    Value(uint8_t* newBytes) {
+        bytes = newBytes;
+    }
 };
 
 typedef uint32_t (*GetSizeFn)(Value);
@@ -31,7 +51,7 @@ typedef uint32_t (*GetSizeFn)(Value);
 struct Type {
     const char* name = "";
     Type* inherits = NULL;
-    Value defaultValue = *(new Value{.bytes = NULL});
+    Value defaultValue = Value((uint64_t) 0);
     GetSizeFn getSizeFn = NULL;
     bool inPlace = false;
 

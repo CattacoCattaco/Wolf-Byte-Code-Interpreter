@@ -384,7 +384,6 @@ static Type typeCheckLiteral(ASTNode& expression) {
             Value numValue = newNumberValueAsNum(string);
             delete[] string;
             Type tagType = getTagType(numValue.bytes[0]);
-            printf("Number type: %s\n", tagType.name);
             return tagType;
         }
     }
@@ -1000,8 +999,6 @@ static void compileBinary(ASTNode* expression, StringDeduplicator& stringDedupli
     Type returnType = expression->returnType;
     Type leftType = expression->operand1->returnType;
     int line = expression->token.line;
-
-    printf("Binary op: %s\n", expression->token.asString());
 
     compileExpression(expression->operand1, stringDeduplicator);
     compileExpression(expression->operand2, stringDeduplicator);

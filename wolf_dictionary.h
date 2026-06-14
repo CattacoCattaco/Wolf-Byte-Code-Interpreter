@@ -2,6 +2,7 @@
 #define wolf_dictionary_h
 
 #include <stdio.h>
+#include <vector>
 
 #include "wolf_common.h"
 #include "wolf_memory_manager.h"
@@ -11,15 +12,11 @@
 
 template<typename T> uint32_t hash(T* value, size_t byte_length) {
     uint32_t hash = 2166136261u;
-    uint8_t* bytes = new uint8_t[byte_length];
-    memcpy(bytes, value, byte_length);
 
     for(int i = 0; i < byte_length; i++) {
-        hash ^= bytes[i];
+        hash ^= ((uint8_t*) value)[i];
         hash *= 16777619;
     }
-
-    delete[] bytes;
 
     return hash;
 }
