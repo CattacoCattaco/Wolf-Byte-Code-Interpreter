@@ -16,18 +16,11 @@ InterpretResult run(const char* source) {
     vm.stringDeduplicator = StringDeduplicator();
 
     bool compileSuccess = compile(source, vm.chunk, vm.stringDeduplicator);
-    printf("Why is this failing?\n");
-    printf("!\n");
 
     if(!compileSuccess) {
         vm.free();
         return INTERPRET_COMPILE_ERROR;
     }
-    else {
-        printf("?\n");
-    }
-
-    printf("String deduplicator's turn");
 
     vm.stringDeduplicator.printRefCounts();
 

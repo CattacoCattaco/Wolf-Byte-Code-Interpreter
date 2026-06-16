@@ -372,9 +372,18 @@ static ASTNode* declaration() {
 static vector<ASTNode*> getStatements() {
     vector<ASTNode*> statements = {};
 
-    while(parser.current.type != TOKEN_EOF && !parser.hadError) {
+    while(!parser.hadError) {
         ASTNode* nextStatement = declaration();
         statements.push_back(nextStatement);
+
+        if(parser.current.type == TOKEN_EOF) {
+            printf("EOF reached\n");
+            break;
+        }
+        else {
+            printf("Next line\n");
+            consume(TOKEN_NEW_LINE, "Expected new line after statement.");
+        }
     }
 
     return statements;
@@ -1307,9 +1316,6 @@ bool compile(const char* source, Chunk* chunk, StringDeduplicator& stringDedupli
 
     consume(TOKEN_EOF, "Expected end of expression.");
     endCompile();
-
-    printf("Done compiling\n");
-    printf("hadError = %s\n", parser.hadError ? "true" : "false");
 
     return !parser.hadError;
 }

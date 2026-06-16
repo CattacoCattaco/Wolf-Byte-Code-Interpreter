@@ -1726,8 +1726,6 @@ struct VM {
                     break;
                 }
                 case OP_PRINT: {
-                    printf("Printing\n");
-
                     char* string = getString(stack[stackStartSize - 1]);
                     stringDeduplicator.removeReference(stack[stackStartSize - 1]);
                     stack.pop_back();
@@ -1737,7 +1735,7 @@ struct VM {
 
                     delete[] string;
 
-                    return INTERPRET_OK;
+                    break;
                 }
                 case OP_CONVERT_STATIC: {
                     uint8_t oldTag = readByte();

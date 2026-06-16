@@ -110,7 +110,7 @@ Token scanToken() {
         case '~': return Token(TOKEN_BIT_NOT, scanner);
         case ':': return Token(TOKEN_COLON, scanner);
         case '\n': {
-            scanner.line++;
+            scanner.line += 1;
             return Token(TOKEN_NEW_LINE, scanner);
         }
         case '=': {

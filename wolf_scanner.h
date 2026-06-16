@@ -80,7 +80,7 @@ struct Scanner {
     }
 
     bool isWhitespace(char c) {
-        return c == ' ' || c == '\t';
+        return c == ' ' || c == '\t' || c == '\r';
     }
 
     void removeWhitespace() {
@@ -106,9 +106,6 @@ struct Scanner {
 
     char advance() {
         current++;
-        while(peek() == '\r') {
-            current++;
-        }
         return current[-1];
     }
 
