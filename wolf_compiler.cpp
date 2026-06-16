@@ -1,5 +1,6 @@
 #include <stdio.h>
 #include <stdlib.h>
+#include <vector>
 
 #include "wolf_common.h"
 #include "wolf_string_matcher.h"
@@ -7,6 +8,8 @@
 #include "wolf_string_deduplicator.h"
 #include "wolf_compiler.h"
 #include "wolf_scanner.h"
+
+using std::vector;
 
 ASTNode* literalNode(Token valueToken) {
     return new ASTNode {
@@ -185,26 +188,7 @@ static void emitConstant(Value value, int line) {
     currentChunk->writeConstant(value, line);
 }
 
-static void endCompile(Type returnType) {
-    if(returnType == typeBool) {
-        emitByte(OP_PRINT_BOOL, 0);
-    }
-    else if(returnType == typeString) {
-        emitByte(OP_PRINT_STRING, 0);
-    }
-    else if(returnType == typeChar) {
-        emitByte(OP_PRINT_CHAR, 0);
-    }
-    else if(returnType == typeInt) {
-        emitByte(OP_PRINT_INT, 0);
-    }
-    else if(returnType == typeFloat) {
-        emitByte(OP_PRINT_FLOAT, 0);
-    }
-    else if(returnType == typeNumber || returnType == typeAny) {
-        emitByte(OP_PRINT_TAGGED, 0);
-    }
-
+static void endCompile() {
     emitReturn();
     #ifdef DEBUG_PRINT_CODE
         if (!parser.hadError) {
@@ -368,7 +352,35 @@ static ASTNode* expression() {
     return parsePrecedence(PREC_TERNARY);
 }
 
-static Type typeCheckExpression(ASTNode& expression);
+static ASTNode* statement() {
+    if(parser.current.type == TOKEN_PRINT) {
+        Token printToken = parser.current;
+        advance();
+        consume(TOKEN_LEFT_PAREN, "Expected token '(' after print instruction");
+        ASTNode* printStatement = unaryNode(printToken, expression());
+        consume(TOKEN_RIGHT_PAREN, "Expected token ')' after print instruction");
+        return printStatement;
+    }
+
+    return NULL;
+}
+
+static ASTNode* declaration() {
+    return statement();
+}
+
+static vector<ASTNode*> getStatements() {
+    vector<ASTNode*> statements = {};
+
+    while(parser.current.type != TOKEN_EOF && !parser.hadError) {
+        ASTNode* nextStatement = declaration();
+        statements.push_back(nextStatement);
+    }
+
+    return statements;
+}
+
+static Type typeCheckStatement(ASTNode& expression);
 
 static Type typeCheckLiteral(ASTNode& expression) {
     switch(expression.token.type) {
@@ -393,7 +405,7 @@ static Type typeCheckLiteral(ASTNode& expression) {
 }
 
 static Type typeCheckUnary(ASTNode& expression) {
-    Type insideType = typeCheckExpression(*expression.operand1);
+    Type insideType = typeCheckStatement(*expression.operand1);
     if (insideType == typeError) return typeError;
 
     switch(expression.token.type) {
@@ -466,6 +478,18 @@ static Type typeCheckUnary(ASTNode& expression) {
             
             return typeBool;
         }
+        case TOKEN_PRINT: {
+            if (insideType != typeString) {
+                Token fakeAs = Token();
+                fakeAs.type = TOKEN_AS;
+                fakeAs.line = expression.operand1->token.line;
+                expression.operand1 = binaryNode(fakeAs, expression.operand1, 
+                        typeNode(typeString, fakeAs));
+                expression.operand1->returnType = typeString;
+            }
+
+            return typeVoid;
+        }
     }
 
     errorAt(&expression.token, "Unexpected unary expression. (Compiler malfunction!)");
@@ -473,8 +497,8 @@ static Type typeCheckUnary(ASTNode& expression) {
 }
 
 static Type typeCheckBinary(ASTNode& expression) {
-    Type leftType = typeCheckExpression(*expression.operand1);
-    Type rightType = typeCheckExpression(*expression.operand2);
+    Type leftType = typeCheckStatement(*expression.operand1);
+    Type rightType = typeCheckStatement(*expression.operand2);
     
     if (leftType == typeError) return typeError;
     if (rightType == typeError) return typeError;
@@ -866,9 +890,9 @@ static Type typeCheckBinary(ASTNode& expression) {
 }
 
 static Type typeCheckTernary(ASTNode& expression) {
-    Type trueResultType = typeCheckExpression(*expression.operand1);
-    Type falseResultType = typeCheckExpression(*expression.operand2);
-    Type conditionType = typeCheckExpression(*expression.operand3);
+    Type trueResultType = typeCheckStatement(*expression.operand1);
+    Type falseResultType = typeCheckStatement(*expression.operand2);
+    Type conditionType = typeCheckStatement(*expression.operand3);
 
     if (trueResultType == typeError) return typeError;
     if (falseResultType == typeError) return typeError;
@@ -912,7 +936,7 @@ static Type typeCheckTernary(ASTNode& expression) {
     return returnType;
 }
 
-static Type typeCheckExpression(ASTNode& expression) {
+static Type typeCheckStatement(ASTNode& expression) {
     switch(expression.nodeType) {
         case AST_LITERAL: {
             expression.returnType = typeCheckLiteral(expression);
@@ -941,7 +965,7 @@ static Type typeCheckExpression(ASTNode& expression) {
     return typeError;
 }
 
-static void compileExpression(ASTNode* expression, StringDeduplicator& stringDeduplicator);
+static void compileStatement(ASTNode* expression, StringDeduplicator& stringDeduplicator);
 
 static void compileLiteral(ASTNode* expression, StringDeduplicator& stringDeduplicator) {
     switch(expression->token.type) {
@@ -970,7 +994,7 @@ static void compileLiteral(ASTNode* expression, StringDeduplicator& stringDedupl
 static void compileUnary(ASTNode* expression, StringDeduplicator& stringDeduplicator) {
     Type inputType = expression->operand1->returnType;
 
-    compileExpression(expression->operand1, stringDeduplicator);
+    compileStatement(expression->operand1, stringDeduplicator);
 
     switch(expression->token.type) {
         case TOKEN_MINUS: {
@@ -992,6 +1016,10 @@ static void compileUnary(ASTNode* expression, StringDeduplicator& stringDeduplic
             emitByte(OP_NOT_INT, expression->token.line);
             return;
         }
+        case TOKEN_PRINT: {
+            emitByte(OP_PRINT, expression->token.line);
+            return;
+        }
     }
 }
 
@@ -1000,8 +1028,8 @@ static void compileBinary(ASTNode* expression, StringDeduplicator& stringDedupli
     Type leftType = expression->operand1->returnType;
     int line = expression->token.line;
 
-    compileExpression(expression->operand1, stringDeduplicator);
-    compileExpression(expression->operand2, stringDeduplicator);
+    compileStatement(expression->operand1, stringDeduplicator);
+    compileStatement(expression->operand2, stringDeduplicator);
 
     switch(expression->token.type) {
         case TOKEN_BIT_AND: {
@@ -1230,14 +1258,14 @@ static void compileBinary(ASTNode* expression, StringDeduplicator& stringDedupli
 }
 
 static void compileTernary(ASTNode* expression, StringDeduplicator& stringDeduplicator) {
-    compileExpression(expression->operand1, stringDeduplicator);
-    compileExpression(expression->operand2, stringDeduplicator);
-    compileExpression(expression->operand3, stringDeduplicator);
+    compileStatement(expression->operand1, stringDeduplicator);
+    compileStatement(expression->operand2, stringDeduplicator);
+    compileStatement(expression->operand3, stringDeduplicator);
 
     emitByte(OP_TERNARY, expression->token.line);
 }
 
-static void compileExpression(ASTNode* expression, StringDeduplicator& stringDeduplicator) {
+static void compileStatement(ASTNode* expression, StringDeduplicator& stringDeduplicator) {
     switch(expression->nodeType) {
         case AST_LITERAL: {
             compileLiteral(expression, stringDeduplicator);
@@ -1267,14 +1295,21 @@ bool compile(const char* source, Chunk* chunk, StringDeduplicator& stringDedupli
     currentChunk = chunk;
 
     advance();
-    ASTNode* tree = expression();
-    Type returnType = typeCheckExpression(*tree);
+    vector<ASTNode*> statementsList = getStatements();
+
     printf("AST: \n");
-    tree->print();
-    printf("\n");
-    compileExpression(tree, stringDeduplicator);
+    for(int i = 0; i < statementsList.size(); i++) {
+        typeCheckStatement(*statementsList[i]);
+        statementsList[i]->print();
+        printf("\n");
+        compileStatement(statementsList[i], stringDeduplicator);
+    }
+
     consume(TOKEN_EOF, "Expected end of expression.");
-    endCompile(returnType);
+    endCompile();
+
+    printf("Done compiling\n");
+    printf("hadError = %s\n", parser.hadError ? "true" : "false");
 
     return !parser.hadError;
 }

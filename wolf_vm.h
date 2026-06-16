@@ -31,11 +31,6 @@ struct VM {
         stringDeduplicator = StringDeduplicator();
     }
 
-    InterpretResult interpretChunk() {
-        index = 0;
-        return run();
-    }
-
     void runtimeError(int lineNum, const char* message) {
         fprintf(stderr, "[line %d] Error: %s\n", lineNum, message);
     }
@@ -1730,13 +1725,9 @@ struct VM {
                     stack[stackStartSize - 2] = result;
                     break;
                 }
-                case OP_PRINT_BOOL: {
-                    printBool(stack[stackStartSize - 1]);
-                    stack.pop_back();
-                    printf("\n");
-                    return INTERPRET_OK;
-                }
-                case OP_PRINT_STRING: {
+                case OP_PRINT: {
+                    printf("Printing\n");
+
                     char* string = getString(stack[stackStartSize - 1]);
                     stringDeduplicator.removeReference(stack[stackStartSize - 1]);
                     stack.pop_back();
@@ -1746,60 +1737,6 @@ struct VM {
 
                     delete[] string;
 
-                    return INTERPRET_OK;
-                }
-                case OP_PRINT_CHAR: {
-                    printChar(stack[stackStartSize - 1]);
-                    stack.pop_back();
-                    printf("\n");
-                    return INTERPRET_OK;
-                }
-                case OP_PRINT_INT: {
-                    printInt(stack[stackStartSize - 1]);
-                    stack.pop_back();
-                    printf("\n");
-                    return INTERPRET_OK;
-                }
-                case OP_PRINT_FLOAT: {
-                    printFloat(stack[stackStartSize - 1]);
-                    stack.pop_back();
-                    printf("\n");
-                    return INTERPRET_OK;
-                }
-                case OP_PRINT_TAGGED: {
-                    Value tagged = stack[stackStartSize - 1];
-                    stack.pop_back();
-                    uint8_t tag = tagged.bytes[0];
-                    Value detagged = detagValue(tagged);
-
-                    switch(tag) {
-                        case TAG_BOOL: {
-                            printBool(detagged);
-                            break;
-                        }
-                        case TAG_STRING: {
-                            char* string = getString(detagged);
-                            printf(string);
-
-                            stringDeduplicator.removeReference(detagged);
-                            delete[] string;
-                            break;
-                        }
-                        case TAG_CHAR: {
-                            printChar(detagged);
-                            break;
-                        }
-                        case TAG_INT: {
-                            printInt(detagged);
-                            break;
-                        }
-                        case TAG_FLOAT: {
-                            printFloat(detagged);
-                            break;
-                        }
-                    }
-
-                    printf("\n");
                     return INTERPRET_OK;
                 }
                 case OP_CONVERT_STATIC: {

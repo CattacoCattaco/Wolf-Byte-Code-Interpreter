@@ -123,18 +123,8 @@ int disassembleInstruction(Chunk* chunk, int offset) {
 			return simpleInstruction("OP_RIGHT_SHIFT_INT", offset);
 		case OP_RIGHT_SHIFT_TAGGED:
 			return simpleInstruction("OP_RIGHT_SHIFT_TAGGED", offset);
-		case OP_PRINT_BOOL:
-			return simpleInstruction("OP_PRINT_BOOL", offset);
-		case OP_PRINT_STRING:
-			return simpleInstruction("OP_PRINT_STRING", offset);
-		case OP_PRINT_CHAR:
-			return simpleInstruction("OP_PRINT_CHAR", offset);
-		case OP_PRINT_INT:
-			return simpleInstruction("OP_PRINT_INT", offset);
-		case OP_PRINT_FLOAT:
-			return simpleInstruction("OP_PRINT_FLOAT", offset);
-		case OP_PRINT_TAGGED:
-			return simpleInstruction("OP_PRINT_TAGGED", offset);
+		case OP_PRINT:
+			return simpleInstruction("OP_PRINT", offset);
 		case OP_CONVERT_STATIC:
 			return doubleTagInstruction("OP_CONVERT_STATIC", chunk, offset);
 		case OP_DETAG_AS:

@@ -7,6 +7,13 @@
 
 uint8_t emptyByte = 0;
 
+Type typeVoid = {
+    .name = "void",
+    .inherits = NULL,
+    .defaultValue = Value((uint64_t) 0),
+    .getSizeFn = getTaggedValueSize,
+};
+
 Type typeAny = {
     .name = "any",
     .inherits = NULL,

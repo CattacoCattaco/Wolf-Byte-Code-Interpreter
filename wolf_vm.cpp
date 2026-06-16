@@ -15,13 +15,23 @@ InterpretResult run(const char* source) {
     vm.chunk = new Chunk();
     vm.stringDeduplicator = StringDeduplicator();
 
-    if(!compile(source, vm.chunk, vm.stringDeduplicator)) {
+    bool compileSuccess = compile(source, vm.chunk, vm.stringDeduplicator);
+    printf("Why is this failing?\n");
+    printf("!\n");
+
+    if(!compileSuccess) {
         vm.free();
         return INTERPRET_COMPILE_ERROR;
     }
+    else {
+        printf("?\n");
+    }
+
+    printf("String deduplicator's turn");
 
     vm.stringDeduplicator.printRefCounts();
 
+    vm.index = 0;
     InterpretResult result = vm.run();
 
     vm.stringDeduplicator.printRefCounts();

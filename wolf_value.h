@@ -83,6 +83,7 @@ struct Type {
     }
 };
 
+extern Type typeVoid;
 extern Type typeAny;
 extern Type typeError;
 extern Type typeNullable;
