@@ -373,15 +373,17 @@ static vector<ASTNode*> getStatements() {
     vector<ASTNode*> statements = {};
 
     while(!parser.hadError) {
+        while(parser.current.type == TOKEN_NEW_LINE) {
+            advance();
+        }
+        
         ASTNode* nextStatement = declaration();
         statements.push_back(nextStatement);
 
         if(parser.current.type == TOKEN_EOF) {
-            printf("EOF reached\n");
             break;
         }
         else {
-            printf("Next line\n");
             consume(TOKEN_NEW_LINE, "Expected new line after statement.");
         }
     }
