@@ -23,7 +23,7 @@ char* reverseString(char* in) {
 }
 
 char* toString(int64_t value, uint8_t min_digits = 0) {
-    uint8_t digits = log(10, value) + 1;
+    uint8_t digits = log<int64_t>(10, value) + 1;
     digits = digits < min_digits ? min_digits : digits;
 
     char* string = new char[digits + 1];
@@ -45,7 +45,7 @@ char* toString(int64_t value, uint8_t min_digits = 0) {
 
 char* toString(float value, uint8_t minDigits = FLOAT_STRING_DIGITS) {
     int64_t intPortion = static_cast<int64_t>(value);
-    int64_t intDigits = log(10, intPortion) + 1;
+    int64_t intDigits = log<int64_t>(10, intPortion) + 1;
 
     char* string;
 

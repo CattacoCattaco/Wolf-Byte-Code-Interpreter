@@ -5,13 +5,60 @@
 
 #include "wolf_common.h"
 
-bool mult_will_overflow(char a, char b);
-bool mult_will_overflow(int64_t a, int64_t b);
+template<typename T,
+        std::enable_if_t<std::is_integral<T>::value, bool> = true
+        > bool mult_will_overflow (T a, T b) {
+    if(a == 0 || b == 0) {
+        return false;
+    }
 
-char pow(char b, char x);
-int64_t pow(int64_t b, int64_t x);
+    char product = (a * b);
+    if(product / a == b) {
+        return false;
+    }
 
-char log(char b, char n);
-int64_t log(int64_t b, int64_t n);
+    return true;
+}
+
+template<typename T,
+        std::enable_if_t<std::is_integral<T>::value, bool> = true
+        > T pow(T b, T x) {
+    if(x == 0) return 1;
+    if(x == 1) return x;
+
+    if(x < 0) return 0;
+
+    T tmp = pow(b, x/2);
+    if (x % 2 == 0) return tmp * tmp;
+    else return b * tmp * tmp;
+}
+
+template<typename T,
+        std::enable_if_t<std::is_integral<T>::value, bool> = true
+        > T log(T b, T n) {
+    if(b < 2) {
+        return -1;
+    }
+
+    T power =  1;
+
+    for(uint8_t x = 0; x < 65; x++) {
+        if(power == n) {
+            return x;
+        }
+
+        if(power > n) {
+            return x - 1;
+        }
+
+        if(mult_will_overflow(power, b)) {
+            return x + 1;
+        }
+
+        power *= b;
+    }
+
+    return -2;
+}
 
 #endif
