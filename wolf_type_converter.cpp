@@ -1,0 +1,207 @@
+#include "wolf_math.h"
+#include "wolf_string_deduplicator.h"
+#include "wolf_type_converter.h"
+
+const uint8_t FLOAT_STRING_DIGITS = 8;
+
+char* toString(char value) {
+    return new char[2]{value, '\0'};
+}
+
+char* reverseString(char* in) {
+    size_t length = strlen(in);
+    char* out = new char[length + 1];
+
+    for(int i = 0; i < length; i++) {
+        out[i] = in[length - i - 1];
+    }
+    out[length] = '\0';
+
+    delete[] in;
+
+    return out;
+}
+
+char* toString(int64_t value, uint8_t min_digits = 0) {
+    uint8_t digits = log(10, value) + 1;
+    digits = digits < min_digits ? min_digits : digits;
+
+    char* string = new char[digits + 1];
+
+    uint8_t digit = 0;
+    while (value > 0) {
+        string[digit] = value % 10 + '0';
+        value /= 10;
+        digit++;
+    }
+    while(digit < digits) {
+        string[digit] = '0';
+        digit++;
+    }
+    string[digits] = '\0';
+
+    return reverseString(string);
+}
+
+char* toString(float value, uint8_t minDigits = FLOAT_STRING_DIGITS) {
+    int64_t intPortion = static_cast<int64_t>(value);
+    int64_t intDigits = log(10, intPortion) + 1;
+
+    char* string;
+
+    if(intDigits < minDigits) {
+        float fracValue = value - intPortion;
+        int64_t fracDigits = (minDigits - intDigits);
+        int64_t fracPortion = static_cast<int64_t>(fracValue * pow(10, fracDigits));
+        if(fracPortion == 0) {
+            fracDigits = 1;
+        }
+        string = new char[intDigits + fracDigits + 2];
+        
+        char* intString = toString(intPortion);
+        char* fracString = toString(fracPortion, fracDigits);
+
+        for(int i = 0; i < intDigits; i++) {
+            string[i] = intString[i];
+        }
+        string[intDigits] = '.';
+        for(int i = 0; i < fracDigits; i++) {
+            string[i + intDigits + 1] = fracString[i];
+        }
+        string[fracDigits + intDigits + 1] = '\0';
+
+        delete[] intString;
+        delete[] fracString;
+    }
+    else {
+        string = toString(intPortion);
+    }
+
+    return string;
+}
+
+Value convertType(uint8_t oldTypeTag, uint8_t newTypeTag, Value oldValue, bool dereference,
+        StringDeduplicator& stringDeduplicator) {
+    if(oldTypeTag == newTypeTag) {
+        return oldValue;
+    }
+
+    switch(oldTypeTag) {
+        case TAG_BOOL: {
+            bool value = getBool(oldValue);
+
+            switch(newTypeTag) {
+                case TAG_NULLABLE: {
+                    return newNullValue();
+                }
+                case TAG_STRING: {
+                    return createString(value ? "true" : "false", stringDeduplicator);
+                }
+                case TAG_CHAR: {
+                    return newCharValue(value ? 1 : 0);
+                }
+                case TAG_INT: {
+                    return newIntValue(value ? 1 : 0);
+                }
+                case TAG_FLOAT: {
+                    return newFloatValue(value ? 1.0f : 0.0f);
+                }
+            }
+        }
+        case TAG_STRING: {
+            char* string = getString(oldValue);
+            
+            if(dereference) {
+                stringDeduplicator.removeReference(oldValue);
+            }
+
+            switch(newTypeTag) {
+                case TAG_NULLABLE: {
+                    Value newValue = newNullValue();
+                    delete[] string;
+                    return newValue;
+                }
+                case TAG_BOOL: {
+                    Value newValue = newBoolValue(strcmp(string, "") != 0);
+                    delete[] string;
+                    return newValue;
+                }
+            }
+        }
+        case TAG_CHAR: {
+            char value = getChar(oldValue);
+
+            switch(newTypeTag) {
+                case TAG_NULLABLE: {
+                    return newNullValue();
+                }
+                case TAG_BOOL: {
+                    return newBoolValue(value != 0);
+                }
+                case TAG_STRING: {
+                    char* string = toString(value);
+                    Value stringValue = createString(string, stringDeduplicator);
+                    delete[] string;
+                    return stringValue;
+                }
+                case TAG_INT: {
+                    return newIntValue(static_cast<int64_t>(value));
+                }
+                case TAG_FLOAT: {
+                    return newFloatValue(static_cast<float>(value));
+                }
+            }
+        }
+        case TAG_INT: {
+            int64_t value = getInt(oldValue);
+
+            switch(newTypeTag) {
+                case TAG_NULLABLE: {
+                    return newNullValue();
+                }
+                case TAG_BOOL: {
+                    return newBoolValue(value != 0);
+                }
+                case TAG_STRING: {
+                    char* string = toString(value);
+                    Value stringValue = createString(string, stringDeduplicator);
+                    printf("Converted: %s\n", string);
+                    delete[] string;
+                    return stringValue;
+                }
+                case TAG_CHAR: {
+                    return newCharValue(static_cast<char>(value));
+                }
+                case TAG_FLOAT: {
+                    return newFloatValue(static_cast<float>(value));
+                }
+            }
+        }
+        case TAG_FLOAT: {
+            float value = getFloat(oldValue);
+
+            switch(newTypeTag) {
+                case TAG_NULLABLE: {
+                    return newNullValue();
+                }
+                case TAG_BOOL: {
+                    return newBoolValue(value != 0.0f);
+                }
+                case TAG_STRING: {
+                    char* string = toString(value);
+                    Value stringValue = createString(string, stringDeduplicator);
+                    delete[] string;
+                    return stringValue;
+                }
+                case TAG_CHAR: {
+                    return newCharValue(static_cast<char>(value));
+                }
+                case TAG_INT: {
+                    return newFloatValue(static_cast<int64_t>(value));
+                }
+            }
+        }
+    }
+
+    return newNullValue();
+}

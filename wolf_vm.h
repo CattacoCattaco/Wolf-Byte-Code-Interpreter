@@ -10,6 +10,7 @@
 #include "wolf_debugger.h"
 #include "wolf_value.h"
 #include "wolf_string_deduplicator.h"
+#include "wolf_type_converter.h"
 #include "wolf_compiler.h"
 
 typedef enum {
@@ -1741,7 +1742,8 @@ struct VM {
                     uint8_t oldTag = readByte();
                     uint8_t newTag = readByte();
                     
-                    stack[stackStartSize - 1] = convertType(oldTag, newTag, stack[stackStartSize - 1]);
+                    stack[stackStartSize - 1] = convertType(oldTag, newTag, stack[stackStartSize - 1],
+                            true, stringDeduplicator);
                     break;
                 }
                 case OP_DETAG_AS: {
@@ -1750,12 +1752,17 @@ struct VM {
                     uint8_t oldTag = stack[stackStartSize - 1].bytes[0];
                     Value detagged = detagValue(stack[stackStartSize - 1]);
 
-                    stack[stackStartSize - 1] = convertType(oldTag, newTag, detagged);
+                    printf("Detagged\n");
+
+                    stack[stackStartSize - 1] = convertType(oldTag, newTag, detagged,
+                            true, stringDeduplicator);
+                    break;
                 }
                 case OP_TAG: {
                     uint8_t tag = readByte();
 
                     stack[stackStartSize - 1] = tagValue(getTagType(tag), stack[stackStartSize - 1]);
+                    break;
                 }
             }
         }

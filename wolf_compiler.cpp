@@ -1233,7 +1233,7 @@ static void compileBinary(ASTNode* expression, StringDeduplicator& stringDedupli
 
                 Type tagType = leftType;
 
-                if(returnType == typeNumber && !leftType.isInstanceOf(returnType)) {
+                if(returnType == typeNumber && !leftType.isInstanceOf(typeNumber)) {
                     if(leftType == typeBool) {
                         emitByte(OP_CONVERT_STATIC, expression->token.line);
                         emitByte(getTypeTag(typeBool), expression->token.line);
@@ -1254,6 +1254,10 @@ static void compileBinary(ASTNode* expression, StringDeduplicator& stringDedupli
                 emitByte(OP_TAG, expression->token.line);
                 emitByte(getTypeTag(leftType), expression->token.line);
                 return;
+            }
+            else if(leftType == typeAny || leftType == typeNumber) {
+                emitByte(OP_DETAG_AS, expression->token.line);
+                emitByte(getTypeTag(returnType), expression->token.line);
             }
             else {
                 emitByte(OP_CONVERT_STATIC, expression->token.line);

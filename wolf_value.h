@@ -132,8 +132,6 @@ void printFloat(Value value);
 bool stringsMatchByChars(Value a, Value b);
 uint32_t hashStringByChars(Value string);
 
-Value convertType(uint8_t oldTypeTag, uint8_t newTypeTag, Value oldValue);
-
 Type getSurperiorNumberType(Type a, Type b);
 
 #endif
