@@ -321,6 +321,7 @@ ParseRule rules[] = {
     [TOKEN_WHILE] = {},
     [TOKEN_CLASS] = {},
     [TOKEN_STRUCT] = {},
+    [TOKEN_POP] = {},
     [TOKEN_ERROR] = {},
     [TOKEN_EOF] = {},
 };
@@ -360,6 +361,15 @@ static ASTNode* statement() {
         ASTNode* printStatement = unaryNode(printToken, expression());
         consume(TOKEN_RIGHT_PAREN, "Expected token ')' after print instruction");
         return printStatement;
+    }
+    else {
+        Token popToken = Token();
+        popToken.start = parser.current.start;
+        popToken.length = 0;
+        popToken.line = parser.current.line;
+        popToken.type = TOKEN_POP;
+        ASTNode* expressionStatement = unaryNode(popToken, expression());
+        return expressionStatement;
     }
 
     return NULL;
@@ -499,6 +509,9 @@ static Type typeCheckUnary(ASTNode& expression) {
                 expression.operand1->returnType = typeString;
             }
 
+            return typeVoid;
+        }
+        case TOKEN_POP: {
             return typeVoid;
         }
     }
@@ -1031,6 +1044,10 @@ static void compileUnary(ASTNode* expression, StringDeduplicator& stringDeduplic
             emitByte(OP_PRINT, expression->token.line);
             return;
         }
+        case TOKEN_POP: {
+            emitByte(OP_POP, expression->token.line);
+            return;
+        }
     }
 }
 
@@ -1258,6 +1275,7 @@ static void compileBinary(ASTNode* expression, StringDeduplicator& stringDedupli
             else if(leftType == typeAny || leftType == typeNumber) {
                 emitByte(OP_DETAG_AS, expression->token.line);
                 emitByte(getTypeTag(returnType), expression->token.line);
+                return;
             }
             else {
                 emitByte(OP_CONVERT_STATIC, expression->token.line);

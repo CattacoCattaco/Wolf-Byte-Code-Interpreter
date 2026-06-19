@@ -1738,6 +1738,10 @@ struct VM {
 
                     break;
                 }
+                case OP_POP: {
+                    stack.pop_back();
+                    break;
+                }
                 case OP_CONVERT_STATIC: {
                     uint8_t oldTag = readByte();
                     uint8_t newTag = readByte();
