@@ -5,6 +5,14 @@
 
 #include "wolf_common.h"
 
+template<typename T> T min(T a, T b) {
+    return a < b ? a : b;
+}
+
+template<typename T> T max(T a, T b) {
+    return a > b ? a : b;
+}
+
 template<typename T,
         std::enable_if_t<std::is_integral<T>::value, bool> = true
         > bool mult_will_overflow (T a, T b) {

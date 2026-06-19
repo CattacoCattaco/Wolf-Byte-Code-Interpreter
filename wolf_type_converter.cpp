@@ -23,7 +23,16 @@ char* reverseString(char* in) {
 }
 
 char* toString(int64_t value, uint8_t min_digits = 0) {
-    uint8_t digits = log<int64_t>(10, value) + 1;
+    bool isNegative = value < 0;
+
+    uint8_t digits;
+    if(isNegative) {
+        value = -value;
+        digits = log<int64_t>(10, value) + 2;
+    }
+    else {
+        digits = max<int64_t>(log<int64_t>(10, value) + 1, 1);
+    }
     digits = digits < min_digits ? min_digits : digits;
 
     char* string = new char[digits + 1];
@@ -38,19 +47,33 @@ char* toString(int64_t value, uint8_t min_digits = 0) {
         string[digit] = '0';
         digit++;
     }
+    if(isNegative) {
+        string[digits - 1] = '-';
+    }
     string[digits] = '\0';
 
     return reverseString(string);
 }
 
 char* toString(float value, uint8_t minDigits = FLOAT_STRING_DIGITS) {
+    bool isNegative = value < 0;
+
     int64_t intPortion = static_cast<int64_t>(value);
-    int64_t intDigits = log<int64_t>(10, intPortion) + 1;
+    int64_t intDigits;
+    if(isNegative) {
+        intDigits = log<int64_t>(10, -intPortion) + 2;
+    }
+    else {
+        intDigits = max<int64_t>(log<int64_t>(10, intPortion) + 1, 1);
+    }
 
     char* string;
 
     if(intDigits < minDigits) {
         float fracValue = value - intPortion;
+        if(isNegative) {
+            fracValue = -fracValue;
+        }
         int64_t fracDigits = (minDigits - intDigits);
         int64_t fracPortion = static_cast<int64_t>(fracValue * pow(10, fracDigits));
         if(fracPortion == 0) {
