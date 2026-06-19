@@ -197,6 +197,33 @@ static void endCompile() {
     #endif
 }
 
+static void escapePanicMode() {
+    parser.panicMode = false;
+
+    while(parser.current.type != TOKEN_EOF) {
+        if(parser.previous.type == TOKEN_NEW_LINE) {
+            return;
+        }
+
+        switch(parser.current.type) {
+            case TOKEN_CLASS:
+            case TOKEN_STRUCT:
+            case TOKEN_IF:
+            case TOKEN_ELIF:
+            case TOKEN_ELSE:
+            case TOKEN_SWITCH:
+            case TOKEN_FOR:
+            case TOKEN_WHILE:
+            case TOKEN_PRINT:
+            case TOKEN_RETURN: {
+                return;
+            }
+        }
+
+        advance();
+    }
+}
+
 static ASTNode* expression();
 static ParseRule* getRule(TokenType tokenType);
 static ASTNode* parsePrecedence(Precedence precedence);
@@ -382,13 +409,17 @@ static ASTNode* declaration() {
 static vector<ASTNode*> getStatements() {
     vector<ASTNode*> statements = {};
 
-    while(!parser.hadError) {
+    while(parser.current.type != TOKEN_EOF) {
         while(parser.current.type == TOKEN_NEW_LINE) {
             advance();
         }
         
         ASTNode* nextStatement = declaration();
         statements.push_back(nextStatement);
+
+        if(parser.panicMode) {
+            escapePanicMode();
+        }
 
         if(parser.current.type == TOKEN_EOF) {
             break;
@@ -1332,10 +1363,14 @@ bool compile(const char* source, Chunk* chunk, StringDeduplicator& stringDedupli
 
     printf("AST: \n");
     for(int i = 0; i < statementsList.size(); i++) {
-        typeCheckStatement(*statementsList[i]);
-        statementsList[i]->print();
-        printf("\n");
-        compileStatement(statementsList[i], stringDeduplicator);
+        if(!parser.hadError) {
+            typeCheckStatement(*statementsList[i]);
+            statementsList[i]->print();
+            printf("\n");
+        }
+        if(!parser.hadError) {
+            compileStatement(statementsList[i], stringDeduplicator);
+        }
     }
 
     consume(TOKEN_EOF, "Expected end of expression.");
