@@ -502,6 +502,7 @@ static vector<ASTNode*> getStatements(StringDeduplicator& stringDeduplicator,
     }
 
     size_t globalVarCount = globalVarDecs.size();
+    size_t statementsCount = statements.size();
 
     for(int i = 0; i < globalVarCount; i++) {
         ASTNode* globalDec = globalVarDecs[i];
@@ -520,12 +521,17 @@ static vector<ASTNode*> getStatements(StringDeduplicator& stringDeduplicator,
 
     vector<ASTNode*> allStatements = {};
 
+    for(int i = 0; i < globalVarCount; i++) {
+        allStatements.push_back(globalVarDecs[i]);
+    }
+    for(int i = 0; i < statementsCount; i++) {
+        allStatements.push_back(statements[i]);
+    }
+
     while(!globalVarDecs.empty()) {
-        allStatements.push_back(globalVarDecs.back());
         globalVarDecs.pop_back();
     }
     while(!statements.empty()) {
-        allStatements.push_back(statements.back());
         statements.pop_back();
     }
 
