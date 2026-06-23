@@ -1763,7 +1763,17 @@ struct VM {
                     stack.pop_back();
 
                     globalValues.set(identifier, value);
-                    
+
+                    break;
+                }
+                case OP_GET: {
+                    int stackStartSize = stack.size();
+
+                    Value identifier = stack[stackStartSize - 1];
+
+                    bool success = true;
+                    stack[stackStartSize - 1] = globalValues.get(identifier, success);
+
                     break;
                 }
                 case OP_CONVERT_STATIC: {

@@ -48,6 +48,7 @@ typedef enum {
     // Internal only tokens
     TOKEN_POP,
     TOKEN_VAR_DEC,
+    TOKEN_VAR_GET,
     // Misc
     TOKEN_ERROR,
     TOKEN_EOF
@@ -234,6 +235,7 @@ struct Token {
             case TOKEN_STRUCT: return new char[7]{'s', 't', 'r', 'u', 'c', 't', '\0'};
             case TOKEN_POP: return new char[4]{'p', 'o', 'p', '\0'};
             case TOKEN_VAR_DEC: return new char[8]{'v', 'a', 'r', '_', 'd', 'e', 'c', '\0'};
+            case TOKEN_VAR_GET: return new char[8]{'v', 'a', 'r', '_', 'g', 'e', 't', '\0'};
             case TOKEN_ERROR: return new char[14]{'(', 'T', 'O', 'K', 'E', 'N', '_', 
                     'E', 'R', 'R', 'O', 'R', ')', '\0'};
             case TOKEN_EOF: return new char[12]{'(', 'T', 'O', 'K', 'E', 'N', '_', 

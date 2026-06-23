@@ -13,6 +13,8 @@ print(-2.5)
 
 5 + 3
 
+print(x)
+
 int x = 5
 
 float y

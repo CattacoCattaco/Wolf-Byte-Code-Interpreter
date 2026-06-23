@@ -247,6 +247,15 @@ static ASTNode* literal() {
     return literalNode(parser.previous);
 }
 
+static ASTNode* identifier() {
+    Token getToken = Token();
+    getToken.type = TOKEN_VAR_GET;
+    getToken.line = parser.previous.line;
+    getToken.length = 0;
+
+    return unaryNode(getToken, identifierNode(parser.previous));
+}
+
 static ASTNode* type(const char* errorMessage) {
     consume(TOKEN_IDENTIFIER, errorMessage);
 
@@ -344,7 +353,7 @@ ParseRule rules[] = {
     [TOKEN_BIT_XOR_EQUAL] = {},
     [TOKEN_XOR] = {NULL, binary, PREC_BOOL},
     [TOKEN_XOR_EQUAL] = {},
-    [TOKEN_IDENTIFIER] = {},
+    [TOKEN_IDENTIFIER] = {identifier, NULL, PREC_PRIMARY},
     [TOKEN_NUMBER] = {literal, NULL, PREC_PRIMARY},
     [TOKEN_STRING] = {literal, NULL, PREC_PRIMARY},
     [TOKEN_AS] = {NULL, conversion, PREC_CONVERSION},
@@ -369,6 +378,7 @@ ParseRule rules[] = {
     [TOKEN_STRUCT] = {},
     [TOKEN_POP] = {},
     [TOKEN_VAR_DEC] = {},
+    [TOKEN_VAR_GET] = {},
     [TOKEN_ERROR] = {},
     [TOKEN_EOF] = {},
 };
@@ -682,6 +692,9 @@ static Type typeCheckUnary(ASTNode& expression, StringDeduplicator& stringDedupl
         }
         case TOKEN_POP: {
             return typeVoid;
+        }
+        case TOKEN_VAR_GET: {
+            return insideType;
         }
     }
 
@@ -1140,7 +1153,7 @@ static Type typeCheckBinary(ASTNode& expression, StringDeduplicator& stringDedup
             }
 
             expression.operand3 = literalNode(op3Token);
-            
+
             return leftType;
         }
     }
@@ -1304,6 +1317,7 @@ static void compileIdentifier(ASTNode* expression, StringDeduplicator& stringDed
     int line = expression->token.line;
     emitConstant(nameString, line);
 }
+
 static void compileUnary(ASTNode* expression, StringDeduplicator& stringDeduplicator) {
     Type inputType = expression->operand1->returnType;
 
@@ -1335,6 +1349,10 @@ static void compileUnary(ASTNode* expression, StringDeduplicator& stringDeduplic
         }
         case TOKEN_POP: {
             emitByte(OP_POP, expression->token.line);
+            return;
+        }
+        case TOKEN_VAR_GET: {
+            emitByte(OP_GET, expression->token.line);
             return;
         }
     }
