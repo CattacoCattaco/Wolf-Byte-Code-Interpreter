@@ -34,7 +34,6 @@ struct StringDeduplicator {
             entry->key = tempValue;
             entry->value = 1;
             strings.count++;
-            printRefCounts();
             return tempValue;
         }
     }
@@ -86,5 +85,6 @@ struct StringDeduplicator {
 };
 
 Value createString(const char* string, StringDeduplicator& stringDeduplicator);
+Value getString(const char* string, StringDeduplicator& stringDeduplicator);
 
 #endif

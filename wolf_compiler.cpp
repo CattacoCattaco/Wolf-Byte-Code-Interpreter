@@ -6,6 +6,8 @@
 #include "wolf_string_matcher.h"
 #include "wolf_chunk.h"
 #include "wolf_string_deduplicator.h"
+#include "wolf_debugger.h"
+#include "wolf_type_converter.h"
 #include "wolf_compiler.h"
 #include "wolf_scanner.h"
 
@@ -15,6 +17,16 @@ ASTNode* literalNode(Token valueToken) {
     return new ASTNode {
         .nodeType = AST_LITERAL,
         .token = valueToken,
+        .operand1 = NULL,
+        .operand2 = NULL,
+        .returnType = typeAny,
+    };
+}
+
+ASTNode* identifierNode(Token identifierToken) {
+    return new ASTNode {
+        .nodeType = AST_IDENTIFIER,
+        .token = identifierToken,
         .operand1 = NULL,
         .operand2 = NULL,
         .returnType = typeAny,
@@ -58,7 +70,7 @@ ASTNode* unaryNode(Token opToken, ASTNode* operand) {
     };
 }
 
-ASTNode* binaryNode(Token opToken, ASTNode* left, ASTNode* right){
+ASTNode* binaryNode(Token opToken, ASTNode* left, ASTNode* right) {
     return new ASTNode {
         .nodeType = AST_BINARY,
         .token = opToken,
@@ -69,13 +81,13 @@ ASTNode* binaryNode(Token opToken, ASTNode* left, ASTNode* right){
     };
 }
 
-ASTNode* ternaryNode(Token opToken, ASTNode* cond, ASTNode* trueResult, ASTNode* falseResult){
+ASTNode* ternaryNode(Token opToken, ASTNode* operand1, ASTNode* operand2, ASTNode* operand3) {
     return new ASTNode {
         .nodeType = AST_TERNARY,
         .token = opToken,
-        .operand1 = trueResult,
-        .operand2 = falseResult,
-        .operand3 = cond,
+        .operand1 = operand1,
+        .operand2 = operand2,
+        .operand3 = operand3,
         .returnType = typeAny,
     };
 }
@@ -106,6 +118,7 @@ struct ParseRule {
 };
 
 struct Parser {
+    Token future;
     Token current;
     Token previous;
     bool hadError;
@@ -121,6 +134,7 @@ struct Parser {
         typeStringMatcher.addString("error", &typeError);
         typeStringMatcher.addString("nullable", &typeNullable);
         typeStringMatcher.addString("bool", &typeBool);
+        typeStringMatcher.addString("string", &typeString);
         typeStringMatcher.addString("number", &typeNumber);
         typeStringMatcher.addString("char", &typeChar);
         typeStringMatcher.addString("int", &typeInt);
@@ -160,7 +174,8 @@ static void errorAtCurrent(const char* message) {
 
 static void advance() {
     parser.previous = parser.current;
-    parser.current = scanToken();
+    parser.current = parser.future;
+    parser.future = scanToken();
 
     if(parser.current.type == TOKEN_ERROR) {
         errorAtCurrent(parser.current.start);
@@ -232,6 +247,12 @@ static ASTNode* literal() {
     return literalNode(parser.previous);
 }
 
+static ASTNode* type(const char* errorMessage) {
+    consume(TOKEN_IDENTIFIER, errorMessage);
+
+    return typeNode(parser.previous);
+}
+
 static ASTNode* grouping() {
     ASTNode* grouped = expression();
     consume(TOKEN_RIGHT_PAREN, "(Unclosed parentheses) Expected closing ')' after expression");
@@ -248,10 +269,8 @@ static ASTNode* unaryPrefix() {
 
 static ASTNode* conversion(ASTNode* left) {
     Token asToken = parser.previous;
-    
-    consume(TOKEN_IDENTIFIER, "Expected type after as.");
 
-    ASTNode* right = typeNode(parser.previous);
+    ASTNode* right = type("Expected type after as.");
 
     return binaryNode(asToken, left, right);
 }
@@ -274,7 +293,7 @@ static ASTNode* ternary(ASTNode* trueResult) {
 
     ASTNode* falseResult = parsePrecedence(PREC_TERNARY);
 
-    return ternaryNode(ifToken, condition, trueResult, falseResult);
+    return ternaryNode(ifToken, trueResult, falseResult, condition);
 }
 
 ParseRule rules[] = {
@@ -349,6 +368,7 @@ ParseRule rules[] = {
     [TOKEN_CLASS] = {},
     [TOKEN_STRUCT] = {},
     [TOKEN_POP] = {},
+    [TOKEN_VAR_DEC] = {},
     [TOKEN_ERROR] = {},
     [TOKEN_EOF] = {},
 };
@@ -402,11 +422,48 @@ static ASTNode* statement() {
     return NULL;
 }
 
-static ASTNode* declaration() {
-    return statement();
+static ASTNode* varOrFuncDeclaration() {
+    Token decToken = Token();
+    decToken.type = TOKEN_VAR_DEC;
+    decToken.length = 0;
+    decToken.start = parser.current.start;
+    decToken.line = parser.current.line;
+ 
+    ASTNode* typeNode = type("Expected type in declaration");
+
+    consume(TOKEN_IDENTIFIER, "Expected variable or function name");
+    Token name = parser.previous;
+    ASTNode* nameNode = identifierNode(name);
+
+    if(parser.current.type != TOKEN_EQUAL) {
+        return binaryNode(decToken, typeNode, nameNode);
+    }
+    advance();
+
+    ASTNode* initializerNode = expression();
+
+    return ternaryNode(decToken, typeNode, nameNode, initializerNode);
 }
 
-static vector<ASTNode*> getStatements() {
+static ASTNode* declaration() {
+    if(parser.current.type == TOKEN_IDENTIFIER) {
+        if(parser.future.type == TOKEN_IDENTIFIER) {
+            return varOrFuncDeclaration();
+        }
+        else {
+            return statement();
+        }
+    }
+    else {
+        return statement();
+    }
+}
+
+static Type typeCheckType(ASTNode& expression);
+
+static vector<ASTNode*> getStatements(StringDeduplicator& stringDeduplicator,
+        Dictionary<Value, Type>& globalTypes) {
+    vector<ASTNode*> globalVarDecs = {};
     vector<ASTNode*> statements = {};
 
     while(parser.current.type != TOKEN_EOF) {
@@ -415,7 +472,12 @@ static vector<ASTNode*> getStatements() {
         }
         
         ASTNode* nextStatement = declaration();
-        statements.push_back(nextStatement);
+        if(nextStatement->token.type == TOKEN_VAR_DEC) {
+            globalVarDecs.push_back(nextStatement);
+        }
+        else {
+            statements.push_back(nextStatement);
+        }
 
         if(parser.panicMode) {
             escapePanicMode();
@@ -429,10 +491,41 @@ static vector<ASTNode*> getStatements() {
         }
     }
 
-    return statements;
+    size_t globalVarCount = globalVarDecs.size();
+
+    for(int i = 0; i < globalVarCount; i++) {
+        ASTNode* globalDec = globalVarDecs[i];
+        char* varName = globalDec->operand2->token.asString();
+        printf("Var name: %s\n", varName);
+        Value varNameValue = createString(varName, stringDeduplicator);
+        delete[] varName;
+        Type globalType = typeCheckType(*globalDec->operand1);
+        printf("Var type name: '%s'\n", globalDec->operand1->token.asString());
+        printf("Var type: %s\n", globalType.name);
+        globalTypes.set(varNameValue, globalType);
+    }
+
+    printf("There are %d global var dec statements\n", globalVarDecs.size());
+    printf("There are %d other statements\n", statements.size());
+
+    vector<ASTNode*> allStatements = {};
+
+    while(!globalVarDecs.empty()) {
+        allStatements.push_back(globalVarDecs.back());
+        globalVarDecs.pop_back();
+    }
+    while(!statements.empty()) {
+        allStatements.push_back(statements.back());
+        statements.pop_back();
+    }
+
+    printf("There are %d total statements\n", allStatements.size());
+
+    return allStatements;
 }
 
-static Type typeCheckStatement(ASTNode& expression);
+static Type typeCheckStatement(ASTNode& expression, StringDeduplicator& stringDeduplicator,
+        Dictionary<Value, Type>& globalTypes);
 
 static Type typeCheckLiteral(ASTNode& expression) {
     switch(expression.token.type) {
@@ -456,8 +549,53 @@ static Type typeCheckLiteral(ASTNode& expression) {
     return typeError;
 }
 
-static Type typeCheckUnary(ASTNode& expression) {
-    Type insideType = typeCheckStatement(*expression.operand1);
+static Type typeCheckIdentifier(ASTNode& expression, StringDeduplicator& stringDeduplicator,
+        Dictionary<Value, Type>& globalTypes) {
+    Value identifierName = getString(expression.token.asString(), stringDeduplicator);
+
+    if(!globalTypes.hasEntry(identifierName)) {
+        char* errorMessage;
+        strcpy(errorMessage, "Identifier '");
+        strcat(errorMessage, getString(identifierName));
+        strcat(errorMessage, "' does not exist.");
+        errorAt(&expression.token, errorMessage);
+
+        delete[] errorMessage;
+
+        return typeError;
+    }
+
+    bool success = false;
+
+    Type type = globalTypes.get(identifierName, success);
+
+    if(type == typeError) {
+        errorAt(&expression.token, "Error finding identifier type.");
+    }
+
+    return type;
+}
+
+static Type typeCheckType(ASTNode& expression) {
+    Type type = parser.typeStringMatcher.checkResult(expression.token.asString(), typeError);
+    
+    if(type == typeError) {
+        char* errorMessage;
+        strcpy(errorMessage, "Type '");
+        strcat(errorMessage, expression.token.asString());
+        strcat(errorMessage, "' not recognized.");
+        errorAt(&expression.token, errorMessage);
+
+        delete[] errorMessage;
+    }
+
+    return type;
+}
+
+static Type typeCheckUnary(ASTNode& expression, StringDeduplicator& stringDeduplicator,
+        Dictionary<Value, Type>& globalTypes) {
+    Type insideType = typeCheckStatement(*expression.operand1, stringDeduplicator,
+            globalTypes);
     if (insideType == typeError) return typeError;
 
     switch(expression.token.type) {
@@ -551,9 +689,12 @@ static Type typeCheckUnary(ASTNode& expression) {
     return typeError;
 }
 
-static Type typeCheckBinary(ASTNode& expression) {
-    Type leftType = typeCheckStatement(*expression.operand1);
-    Type rightType = typeCheckStatement(*expression.operand2);
+static Type typeCheckBinary(ASTNode& expression, StringDeduplicator& stringDeduplicator,
+        Dictionary<Value, Type>& globalTypes) {
+    Type leftType = typeCheckStatement(*expression.operand1, stringDeduplicator,
+            globalTypes);
+    Type rightType = typeCheckStatement(*expression.operand2, stringDeduplicator,
+            globalTypes);
     
     if (leftType == typeError) return typeError;
     if (rightType == typeError) return typeError;
@@ -936,7 +1077,71 @@ static Type typeCheckBinary(ASTNode& expression) {
             return typeBool;
         }
         case TOKEN_AS: {
+            if(!canConvertExplicit(getTypeTag(leftType), getTypeTag(rightType))) {
+                char* errorMessage;
+                strcpy(errorMessage, "Cannot convert ");
+                strcat(errorMessage, leftType.name);
+                strcpy(errorMessage, " to ");
+                strcat(errorMessage, rightType.name);
+                strcpy(errorMessage, ".");
+
+                errorAt(&expression.token, errorMessage);
+                delete[] errorMessage;
+                return typeError;
+            }
+
             return rightType;
+        }
+        case TOKEN_VAR_DEC: {
+            expression.nodeType = AST_TERNARY;
+
+            Token op3Token = Token();
+            op3Token.line = expression.token.line;
+
+            if(leftType == typeNullable || leftType == typeBool || leftType == typeChar
+                    || leftType == typeInt) {
+                op3Token.type = TOKEN_FALSE;
+            }
+            else if(leftType == typeFloat) {
+                op3Token.type = TOKEN_NUMBER;
+                op3Token.start = "0.0";
+                op3Token.length = 3;
+            }
+            else if(leftType == typeString) {
+                op3Token.type = TOKEN_STRING;
+                op3Token.start = new char[1]{'\0'};
+                op3Token.length = 0;
+            }
+            else if(leftType == typeNumber) {
+                op3Token.type = TOKEN_NUMBER;
+                op3Token.start = "0";
+                op3Token.length = 1;
+                expression.operand3 = literalNode(op3Token);
+
+                Token fakeAs = Token();
+                fakeAs.type = TOKEN_AS;
+                fakeAs.line = expression.operand3->token.line;
+                expression.operand3 = binaryNode(fakeAs, expression.operand3, 
+                        typeNode(typeNumber, fakeAs));
+                expression.operand3->returnType = typeNumber;
+                return typeNumber;
+            }
+            else if(leftType == typeAny) {
+                op3Token.type = TOKEN_NULL;
+                expression.operand3 = literalNode(op3Token);
+
+                Token fakeAs = Token();
+                fakeAs.type = TOKEN_AS;
+                fakeAs.line = expression.operand3->token.line;
+                expression.operand3 = binaryNode(fakeAs, expression.operand3, 
+                        typeNode(typeAny, fakeAs));
+                expression.operand3->returnType = typeAny;
+                return typeAny;
+            }
+
+            expression.operand3 = literalNode(op3Token);
+            
+            return leftType;
         }
     }
 
@@ -944,74 +1149,122 @@ static Type typeCheckBinary(ASTNode& expression) {
     return typeError;
 }
 
-static Type typeCheckTernary(ASTNode& expression) {
-    Type trueResultType = typeCheckStatement(*expression.operand1);
-    Type falseResultType = typeCheckStatement(*expression.operand2);
-    Type conditionType = typeCheckStatement(*expression.operand3);
+static Type typeCheckTernary(ASTNode& expression, StringDeduplicator& stringDeduplicator,
+        Dictionary<Value, Type>& globalTypes) {
+    Type firstType = typeCheckStatement(*expression.operand1, stringDeduplicator,
+            globalTypes);
+    Type secondType = typeCheckStatement(*expression.operand2, stringDeduplicator,
+            globalTypes);
+    Type thirdType = typeCheckStatement(*expression.operand3, stringDeduplicator,
+            globalTypes);
 
-    if (trueResultType == typeError) return typeError;
-    if (falseResultType == typeError) return typeError;
-    if (conditionType == typeError) return typeError;
+    if (firstType == typeError) return typeError;
+    if (secondType == typeError) return typeError;
+    if (thirdType == typeError) return typeError;
 
-    if (conditionType != typeBool) {
-        Token fakeAs = Token();
-        fakeAs.type = TOKEN_AS;
-        fakeAs.line = expression.operand3->token.line;
-        expression.operand3 = binaryNode(fakeAs, expression.operand3, 
-                typeNode(typeBool, fakeAs));
-        expression.operand3->returnType = typeBool;
+    switch(expression.token.type) {
+        case TOKEN_IF: {
+            if (thirdType != typeBool) {
+                Token fakeAs = Token();
+                fakeAs.type = TOKEN_AS;
+                fakeAs.line = expression.operand3->token.line;
+                expression.operand3 = binaryNode(fakeAs, expression.operand3, 
+                        typeNode(typeBool, fakeAs));
+                expression.operand3->returnType = typeBool;
+            }
+
+            Type returnType = firstType;
+
+            if (firstType != secondType) {
+                returnType = firstType.lca(secondType);
+
+                if(firstType != returnType) {
+                    Token fakeAs = Token();
+                    fakeAs.type = TOKEN_AS;
+                    fakeAs.line = expression.operand1->token.line;
+                    expression.operand1 = binaryNode(fakeAs, expression.operand1, 
+                            typeNode(returnType, fakeAs));
+                    expression.operand1->returnType = returnType;
+                }
+
+                if(secondType != returnType) {
+                    Token fakeAs = Token();
+                    fakeAs.type = TOKEN_AS;
+                    fakeAs.line = expression.operand2->token.line;
+                    expression.operand2 = binaryNode(fakeAs, expression.operand2, 
+                            typeNode(returnType, fakeAs));
+                    expression.operand2->returnType = returnType;
+                }
+            }
+
+            expression.returnType = returnType;
+
+            return returnType;
+        }
+        case TOKEN_VAR_DEC: {
+            printf("Checking Var Dec types\n");
+            uint8_t thirdTag = getTypeTag(thirdType);
+            uint8_t firstTag = getTypeTag(firstType);
+            printf("Tags: %d and %d\n", firstTag, thirdTag);
+
+            if(canConvertImplicit(thirdTag, firstTag)) {
+                if(firstTag != thirdTag) {
+                    Token fakeAs = Token();
+                    fakeAs.type = TOKEN_AS;
+                    fakeAs.line = expression.operand3->token.line;
+                    expression.operand3 = binaryNode(fakeAs, expression.operand3, 
+                            typeNode(thirdType, fakeAs));
+                    expression.operand3->returnType = thirdType;
+                }
+
+                return firstType;
+            }
+            else {
+                char* errorMessage;
+                strcpy(errorMessage, "Cannot implicitly convert value of type ");
+                strcat(errorMessage, thirdType.name);
+                strcat(errorMessage, " to type ");
+                strcat(errorMessage, firstType.name);
+                strcat(errorMessage, ".");
+                errorAt(&expression.token, errorMessage);
+
+                return typeError;
+            }
+        }
     }
 
-    Type returnType = trueResultType;
-
-    if (trueResultType != falseResultType) {
-        returnType = trueResultType.lca(falseResultType);
-
-        if(trueResultType != returnType) {
-            Token fakeAs = Token();
-            fakeAs.type = TOKEN_AS;
-            fakeAs.line = expression.operand1->token.line;
-            expression.operand1 = binaryNode(fakeAs, expression.operand1, 
-                    typeNode(returnType, fakeAs));
-            expression.operand1->returnType = returnType;
-        }
-
-        if(falseResultType != returnType) {
-            Token fakeAs = Token();
-            fakeAs.type = TOKEN_AS;
-            fakeAs.line = expression.operand2->token.line;
-            expression.operand2 = binaryNode(fakeAs, expression.operand2, 
-                    typeNode(returnType, fakeAs));
-            expression.operand2->returnType = returnType;
-        }
-    }
-
-    expression.returnType = returnType;
-
-    return returnType;
+    return typeError;
 }
 
-static Type typeCheckStatement(ASTNode& expression) {
+static Type typeCheckStatement(ASTNode& expression, StringDeduplicator& stringDeduplicator,
+        Dictionary<Value, Type>& globalTypes) {
     switch(expression.nodeType) {
         case AST_LITERAL: {
             expression.returnType = typeCheckLiteral(expression);
             return expression.returnType;
         }
+        case AST_IDENTIFIER: {
+            expression.returnType = typeCheckIdentifier(expression, stringDeduplicator,
+                    globalTypes);
+            return expression.returnType;
+        }
         case AST_TYPE: {
-            expression.returnType = parser.typeStringMatcher.checkResult(
-                    expression.token.start, typeError);
+            expression.returnType = typeCheckType(expression);
             return expression.returnType;
         }
         case AST_UNARY: {
-            expression.returnType = typeCheckUnary(expression);
+            expression.returnType = typeCheckUnary(expression, stringDeduplicator,
+                    globalTypes);
             return expression.returnType;
         }
         case AST_BINARY: {
-            expression.returnType = typeCheckBinary(expression);
+            expression.returnType = typeCheckBinary(expression, stringDeduplicator,
+                    globalTypes);
             return expression.returnType;
         }
         case AST_TERNARY: {
-            expression.returnType = typeCheckTernary(expression);
+            expression.returnType = typeCheckTernary(expression, stringDeduplicator,
+                    globalTypes);
             return expression.returnType;
         }
     }
@@ -1046,6 +1299,11 @@ static void compileLiteral(ASTNode* expression, StringDeduplicator& stringDedupl
     }
 }
 
+static void compileIdentifier(ASTNode* expression, StringDeduplicator& stringDeduplicator) {
+    Value nameString = getString(expression->token.asString(), stringDeduplicator);
+    int line = expression->token.line;
+    emitConstant(nameString, line);
+}
 static void compileUnary(ASTNode* expression, StringDeduplicator& stringDeduplicator) {
     Type inputType = expression->operand1->returnType;
 
@@ -1273,7 +1531,7 @@ static void compileBinary(ASTNode* expression, StringDeduplicator& stringDedupli
             if(leftType == returnType) {
                 return;
             }
-
+            
             if(returnType == typeAny || returnType == typeNumber) {
                 if(leftType == typeAny || leftType == typeNumber) {
                     return;
@@ -1300,7 +1558,7 @@ static void compileBinary(ASTNode* expression, StringDeduplicator& stringDedupli
                     }
                 }
                 emitByte(OP_TAG, expression->token.line);
-                emitByte(getTypeTag(leftType), expression->token.line);
+                emitByte(getTypeTag(tagType), expression->token.line);
                 return;
             }
             else if(leftType == typeAny || leftType == typeNumber) {
@@ -1318,6 +1576,10 @@ static void compileBinary(ASTNode* expression, StringDeduplicator& stringDedupli
                     leftType.name, returnType.name);
             return;
         }
+        case TOKEN_VAR_DEC: {
+            emitByte(OP_XOR_INT, line);
+            return;
+        }
     }
 }
 
@@ -1325,14 +1587,27 @@ static void compileTernary(ASTNode* expression, StringDeduplicator& stringDedupl
     compileStatement(expression->operand1, stringDeduplicator);
     compileStatement(expression->operand2, stringDeduplicator);
     compileStatement(expression->operand3, stringDeduplicator);
-
-    emitByte(OP_TERNARY, expression->token.line);
+    
+    switch(expression->token.type) {
+        case TOKEN_IF: {
+            emitByte(OP_TERNARY, expression->token.line);
+            break;
+        }
+        case TOKEN_VAR_DEC: {
+            emitByte(OP_SET, expression->token.line);
+            break;
+        }
+    }
 }
 
 static void compileStatement(ASTNode* expression, StringDeduplicator& stringDeduplicator) {
     switch(expression->nodeType) {
         case AST_LITERAL: {
             compileLiteral(expression, stringDeduplicator);
+            break;
+        }
+        case AST_IDENTIFIER: {
+            compileIdentifier(expression, stringDeduplicator);
             break;
         }
         case AST_UNARY: {
@@ -1352,23 +1627,37 @@ static void compileStatement(ASTNode* expression, StringDeduplicator& stringDedu
     delete expression;
 }
 
-bool compile(const char* source, Chunk* chunk, StringDeduplicator& stringDeduplicator) {
+bool compile(const char* source, Chunk* chunk, StringDeduplicator& stringDeduplicator,
+        Dictionary<Value, Type>& globalTypes) {
     getScanner() = Scanner(source);
 
     parser = Parser();
     currentChunk = chunk;
 
+    globalTypes.keyMatchFunc = [](Value a, Value b){return a.bytes == b.bytes;};
+    globalTypes.valueMatchFunc = [](Type a, Type b){return a == b;};
+    globalTypes.keyHashFunc = hash<Value>;
+    globalTypes.emptyKey.bytes = NULL;
+    globalTypes.emptyValue = typeVoid;
+    globalTypes.tombstoneValue = typeError;
+
     advance();
-    vector<ASTNode*> statementsList = getStatements();
+    advance();
+    vector<ASTNode*> statementsList = getStatements(stringDeduplicator, globalTypes);
+
+    if(parser.hadError) {
+        endCompile();
+        return false;
+    }
 
     printf("AST: \n");
     for(int i = 0; i < statementsList.size(); i++) {
         if(!parser.hadError) {
-            typeCheckStatement(*statementsList[i]);
-            statementsList[i]->print();
-            printf("\n");
+            typeCheckStatement(*statementsList[i], stringDeduplicator, globalTypes);
         }
         if(!parser.hadError) {
+            statementsList[i]->print();
+            printf("\n");
             compileStatement(statementsList[i], stringDeduplicator);
         }
     }

@@ -17,6 +17,9 @@ typedef enum {
     TAG_INT,
     TAG_FLOAT,
     TAG_NUMBER, // Only used for conversion
+    TAG_ANY, // Only used for conversion
+    TAG_VOID, // Only used for conversion
+    TAG_ERROR, // Only used for conversion
 } TypeTag;
 
 union Value {
@@ -51,7 +54,6 @@ typedef uint32_t (*GetSizeFn)(Value);
 struct Type {
     const char* name = "";
     Type* inherits = NULL;
-    Value defaultValue = Value((uint64_t) 0);
     GetSizeFn getSizeFn = NULL;
     bool inPlace = false;
 

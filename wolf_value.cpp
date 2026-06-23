@@ -10,35 +10,30 @@ uint8_t emptyByte = 0;
 Type typeVoid = {
     .name = "void",
     .inherits = NULL,
-    .defaultValue = Value((uint64_t) 0),
     .getSizeFn = getTaggedValueSize,
 };
 
 Type typeAny = {
     .name = "any",
     .inherits = NULL,
-    .defaultValue = Value((uint64_t) 0),
     .getSizeFn = getTaggedValueSize,
 };
 
 Type typeError = {
     .name = "error",
     .inherits = &typeAny,
-    .defaultValue = Value((uint64_t) 0),
     .getSizeFn = getErrorSize,
 };
 
 Type typeNullable = {
     .name = "nullable",
     .inherits = &typeAny,
-    .defaultValue = Value((uint64_t) 0),
     .getSizeFn = getNullableSize,
 };
 
 Type typeBool = {
     .name = "bool",
     .inherits = &typeAny,
-    .defaultValue = Value((uint64_t) 0),
     .getSizeFn = getBoolSize,
     .inPlace = true,
 };
@@ -46,21 +41,18 @@ Type typeBool = {
 Type typeString = {
     .name = "string",
     .inherits = &typeAny,
-    .defaultValue = Value((uint64_t) 0),
     .getSizeFn = getStringSize,
 };
 
 Type typeNumber = {
     .name = "num",
     .inherits = &typeAny,
-    .defaultValue = Value((uint64_t) 0),
     .getSizeFn = getTaggedValueSize,
 };
 
 Type typeChar = {
     .name = "char",
     .inherits = &typeNumber,
-    .defaultValue = Value((char) 0),
     .getSizeFn = getCharSize,
     .inPlace = true,
 };
@@ -68,7 +60,6 @@ Type typeChar = {
 Type typeInt = {
     .name = "int",
     .inherits = &typeNumber,
-    .defaultValue = Value((uint64_t) 0),
     .getSizeFn = getIntSize,
     .inPlace = true,
 };
@@ -76,7 +67,6 @@ Type typeInt = {
 Type typeFloat = {
     .name = "float",
     .inherits = &typeNumber,
-    .defaultValue = Value(0.0f),
     .getSizeFn = getFloatSize,
     .inPlace = true,
 };
@@ -119,6 +109,9 @@ uint32_t getFloatSize(Value value) {
 }
 
 uint8_t getTypeTag(Type type) {
+    if(type == typeError) return TAG_ERROR;
+    if(type == typeVoid) return TAG_VOID;
+    if(type == typeAny) return TAG_ANY;
     if(type == typeNullable) return TAG_NULLABLE;
     if(type == typeBool) return TAG_BOOL;
     if(type == typeString) return TAG_STRING;
@@ -166,7 +159,7 @@ Type getTagType(uint8_t tag) {
         case TAG_FLOAT: return typeFloat;
     }
 
-    return typeAny;
+    return typeError;
 }
 
 Value detagValue(Value tagged) {

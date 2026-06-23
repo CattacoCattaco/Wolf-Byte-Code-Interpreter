@@ -110,13 +110,20 @@ Value convertType(uint8_t oldTypeTag, uint8_t newTypeTag, Value oldValue, bool d
     }
 
     switch(oldTypeTag) {
+        case TAG_NULLABLE: {
+            switch(newTypeTag) {
+                case TAG_BOOL: {
+                    return newBoolValue(false);
+                }
+                case TAG_STRING: {
+                    return createString("null", stringDeduplicator);
+                }
+            }
+        }
         case TAG_BOOL: {
             bool value = getBool(oldValue);
 
             switch(newTypeTag) {
-                case TAG_NULLABLE: {
-                    return newNullValue();
-                }
                 case TAG_STRING: {
                     return createString(value ? "true" : "false", stringDeduplicator);
                 }
@@ -139,11 +146,6 @@ Value convertType(uint8_t oldTypeTag, uint8_t newTypeTag, Value oldValue, bool d
             }
 
             switch(newTypeTag) {
-                case TAG_NULLABLE: {
-                    Value newValue = newNullValue();
-                    delete[] string;
-                    return newValue;
-                }
                 case TAG_BOOL: {
                     Value newValue = newBoolValue(strcmp(string, "") != 0);
                     delete[] string;
@@ -227,4 +229,198 @@ Value convertType(uint8_t oldTypeTag, uint8_t newTypeTag, Value oldValue, bool d
     }
 
     return newNullValue();
+}
+
+bool canConvertImplicit(uint8_t oldTypeTag, uint8_t newTypeTag) {
+    if(oldTypeTag == newTypeTag || newTypeTag == TAG_ANY) {
+        return true;
+    }
+
+    switch(oldTypeTag) {
+        case TAG_VOID: {
+            return false;
+        }
+        case TAG_ANY: {
+            return true;
+        }
+        case TAG_NULLABLE: {
+            switch (newTypeTag) {
+                default: {
+                    return false;
+                }
+            }
+        }
+        case TAG_BOOL: {
+            switch (newTypeTag) {
+                default: {
+                    return false;
+                }
+            }
+        }
+        case TAG_STRING: {
+            switch (newTypeTag) {
+                default: {
+                    return false;
+                }
+            }
+        }
+        case TAG_NUMBER: {
+            switch (newTypeTag) {
+                case TAG_CHAR:
+                case TAG_INT:
+                case TAG_FLOAT: {
+                    return true;
+                }
+                default: {
+                    return false;
+                }
+            }
+        }
+        case TAG_CHAR: {
+            switch (newTypeTag) {
+                case TAG_NUMBER:
+                case TAG_INT:
+                case TAG_FLOAT: {
+                    return true;
+                }
+                default: {
+                    return false;
+                }
+            }
+        }
+        case TAG_INT: {
+            switch (newTypeTag) {
+                case TAG_NUMBER:
+                case TAG_CHAR:
+                case TAG_FLOAT: {
+                    return true;
+                }
+                default: {
+                    return false;
+                }
+            }
+        }
+        case TAG_FLOAT: {
+            switch (newTypeTag) {
+                case TAG_NUMBER:
+                case TAG_CHAR:
+                case TAG_INT: {
+                    return true;
+                }
+                default: {
+                    return false;
+                }
+            }
+        }
+    }
+
+    return false;
+}
+
+bool canConvertExplicit(uint8_t oldTypeTag, uint8_t newTypeTag) {
+    if(oldTypeTag == newTypeTag || newTypeTag == TAG_ANY) {
+        return true;
+    }
+
+    switch(oldTypeTag) {
+        case TAG_VOID: {
+            return false;
+        }
+        case TAG_ANY: {
+            return true;
+        }
+        case TAG_NULLABLE: {
+            switch (newTypeTag) {
+                case TAG_BOOL:
+                case TAG_STRING: {
+                    return true;
+                }
+                default: {
+                    return false;
+                }
+            }
+        }
+        case TAG_BOOL: {
+            switch (newTypeTag) {
+                case TAG_STRING:
+                case TAG_NUMBER:
+                case TAG_CHAR:
+                case TAG_INT:
+                case TAG_FLOAT: {
+                    return true;
+                }
+                default: {
+                    return false;
+                }
+            }
+        }
+        case TAG_STRING: {
+            switch (newTypeTag) {
+                case TAG_BOOL: {
+                    return true;
+                }
+                default: {
+                    return false;
+                }
+            }
+        }
+        case TAG_NUMBER: {
+            switch (newTypeTag) {
+                case TAG_BOOL:
+                case TAG_STRING:
+                case TAG_CHAR:
+                case TAG_INT:
+                case TAG_FLOAT: {
+                    return true;
+                }
+                default: {
+                    return false;
+                }
+            }
+        }
+        case TAG_CHAR: {
+            switch (newTypeTag) {
+                case TAG_BOOL:
+                case TAG_STRING:
+                case TAG_NUMBER:
+                case TAG_INT:
+                case TAG_FLOAT: {
+                    return true;
+                }
+                default: {
+                    return false;
+                }
+            }
+        }
+        case TAG_INT: {
+            switch (newTypeTag) {
+                case TAG_BOOL:
+                case TAG_STRING:
+                case TAG_NUMBER:
+                case TAG_CHAR:
+                case TAG_FLOAT: {
+                    return true;
+                }
+                default: {
+                    return false;
+                }
+            }
+        }
+        case TAG_FLOAT: {
+            switch (newTypeTag) {
+                case TAG_BOOL:
+                case TAG_STRING:
+                case TAG_NUMBER:
+                case TAG_CHAR:
+                case TAG_INT: {
+                    return true;
+                }
+                default: {
+                    return false;
+                }
+            }
+        }
+    }
+
+    return false;
 }

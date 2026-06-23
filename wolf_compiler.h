@@ -2,11 +2,11 @@
 #define wolf_compiler_h
 
 #include "wolf_chunk.h"
-#include "wolf_vm.h"
 #include "wolf_scanner.h"
 
 typedef enum {
     AST_LITERAL,
+    AST_IDENTIFIER,
     AST_TYPE,
     AST_UNARY,
     AST_BINARY,
@@ -24,7 +24,8 @@ struct ASTNode {
     void print() {
         switch(nodeType) {
             case AST_TYPE:
-            case AST_LITERAL: {
+            case AST_LITERAL:
+            case AST_IDENTIFIER: {
                 printf(token.asString());
                 break;
             }
@@ -47,24 +48,43 @@ struct ASTNode {
                 break;
             }
             case AST_TERNARY: {
-                printf("(");
-                operand1->print();
-                printf(" if ");
-                operand3->print();
-                printf(" else ");
-                operand2->print();
-                printf(")");
-                break;
+                switch(token.type) {
+                    case TOKEN_IF: {
+                        printf("(");
+                        operand1->print();
+                        printf(" if ");
+                        operand3->print();
+                        printf(" else ");
+                        operand2->print();
+                        printf(")");
+                        break;
+                    }
+                    case TOKEN_VAR_DEC: {
+                        printf("(");
+                        operand1->print();
+                        printf(" ");
+                        operand2->print();
+                        printf(" = ");
+                        operand3->print();
+                        printf(")");
+                        break;
+                    }
+                }
+                
             }
         }
     }
 };
 
 ASTNode* literalNode(Token valueToken);
+ASTNode* identifierNode(Token identifierToken);
 ASTNode* typeNode(Token identifierToken);
+ASTNode* typeNode(Type type, Token fakeToken);
 ASTNode* unaryNode(Token opToken, ASTNode* operand);
 ASTNode* binaryNode(Token opToken, ASTNode* left, ASTNode* right);
+ASTNode* ternaryNode(Token opToken, ASTNode* operand1, ASTNode* operand2, ASTNode* operand3);
 
-bool compile(const char* source, Chunk* chunk, StringDeduplicator& stringDeduplicator);
+bool compile(const char* source, Chunk* chunk, StringDeduplicator& stringDeduplicator,
+        Dictionary<Value, Type>& globalTypes);
 
 #endif

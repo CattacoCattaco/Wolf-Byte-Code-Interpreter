@@ -6,4 +6,7 @@
 Value convertType(uint8_t oldTypeTag, uint8_t newTypeTag, Value oldValue, bool dereference,
         StringDeduplicator& stringDeduplicator);
 
+bool canConvertImplicit(uint8_t oldTypeTag, uint8_t newTypeTag);
+bool canConvertExplicit(uint8_t oldTypeTag, uint8_t newTypeTag);
+
 #endif

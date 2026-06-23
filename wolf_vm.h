@@ -2,7 +2,7 @@
 #define wolf_vm_h
 
 #include <stdio.h>
-#include <cmath>
+#include <vector>
 
 #include "wolf_common.h"
 #include "wolf_math.h"
@@ -12,6 +12,8 @@
 #include "wolf_string_deduplicator.h"
 #include "wolf_type_converter.h"
 #include "wolf_compiler.h"
+
+using std::vector;
 
 typedef enum {
     INTERPRET_OK,
@@ -24,12 +26,21 @@ struct VM {
     size_t index;
     vector<Value> stack;
     StringDeduplicator stringDeduplicator;
+    Dictionary<Value, Value> globalValues;
 
     VM() {
         chunk = NULL;
         index = 0;
         stack = {};
         stringDeduplicator = StringDeduplicator();
+
+        globalValues = Dictionary<Value, Value>();
+        globalValues.keyMatchFunc = [](Value a, Value b){return a.bytes == b.bytes;};
+        globalValues.valueMatchFunc = [](Value a, Value b){return a.i == b.i;};
+        globalValues.keyHashFunc = hash<Value>;
+        globalValues.emptyKey.bytes = NULL;
+        globalValues.emptyValue.i = 0;
+        globalValues.tombstoneValue.i = -1;
     }
 
     void runtimeError(int lineNum, const char* message) {
@@ -1740,6 +1751,19 @@ struct VM {
                 }
                 case OP_POP: {
                     stack.pop_back();
+                    break;
+                }
+                case OP_SET: {
+                    int stackStartSize = stack.size();
+
+                    Value value = stack[stackStartSize - 1];
+                    Value identifier = stack[stackStartSize - 2];
+
+                    stack.pop_back();
+                    stack.pop_back();
+
+                    globalValues.set(identifier, value);
+                    
                     break;
                 }
                 case OP_CONVERT_STATIC: {
