@@ -239,6 +239,65 @@ static void escapePanicMode() {
     }
 }
 
+static Token getNonassignmentToken(Token assignmentToken) {
+    switch (assignmentToken.type) {
+        case TOKEN_PLUS_EQUAL: {
+            assignmentToken.type = TOKEN_PLUS;
+            return assignmentToken;
+        }
+        case TOKEN_MINUS_EQUAL: {
+            assignmentToken.type = TOKEN_MINUS;
+            return assignmentToken;
+        }
+        case TOKEN_STAR_EQUAL: {
+            assignmentToken.type = TOKEN_STAR;
+            return assignmentToken;
+        }
+        case TOKEN_SLASH_EQUAL: {
+            assignmentToken.type = TOKEN_SLASH;
+            return assignmentToken;
+        }
+        case TOKEN_EXPONENT_EQUAL: {
+            assignmentToken.type = TOKEN_EXPONENT;
+            return assignmentToken;
+        }
+        case TOKEN_LEFT_SHIFT_EQUAL: {
+            assignmentToken.type = TOKEN_LEFT_SHIFT;
+            return assignmentToken;
+        }
+        case TOKEN_RIGHT_SHIFT_EQUAL: {
+            assignmentToken.type = TOKEN_RIGHT_SHIFT;
+            return assignmentToken;
+        }
+        case TOKEN_BIT_AND_EQUAL: {
+            assignmentToken.type = TOKEN_BIT_AND;
+            return assignmentToken;
+        }
+        case TOKEN_BIT_OR_EQUAL: {
+            assignmentToken.type = TOKEN_BIT_OR;
+            return assignmentToken;
+        }
+        case TOKEN_BIT_XOR_EQUAL: {
+            assignmentToken.type = TOKEN_BIT_XOR;
+            return assignmentToken;
+        }
+        case TOKEN_AND_EQUAL: {
+            assignmentToken.type = TOKEN_AND;
+            return assignmentToken;
+        }
+        case TOKEN_OR_EQUAL: {
+            assignmentToken.type = TOKEN_OR;
+            return assignmentToken;
+        }
+        case TOKEN_XOR_EQUAL: {
+            assignmentToken.type = TOKEN_XOR;
+            return assignmentToken;
+        }
+    }
+
+    return assignmentToken;
+}
+
 static ASTNode* expression();
 static ParseRule* getRule(TokenType tokenType);
 static ASTNode* parsePrecedence(Precedence precedence);
@@ -293,13 +352,17 @@ static ASTNode* assignment(ASTNode* left) {
         return NULL;
     }
 
-    printf("New left type: %d\n", left->operand1->nodeType);
+    ASTNode* right = parsePrecedence(PREC_ASSIGNMENT);
+
+    if(opToken.type != TOKEN_EQUAL) {
+        Token nonassignmentToken = getNonassignmentToken(opToken);
+        right = binaryNode(nonassignmentToken, left->duplicate(), right);
+        opToken.type = TOKEN_EQUAL;
+    }
     
     left->nodeType = left->operand1->nodeType;
     left->token = left->operand1->token;
     left->operand1 = left->operand1->operand1;
-
-    ASTNode* right = parsePrecedence(PREC_ASSIGNMENT);
 
     return binaryNode(opToken, left, right);
 }
@@ -344,35 +407,35 @@ ParseRule rules[] = {
     [TOKEN_LESS] = {NULL, binary, PREC_COMPARISON},
     [TOKEN_LESS_EQUAL] = {NULL, binary, PREC_COMPARISON},
     [TOKEN_LEFT_SHIFT] = {NULL, binary, PREC_BITWISE},
-    [TOKEN_LEFT_SHIFT_EQUAL] = {},
+    [TOKEN_LEFT_SHIFT_EQUAL] = {NULL, assignment, PREC_ASSIGNMENT},
     [TOKEN_GREATER] = {NULL, binary, PREC_COMPARISON},
     [TOKEN_GREATER_EQUAL] = {NULL, binary, PREC_COMPARISON},
     [TOKEN_RIGHT_SHIFT] = {NULL, binary, PREC_BITWISE},
-    [TOKEN_RIGHT_SHIFT_EQUAL] = {},
+    [TOKEN_RIGHT_SHIFT_EQUAL] = {NULL, assignment, PREC_ASSIGNMENT},
     [TOKEN_PLUS] = {unaryPrefix, binary, PREC_TERM},
-    [TOKEN_PLUS_EQUAL] = {},
+    [TOKEN_PLUS_EQUAL] = {NULL, assignment, PREC_ASSIGNMENT},
     [TOKEN_INCREMENT] = {},
     [TOKEN_MINUS] = {unaryPrefix, binary, PREC_TERM},
-    [TOKEN_MINUS_EQUAL] = {},
+    [TOKEN_MINUS_EQUAL] = {NULL, assignment, PREC_ASSIGNMENT},
     [TOKEN_DECREMENT] = {},
     [TOKEN_STAR] = {NULL, binary, PREC_FACTOR},
-    [TOKEN_STAR_EQUAL] = {},
+    [TOKEN_STAR_EQUAL] = {NULL, assignment, PREC_ASSIGNMENT},
     [TOKEN_EXPONENT] = {NULL, binary, PREC_EXP},
-    [TOKEN_EXPONENT_EQUAL] = {},
+    [TOKEN_EXPONENT_EQUAL] = {NULL, assignment, PREC_ASSIGNMENT},
     [TOKEN_SLASH] = {NULL, binary, PREC_FACTOR},
-    [TOKEN_SLASH_EQUAL] = {},
+    [TOKEN_SLASH_EQUAL] = {NULL, assignment, PREC_ASSIGNMENT},
     [TOKEN_BIT_AND] = {NULL, binary, PREC_BITWISE},
-    [TOKEN_BIT_AND_EQUAL] = {},
+    [TOKEN_BIT_AND_EQUAL] = {NULL, assignment, PREC_ASSIGNMENT},
     [TOKEN_AND] = {NULL, binary, PREC_BOOL},
-    [TOKEN_AND_EQUAL] = {},
+    [TOKEN_AND_EQUAL] = {NULL, assignment, PREC_ASSIGNMENT},
     [TOKEN_BIT_OR] = {NULL, binary, PREC_BITWISE},
-    [TOKEN_BIT_OR_EQUAL] = {},
+    [TOKEN_BIT_OR_EQUAL] = {NULL, assignment, PREC_ASSIGNMENT},
     [TOKEN_OR] = {NULL, binary, PREC_BOOL},
-    [TOKEN_OR_EQUAL] = {},
+    [TOKEN_OR_EQUAL] = {NULL, assignment, PREC_ASSIGNMENT},
     [TOKEN_BIT_XOR] = {NULL, binary, PREC_BITWISE},
-    [TOKEN_BIT_XOR_EQUAL] = {},
+    [TOKEN_BIT_XOR_EQUAL] = {NULL, assignment, PREC_ASSIGNMENT},
     [TOKEN_XOR] = {NULL, binary, PREC_BOOL},
-    [TOKEN_XOR_EQUAL] = {},
+    [TOKEN_XOR_EQUAL] = {NULL, assignment, PREC_ASSIGNMENT},
     [TOKEN_IDENTIFIER] = {identifier, NULL, PREC_PRIMARY},
     [TOKEN_NUMBER] = {literal, NULL, PREC_PRIMARY},
     [TOKEN_STRING] = {literal, NULL, PREC_PRIMARY},

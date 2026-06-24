@@ -147,6 +147,12 @@ template<typename TKey, typename TValue> struct Dictionary {
         Dictionary<TKey, TValue> newDict = Dictionary<TKey, TValue>();
         newDict.capacity = newCapacity;
         newDict.entries = newEntries;
+        newDict.keyMatchFunc = keyMatchFunc;
+        newDict.valueMatchFunc = valueMatchFunc;
+        newDict.keyHashFunc = keyHashFunc;
+        newDict.emptyKey = emptyKey;
+        newDict.emptyValue = emptyValue;
+        newDict.tombstoneValue = tombstoneValue;
 
         for(int i = 0; i < capacity; i++) {
             DictionaryEntry<TKey, TValue> oldEntry = entries[i];

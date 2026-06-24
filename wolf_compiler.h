@@ -21,6 +21,20 @@ struct ASTNode {
     ASTNode* operand3;
     Type returnType;
 
+    ASTNode* duplicate() {
+        ASTNode* result = new ASTNode();
+
+        result->nodeType = nodeType;
+        result->token = token;
+        result->returnType = returnType;
+
+        result->operand1 = operand1 == NULL ? operand1 : operand1->duplicate();
+        result->operand2 = operand2 == NULL ? operand2 : operand2->duplicate();
+        result->operand3 = operand3 == NULL ? operand3 : operand3->duplicate();
+
+        return result;
+    }
+
     void print() {
         switch(nodeType) {
             case AST_TYPE:

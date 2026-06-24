@@ -14,11 +14,56 @@ print(-2.5)
 5 + 3
 
 print(x)
+print(y)
 
-y = x = 7
+y += x *= 7
 
 print(x)
 print(y)
+
+x **= 2
+y /= 3.5
+
+print(x)
+print(y)
+
+x -= 5
+
+print(x)
+
+x >>= 2
+
+print(x)
+
+x ^= 1
+
+print(x)
+
+x >>= 4
+
+print(x)
+
+x &= 25
+
+print(x)
+
+x |= 3
+
+print(x)
+
+print(b)
+
+b &&= true
+
+print(b)
+
+b ||= 1 + 2
+
+print(b)
+
+b ^^= false
+
+print(b)
 
 int x = 5
 

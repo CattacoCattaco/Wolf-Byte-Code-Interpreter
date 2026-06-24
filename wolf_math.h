@@ -32,11 +32,11 @@ template<typename T,
         std::enable_if_t<std::is_integral<T>::value, bool> = true
         > T pow(T b, T x) {
     if(x == 0) return 1;
-    if(x == 1) return x;
+    if(x == 1) return b;
 
     if(x < 0) return 0;
 
-    T tmp = pow(b, x/2);
+    T tmp = pow<T>(b, x/2);
     if (x % 2 == 0) return tmp * tmp;
     else return b * tmp * tmp;
 }
