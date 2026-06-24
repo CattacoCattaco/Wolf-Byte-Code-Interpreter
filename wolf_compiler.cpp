@@ -94,8 +94,8 @@ ASTNode* ternaryNode(Token opToken, ASTNode* operand1, ASTNode* operand2, ASTNod
 
 typedef enum {
     PREC_NONE,
-    PREC_TERNARY, // if else
     PREC_ASSIGNMENT, // = and its variants
+    PREC_TERNARY, // if else
     PREC_BOOL, // and, or, and xor
     PREC_COMPARISON, // ==, !=, >, >=, <, <=
     PREC_BITWISE, // &, |, ^, <<, and >>
@@ -284,6 +284,26 @@ static ASTNode* conversion(ASTNode* left) {
     return binaryNode(asToken, left, right);
 }
 
+static ASTNode* assignment(ASTNode* left) {
+    Token opToken = parser.previous;
+
+    if(left->nodeType != AST_UNARY || left->operand1 == NULL || left->token.type != TOKEN_VAR_GET 
+            || left->operand1->nodeType != AST_IDENTIFIER) {
+        errorAt(&left->token, "Expected identifier before assignment\n");
+        return NULL;
+    }
+
+    printf("New left type: %d\n", left->operand1->nodeType);
+    
+    left->nodeType = left->operand1->nodeType;
+    left->token = left->operand1->token;
+    left->operand1 = left->operand1->operand1;
+
+    ASTNode* right = parsePrecedence(PREC_ASSIGNMENT);
+
+    return binaryNode(opToken, left, right);
+}
+
 static ASTNode* binary(ASTNode* left) {
     Token opToken = parser.previous;
     ParseRule* rule = getRule(opToken.type);
@@ -317,7 +337,7 @@ ParseRule rules[] = {
     [TOKEN_BIT_NOT] = {unaryPrefix, NULL, PREC_UNARY},
     [TOKEN_COLON] = {},
     [TOKEN_NEW_LINE] = {},
-    [TOKEN_EQUAL] = {},
+    [TOKEN_EQUAL] = {NULL, assignment, PREC_ASSIGNMENT},
     [TOKEN_EQUAL_EQUAL] = {NULL, binary, PREC_COMPARISON},
     [TOKEN_NOT] = {unaryPrefix, NULL, PREC_UNARY},
     [TOKEN_NOT_EQUAL] = {NULL, binary, PREC_COMPARISON},
@@ -407,7 +427,7 @@ static ASTNode* parsePrecedence(Precedence precedence) {
 }
 
 static ASTNode* expression() {
-    return parsePrecedence(PREC_TERNARY);
+    return parsePrecedence(PREC_ASSIGNMENT);
 }
 
 static ASTNode* statement() {
@@ -1162,6 +1182,35 @@ static Type typeCheckBinary(ASTNode& expression, StringDeduplicator& stringDedup
 
             return leftType;
         }
+        case TOKEN_EQUAL: {
+            printf("Left type: %d, Right type: %d\n", expression.operand1->nodeType, expression.operand2->nodeType);
+            uint8_t leftTag = getTypeTag(leftType);
+            uint8_t rightTag = getTypeTag(rightType);
+
+            if(canConvertImplicit(rightTag, leftTag)) {
+                if(rightTag != leftTag) {
+                    Token fakeAs = Token();
+                    fakeAs.type = TOKEN_AS;
+                    fakeAs.line = expression.operand2->token.line;
+                    expression.operand2 = binaryNode(fakeAs, expression.operand2, 
+                            typeNode(leftType, fakeAs));
+                    expression.operand2->returnType = leftType;
+                }
+
+                return leftType;
+            }
+            else {
+                char* errorMessage;
+                strcpy(errorMessage, "Cannot implicitly convert value of type ");
+                strcat(errorMessage, rightType.name);
+                strcat(errorMessage, " to type ");
+                strcat(errorMessage, leftType.name);
+                strcat(errorMessage, ".");
+                errorAt(&expression.token, errorMessage);
+
+                return typeError;
+            }
+        }
     }
 
     errorAt(&expression.token, "Unexpected binary expression. (Compiler malfunction!)");
@@ -1600,8 +1649,8 @@ static void compileBinary(ASTNode* expression, StringDeduplicator& stringDedupli
                     leftType.name, returnType.name);
             return;
         }
-        case TOKEN_VAR_DEC: {
-            emitByte(OP_XOR_INT, line);
+        case TOKEN_EQUAL: {
+            emitByte(OP_SET_AND_RETURN, line);
             return;
         }
     }

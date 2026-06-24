@@ -1766,6 +1766,20 @@ struct VM {
 
                     break;
                 }
+                case OP_SET_AND_RETURN: {
+                    int stackStartSize = stack.size();
+
+                    Value value = stack[stackStartSize - 1];
+                    Value identifier = stack[stackStartSize - 2];
+
+                    stack.pop_back();
+
+                    globalValues.set(identifier, value);
+
+                    stack[stackStartSize - 2] = value;
+
+                    break;
+                }
                 case OP_GET: {
                     int stackStartSize = stack.size();
 
