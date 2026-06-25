@@ -80,7 +80,11 @@ struct Chunk {
     }
 
     void writeConstant(Value value, unsigned int lineNum) {
-        unsigned int address = appendConstant(value);
+        unsigned int address = getConstantAddress(value);
+        if(address == -1) {
+            address = appendConstant(value);
+        }
+        
         if(address <= 255) {
             writeByte(OP_CONSTANT, lineNum);
             writeByte(address, lineNum);
@@ -122,6 +126,17 @@ struct Chunk {
         }
 
         return lineNumbers.at(lineNumsIndex).lineNum;
+    }
+
+    int64_t getConstantAddress(Value value) {
+        int64_t constantCount = constants.size();
+        for(int i = 0; i < constantCount; i++) {
+            if(constants[i].i == value.i) {
+                return i;
+            }
+        }
+        
+        return -1;
     }
 
     unsigned int appendConstant(Value value) {
