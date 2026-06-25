@@ -65,12 +65,14 @@ b ^^= false
 
 print(b)
 
-print("Bob" == "Joe")
+print(bob == "Joe")
 
-print("Bob" == "Bob")
+print(bob == "Bob")
 
 int x = 5
 
 float y
 
 bool b
+
+string bob = "Bob"

@@ -1770,13 +1770,27 @@ struct VM {
 
                     break;
                 }
-                case OP_GET: {
+                case OP_GET_IN_PLACE: {
                     int stackStartSize = stack.size();
 
                     Value identifier = stack[stackStartSize - 1];
 
                     bool success = true;
                     stack[stackStartSize - 1] = globalValues.get(identifier, success);
+
+                    break;
+                }
+                case OP_GET_STRING: {
+                    int stackStartSize = stack.size();
+
+                    Value identifier = stack[stackStartSize - 1];
+
+                    bool success = true;
+                    stack[stackStartSize - 1] = globalValues.get(identifier, success);
+
+                    int64_t& refCount = stringDeduplicator.getRefCount(stack[stackStartSize - 1]);
+
+                    refCount += 1;
 
                     break;
                 }

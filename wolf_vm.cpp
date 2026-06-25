@@ -53,8 +53,9 @@ InterpretResult run(const char* source) {
             }
             case TAG_STRING: {
                 char* string = getString(entry.value);
-                printf(string);
+                printf("\"%s\"", string);
                 delete[] string;
+                break;
             }
             case TAG_CHAR: {
                 printChar(entry.value);
@@ -79,9 +80,9 @@ InterpretResult run(const char* source) {
         }
         else if(globalType == typeAny && entry.value.bytes[0] == TAG_STRING) {
             vm.stringDeduplicator.removeReference(detagValue(entry.value));
+            delete[] entry.value.bytes;
         }
-
-        if(success && !globalType.inPlace) {
+        else if(!globalType.inPlace) {
             delete[] entry.value.bytes;
         }
 

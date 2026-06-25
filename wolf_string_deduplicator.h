@@ -38,6 +38,10 @@ struct StringDeduplicator {
         }
     }
 
+    int64_t& getRefCount(Value tempValue) {
+        return strings.findEntry(tempValue)->value;
+    }
+
     void removeReference(Value oldValue) {
         DictionaryEntry<Value, int64_t>* entry = strings.findEntry(oldValue);
 

@@ -1470,7 +1470,13 @@ static void compileUnary(ASTNode* expression, StringDeduplicator& stringDeduplic
             return;
         }
         case TOKEN_VAR_GET: {
-            emitByte(OP_GET, expression->token.line);
+            if(inputType.inPlace) {
+                emitByte(OP_GET_IN_PLACE, expression->token.line);
+            }
+            else {
+                emitByte(OP_GET_STRING, expression->token.line);
+            }
+            
             return;
         }
     }
