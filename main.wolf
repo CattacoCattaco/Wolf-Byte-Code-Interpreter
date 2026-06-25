@@ -65,6 +65,10 @@ b ^^= false
 
 print(b)
 
+print("Bob" == "Joe")
+
+print("Bob" == "Bob")
+
 int x = 5
 
 float y

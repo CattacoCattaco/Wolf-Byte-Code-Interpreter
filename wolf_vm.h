@@ -903,16 +903,11 @@ struct VM {
                     stack.pop_back();
                     Value a = stack[stackStartSize - 2];
 
-                    char* aValue = getString(a);
-                    char* bValue = getString(b);
-
-                    stack[stackStartSize - 2] = newBoolValue(strcmp(aValue, bValue) == 0);
-
-                    delete[] aValue;
-                    delete[] bValue;
+                    stack[stackStartSize - 2] = newBoolValue(a.bytes == b.bytes);
 
                     stringDeduplicator.removeReference(a);
                     stringDeduplicator.removeReference(b);
+
                     break;
                 }
                 case OP_EQUAL_TAGGED: {
@@ -929,20 +924,15 @@ struct VM {
 
                     switch(aTypeTag) {
                         TAG_STRING: {
-                            char* aValue = getString(aDetagged);
                             stringDeduplicator.removeReference(aDetagged);
 
                             if(bTypeTag == TAG_STRING) {
-                                char* bValue = getString(bDetagged);
-                                result = strcmp(aValue, bValue) == 0;
+                                result = a.bytes == b.bytes;
                                 stringDeduplicator.removeReference(bDetagged);
-                                delete[] bValue;
                             }
                             else {
                                 result = false;
                             }
-
-                            delete[] aValue;
 
                             break;
                         }
