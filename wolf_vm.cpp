@@ -38,7 +38,7 @@ InterpretResult run(const char* source) {
         }
 
         DictionaryEntry<Value, Type>* typeEntry = globalTypes.findEntry(entry.key);
-        bool success = typeEntry->key.bytes != NULL;
+        bool success = typeEntry->key.bytes != nullptr;
         Type globalType = typeEntry->value;
 
         if(!success) {

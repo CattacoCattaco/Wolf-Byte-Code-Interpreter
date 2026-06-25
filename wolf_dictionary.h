@@ -46,26 +46,26 @@ template<typename TKey, typename TValue> struct Dictionary {
     Dictionary<TKey, TValue>() {
         count = 0;
         capacity = 0;
-        entries = NULL;
+        entries = nullptr;
         keyHashFunc = hash<TKey>;
     }
 
     DictionaryEntry<TKey, TValue>* findEntry(TKey key) {
         if(capacity == 0) {
-            return NULL;
+            return nullptr;
         }
 
         uint32_t index = keyHashFunc(key) % capacity;
 
-        DictionaryEntry<TKey, TValue>* tombstone = NULL;
+        DictionaryEntry<TKey, TValue>* tombstone = nullptr;
 
         for(int64_t i = 1; true; i++) {
             DictionaryEntry<TKey, TValue>* entry = &entries[index];
             if(keyMatchFunc(entry->key, emptyKey)) {
                 if(valueMatchFunc(entry->value, emptyValue)) {
-                    return tombstone == NULL ? entry : tombstone;
+                    return tombstone == nullptr ? entry : tombstone;
                 }
-                else if(tombstone == NULL) {
+                else if(tombstone == nullptr) {
                     tombstone = entry;
                 }
             }
@@ -82,7 +82,7 @@ template<typename TKey, typename TValue> struct Dictionary {
         FREE_ARRAY(DictionaryEntry<TKey COMMA TValue>, entries, capacity);
         count = 0;
         capacity = 0;
-        entries = NULL;
+        entries = nullptr;
     }
 
     void set(TKey key, TValue value) {
@@ -122,7 +122,7 @@ template<typename TKey, typename TValue> struct Dictionary {
         }
 
         DictionaryEntry<TKey, TValue>* entry = findEntry(key);
-        if(entry == NULL) {
+        if(entry == nullptr) {
             success = false;
             return;
         }

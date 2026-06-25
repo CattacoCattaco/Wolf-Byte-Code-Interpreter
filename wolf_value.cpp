@@ -9,13 +9,13 @@ uint8_t emptyByte = 0;
 
 Type typeVoid = {
     .name = "void",
-    .inherits = NULL,
+    .inherits = nullptr,
     .getSizeFn = getTaggedValueSize,
 };
 
 Type typeAny = {
     .name = "any",
-    .inherits = NULL,
+    .inherits = nullptr,
     .getSizeFn = getTaggedValueSize,
 };
 
@@ -209,20 +209,20 @@ Value newStringValue(const char* characters) {
 
 Value newNumberValue(const char* source) {
     if(strstr(source, ".") == NULL) {
-        return newIntValue(_strtoi64(source, NULL, 10));
+        return newIntValue(_strtoi64(source, nullptr, 10));
     }
     else {
-        return newFloatValue(strtof(source, NULL));
+        return newFloatValue(strtof(source, nullptr));
     }
 }
 
 Value newNumberValueAsNum(const char* source) {
     if(strstr(source, ".") == NULL) {
-        Value intValue = newIntValue(_strtoi64(source, NULL, 10));
+        Value intValue = newIntValue(_strtoi64(source, nullptr, 10));
         return tagValue(typeInt, intValue);
     }
     else {
-        Value floatValue = newFloatValue(strtof(source, NULL));
+        Value floatValue = newFloatValue(strtof(source, nullptr));
         return tagValue(typeFloat, floatValue);
     }
 }
@@ -293,8 +293,8 @@ void printFloat(Value value) {
 }
 
 bool stringsMatchByChars(Value a, Value b) {
-    if(a.bytes == NULL || b.bytes == NULL) {
-        return a.bytes == NULL && b.bytes == NULL;
+    if(a.bytes == nullptr || b.bytes == nullptr) {
+        return a.bytes == nullptr && b.bytes == nullptr;
     }
     
     char* aValue = getString(a);

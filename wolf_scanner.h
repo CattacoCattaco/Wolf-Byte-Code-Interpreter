@@ -152,7 +152,7 @@ struct Token {
 
     Token() {
         type = TOKEN_EOF;
-        start = NULL;
+        start = nullptr;
         length = 0;
         line = 0;
     }

@@ -6,7 +6,7 @@
 void* reallocate(void* pointer, size_t oldSize, size_t newSize) {
 	if (newSize == 0) {
 		delete[] ((uint8_t*)pointer);
-		return NULL;
+		return nullptr;
 	}
 
 	uint8_t* result = new uint8_t[newSize];

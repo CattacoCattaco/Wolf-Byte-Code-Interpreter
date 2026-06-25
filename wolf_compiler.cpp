@@ -17,8 +17,8 @@ ASTNode* literalNode(Token valueToken) {
     return new ASTNode {
         .nodeType = AST_LITERAL,
         .token = valueToken,
-        .operand1 = NULL,
-        .operand2 = NULL,
+        .operand1 = nullptr,
+        .operand2 = nullptr,
         .returnType = typeAny,
     };
 }
@@ -27,8 +27,8 @@ ASTNode* identifierNode(Token identifierToken) {
     return new ASTNode {
         .nodeType = AST_IDENTIFIER,
         .token = identifierToken,
-        .operand1 = NULL,
-        .operand2 = NULL,
+        .operand1 = nullptr,
+        .operand2 = nullptr,
         .returnType = typeAny,
     };
 }
@@ -37,8 +37,8 @@ ASTNode* typeNode(Token identifierToken) {
     return new ASTNode {
         .nodeType = AST_TYPE,
         .token = identifierToken,
-        .operand1 = NULL,
-        .operand2 = NULL,
+        .operand1 = nullptr,
+        .operand2 = nullptr,
         .returnType = typeAny,
     };
 }
@@ -52,9 +52,9 @@ ASTNode* typeNode(Type type, Token fakeToken) {
     return new ASTNode {
         .nodeType = AST_TYPE,
         .token = typeToken,
-        .operand1 = NULL,
-        .operand2 = NULL,
-        .operand3 = NULL,
+        .operand1 = nullptr,
+        .operand2 = nullptr,
+        .operand3 = nullptr,
         .returnType = type,
     };
 }
@@ -64,8 +64,8 @@ ASTNode* unaryNode(Token opToken, ASTNode* operand) {
         .nodeType = AST_UNARY,
         .token = opToken,
         .operand1 = operand,
-        .operand2 = NULL,
-        .operand3 = NULL,
+        .operand2 = nullptr,
+        .operand3 = nullptr,
         .returnType = typeAny,
     };
 }
@@ -76,7 +76,7 @@ ASTNode* binaryNode(Token opToken, ASTNode* left, ASTNode* right) {
         .token = opToken,
         .operand1 = left,
         .operand2 = right,
-        .operand3 = NULL,
+        .operand3 = nullptr,
         .returnType = typeAny,
     };
 }
@@ -112,8 +112,8 @@ typedef ASTNode* (*PrefixParseFn)();
 typedef ASTNode* (*InfixParseFn)(ASTNode*);
 
 struct ParseRule {
-    PrefixParseFn prefix = NULL;
-    InfixParseFn infix = NULL;
+    PrefixParseFn prefix = nullptr;
+    InfixParseFn infix = nullptr;
     Precedence precedence = PREC_NONE;
 };
 
@@ -346,10 +346,10 @@ static ASTNode* conversion(ASTNode* left) {
 static ASTNode* assignment(ASTNode* left) {
     Token opToken = parser.previous;
 
-    if(left->nodeType != AST_UNARY || left->operand1 == NULL || left->token.type != TOKEN_VAR_GET 
+    if(left->nodeType != AST_UNARY || left->operand1 == nullptr || left->token.type != TOKEN_VAR_GET 
             || left->operand1->nodeType != AST_IDENTIFIER) {
         errorAt(&left->token, "Expected identifier before assignment\n");
-        return NULL;
+        return nullptr;
     }
 
     ASTNode* right = parsePrecedence(PREC_ASSIGNMENT);
@@ -389,7 +389,7 @@ static ASTNode* ternary(ASTNode* trueResult) {
 }
 
 ParseRule rules[] = {
-    [TOKEN_LEFT_PAREN] = {grouping, NULL, PREC_PRIMARY},
+    [TOKEN_LEFT_PAREN] = {grouping, nullptr, PREC_PRIMARY},
     [TOKEN_RIGHT_PAREN] = {},
     [TOKEN_LEFT_BRACKET] = {},
     [TOKEN_RIGHT_BRACKET] = {},
@@ -397,51 +397,51 @@ ParseRule rules[] = {
     [TOKEN_RIGHT_BRACE] = {},
     [TOKEN_COMMA] = {},
     [TOKEN_DOT] = {},
-    [TOKEN_BIT_NOT] = {unaryPrefix, NULL, PREC_UNARY},
+    [TOKEN_BIT_NOT] = {unaryPrefix, nullptr, PREC_UNARY},
     [TOKEN_COLON] = {},
     [TOKEN_NEW_LINE] = {},
-    [TOKEN_EQUAL] = {NULL, assignment, PREC_ASSIGNMENT},
-    [TOKEN_EQUAL_EQUAL] = {NULL, binary, PREC_COMPARISON},
-    [TOKEN_NOT] = {unaryPrefix, NULL, PREC_UNARY},
-    [TOKEN_NOT_EQUAL] = {NULL, binary, PREC_COMPARISON},
-    [TOKEN_LESS] = {NULL, binary, PREC_COMPARISON},
-    [TOKEN_LESS_EQUAL] = {NULL, binary, PREC_COMPARISON},
-    [TOKEN_LEFT_SHIFT] = {NULL, binary, PREC_BITWISE},
-    [TOKEN_LEFT_SHIFT_EQUAL] = {NULL, assignment, PREC_ASSIGNMENT},
-    [TOKEN_GREATER] = {NULL, binary, PREC_COMPARISON},
-    [TOKEN_GREATER_EQUAL] = {NULL, binary, PREC_COMPARISON},
-    [TOKEN_RIGHT_SHIFT] = {NULL, binary, PREC_BITWISE},
-    [TOKEN_RIGHT_SHIFT_EQUAL] = {NULL, assignment, PREC_ASSIGNMENT},
+    [TOKEN_EQUAL] = {nullptr, assignment, PREC_ASSIGNMENT},
+    [TOKEN_EQUAL_EQUAL] = {nullptr, binary, PREC_COMPARISON},
+    [TOKEN_NOT] = {unaryPrefix, nullptr, PREC_UNARY},
+    [TOKEN_NOT_EQUAL] = {nullptr, binary, PREC_COMPARISON},
+    [TOKEN_LESS] = {nullptr, binary, PREC_COMPARISON},
+    [TOKEN_LESS_EQUAL] = {nullptr, binary, PREC_COMPARISON},
+    [TOKEN_LEFT_SHIFT] = {nullptr, binary, PREC_BITWISE},
+    [TOKEN_LEFT_SHIFT_EQUAL] = {nullptr, assignment, PREC_ASSIGNMENT},
+    [TOKEN_GREATER] = {nullptr, binary, PREC_COMPARISON},
+    [TOKEN_GREATER_EQUAL] = {nullptr, binary, PREC_COMPARISON},
+    [TOKEN_RIGHT_SHIFT] = {nullptr, binary, PREC_BITWISE},
+    [TOKEN_RIGHT_SHIFT_EQUAL] = {nullptr, assignment, PREC_ASSIGNMENT},
     [TOKEN_PLUS] = {unaryPrefix, binary, PREC_TERM},
-    [TOKEN_PLUS_EQUAL] = {NULL, assignment, PREC_ASSIGNMENT},
+    [TOKEN_PLUS_EQUAL] = {nullptr, assignment, PREC_ASSIGNMENT},
     [TOKEN_INCREMENT] = {},
     [TOKEN_MINUS] = {unaryPrefix, binary, PREC_TERM},
-    [TOKEN_MINUS_EQUAL] = {NULL, assignment, PREC_ASSIGNMENT},
+    [TOKEN_MINUS_EQUAL] = {nullptr, assignment, PREC_ASSIGNMENT},
     [TOKEN_DECREMENT] = {},
-    [TOKEN_STAR] = {NULL, binary, PREC_FACTOR},
-    [TOKEN_STAR_EQUAL] = {NULL, assignment, PREC_ASSIGNMENT},
-    [TOKEN_EXPONENT] = {NULL, binary, PREC_EXP},
-    [TOKEN_EXPONENT_EQUAL] = {NULL, assignment, PREC_ASSIGNMENT},
-    [TOKEN_SLASH] = {NULL, binary, PREC_FACTOR},
-    [TOKEN_SLASH_EQUAL] = {NULL, assignment, PREC_ASSIGNMENT},
-    [TOKEN_BIT_AND] = {NULL, binary, PREC_BITWISE},
-    [TOKEN_BIT_AND_EQUAL] = {NULL, assignment, PREC_ASSIGNMENT},
-    [TOKEN_AND] = {NULL, binary, PREC_BOOL},
-    [TOKEN_AND_EQUAL] = {NULL, assignment, PREC_ASSIGNMENT},
-    [TOKEN_BIT_OR] = {NULL, binary, PREC_BITWISE},
-    [TOKEN_BIT_OR_EQUAL] = {NULL, assignment, PREC_ASSIGNMENT},
-    [TOKEN_OR] = {NULL, binary, PREC_BOOL},
-    [TOKEN_OR_EQUAL] = {NULL, assignment, PREC_ASSIGNMENT},
-    [TOKEN_BIT_XOR] = {NULL, binary, PREC_BITWISE},
-    [TOKEN_BIT_XOR_EQUAL] = {NULL, assignment, PREC_ASSIGNMENT},
-    [TOKEN_XOR] = {NULL, binary, PREC_BOOL},
-    [TOKEN_XOR_EQUAL] = {NULL, assignment, PREC_ASSIGNMENT},
-    [TOKEN_IDENTIFIER] = {identifier, NULL, PREC_PRIMARY},
-    [TOKEN_NUMBER] = {literal, NULL, PREC_PRIMARY},
-    [TOKEN_STRING] = {literal, NULL, PREC_PRIMARY},
-    [TOKEN_AS] = {NULL, conversion, PREC_CONVERSION},
-    [TOKEN_TRUE] = {literal, NULL, PREC_PRIMARY},
-    [TOKEN_FALSE] = {literal, NULL, PREC_PRIMARY},
+    [TOKEN_STAR] = {nullptr, binary, PREC_FACTOR},
+    [TOKEN_STAR_EQUAL] = {nullptr, assignment, PREC_ASSIGNMENT},
+    [TOKEN_EXPONENT] = {nullptr, binary, PREC_EXP},
+    [TOKEN_EXPONENT_EQUAL] = {nullptr, assignment, PREC_ASSIGNMENT},
+    [TOKEN_SLASH] = {nullptr, binary, PREC_FACTOR},
+    [TOKEN_SLASH_EQUAL] = {nullptr, assignment, PREC_ASSIGNMENT},
+    [TOKEN_BIT_AND] = {nullptr, binary, PREC_BITWISE},
+    [TOKEN_BIT_AND_EQUAL] = {nullptr, assignment, PREC_ASSIGNMENT},
+    [TOKEN_AND] = {nullptr, binary, PREC_BOOL},
+    [TOKEN_AND_EQUAL] = {nullptr, assignment, PREC_ASSIGNMENT},
+    [TOKEN_BIT_OR] = {nullptr, binary, PREC_BITWISE},
+    [TOKEN_BIT_OR_EQUAL] = {nullptr, assignment, PREC_ASSIGNMENT},
+    [TOKEN_OR] = {nullptr, binary, PREC_BOOL},
+    [TOKEN_OR_EQUAL] = {nullptr, assignment, PREC_ASSIGNMENT},
+    [TOKEN_BIT_XOR] = {nullptr, binary, PREC_BITWISE},
+    [TOKEN_BIT_XOR_EQUAL] = {nullptr, assignment, PREC_ASSIGNMENT},
+    [TOKEN_XOR] = {nullptr, binary, PREC_BOOL},
+    [TOKEN_XOR_EQUAL] = {nullptr, assignment, PREC_ASSIGNMENT},
+    [TOKEN_IDENTIFIER] = {identifier, nullptr, PREC_PRIMARY},
+    [TOKEN_NUMBER] = {literal, nullptr, PREC_PRIMARY},
+    [TOKEN_STRING] = {literal, nullptr, PREC_PRIMARY},
+    [TOKEN_AS] = {nullptr, conversion, PREC_CONVERSION},
+    [TOKEN_TRUE] = {literal, nullptr, PREC_PRIMARY},
+    [TOKEN_FALSE] = {literal, nullptr, PREC_PRIMARY},
     [TOKEN_NULL] = {},
     [TOKEN_IS] = {},
     [TOKEN_PRINT] = {},
@@ -451,9 +451,9 @@ ParseRule rules[] = {
     [TOKEN_END] = {},
     [TOKEN_BREAK] = {},
     [TOKEN_CONTINUE] = {},
-    [TOKEN_IF] = {NULL, ternary, PREC_TERNARY},
+    [TOKEN_IF] = {nullptr, ternary, PREC_TERNARY},
     [TOKEN_ELIF] = {},
-    [TOKEN_ELSE] = {NULL, NULL, PREC_NONE},
+    [TOKEN_ELSE] = {nullptr, nullptr, PREC_NONE},
     [TOKEN_SWITCH] = {},
     [TOKEN_FOR] = {},
     [TOKEN_WHILE] = {},
@@ -473,9 +473,9 @@ static ParseRule* getRule(TokenType tokenType) {
 static ASTNode* parsePrecedence(Precedence precedence) {
     advance();
     PrefixParseFn prefixRule = getRule(parser.previous.type)->prefix;
-    if(prefixRule == NULL) {
+    if(prefixRule == nullptr) {
         error("Expression expected");
-        return NULL;
+        return nullptr;
     }
 
     ASTNode* left = prefixRule();
@@ -512,7 +512,7 @@ static ASTNode* statement() {
         return expressionStatement;
     }
 
-    return NULL;
+    return nullptr;
 }
 
 static ASTNode* varOrFuncDeclaration() {
@@ -1773,7 +1773,7 @@ bool compile(const char* source, Chunk* chunk, StringDeduplicator& stringDedupli
     globalTypes.keyMatchFunc = [](Value a, Value b){return a.bytes == b.bytes;};
     globalTypes.valueMatchFunc = [](Type a, Type b){return a == b;};
     globalTypes.keyHashFunc = hash<Value>;
-    globalTypes.emptyKey.bytes = NULL;
+    globalTypes.emptyKey.bytes = nullptr;
     globalTypes.emptyValue = typeVoid;
     globalTypes.tombstoneValue = typeError;
 

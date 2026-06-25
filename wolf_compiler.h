@@ -28,9 +28,9 @@ struct ASTNode {
         result->token = token;
         result->returnType = returnType;
 
-        result->operand1 = operand1 == NULL ? operand1 : operand1->duplicate();
-        result->operand2 = operand2 == NULL ? operand2 : operand2->duplicate();
-        result->operand3 = operand3 == NULL ? operand3 : operand3->duplicate();
+        result->operand1 = operand1 == nullptr ? operand1 : operand1->duplicate();
+        result->operand2 = operand2 == nullptr ? operand2 : operand2->duplicate();
+        result->operand3 = operand3 == nullptr ? operand3 : operand3->duplicate();
 
         return result;
     }

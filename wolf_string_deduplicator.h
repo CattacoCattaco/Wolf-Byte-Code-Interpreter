@@ -12,7 +12,7 @@ struct StringDeduplicator {
         strings.keyMatchFunc = stringsMatchByChars;
         strings.valueMatchFunc = [](int64_t a, int64_t b){return a == b;};
         strings.keyHashFunc = hashStringByChars;
-        strings.emptyKey.bytes = NULL;
+        strings.emptyKey.bytes = nullptr;
         strings.emptyValue = 0;
         strings.tombstoneValue = -1;
     }
@@ -41,7 +41,7 @@ struct StringDeduplicator {
     void removeReference(Value oldValue) {
         DictionaryEntry<Value, int64_t>* entry = strings.findEntry(oldValue);
 
-        if(entry == NULL || entry->key.bytes == NULL) {
+        if(entry == nullptr || entry->key.bytes == nullptr) {
             return;
         }
 
@@ -57,7 +57,7 @@ struct StringDeduplicator {
     void free() {
         for(int i = 0; i < strings.capacity; i++) {
             DictionaryEntry<Value, int64_t> entry = strings.entries[i];
-            if(entry.key.bytes != NULL) {
+            if(entry.key.bytes != nullptr) {
                 delete[] entry.key.bytes;
             }
         }
@@ -73,7 +73,7 @@ struct StringDeduplicator {
 
         for(int i = 0; i < strings.capacity; i++) {
             DictionaryEntry<Value, int64_t> entry = strings.entries[i];
-            if(entry.key.bytes == NULL) {
+            if(entry.key.bytes == nullptr) {
                 continue;
             }
 

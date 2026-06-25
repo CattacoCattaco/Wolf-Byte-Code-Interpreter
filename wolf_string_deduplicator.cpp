@@ -16,7 +16,7 @@ Value getString(const char* string, StringDeduplicator& stringDeduplicator) {
     stringDeduplicator.removeReference(stringValue);
     
     if(noString) {
-        stringValue.bytes = NULL;
+        stringValue.bytes = nullptr;
     }
 
     return stringValue;

@@ -10,17 +10,17 @@
 using std::vector;
 
 template<typename T> struct StringMatchNode {
-    char* charMatches = NULL;
-    StringMatchNode<T>* matchNodes = NULL;
-    T* result = NULL;
+    char* charMatches = nullptr;
+    StringMatchNode<T>* matchNodes = nullptr;
+    T* result = nullptr;
 
     T checkResult(const char* compString, int position, T defaultResult) {
         if(position == strlen(compString)) {
-            if(result == NULL) return defaultResult;
+            if(result == nullptr) return defaultResult;
             return *result;
         }
 
-        if(charMatches == NULL) return defaultResult;
+        if(charMatches == nullptr) return defaultResult;
 
         for(int i = 0; i < strlen(charMatches); i++) {
             if(compString[position] == charMatches[i]) {
@@ -49,7 +49,7 @@ template<typename T> struct StringMatcher {
         StringMatchNode<T>* node = &startNode;
 
         for(int i = 0; i < strlen(matchString); i++) {
-            if(node->charMatches != NULL) {
+            if(node->charMatches != nullptr) {
                 bool foundMatch = false;
 
                 for(int j = 0; j < strlen(node->charMatches); j++) {

@@ -53,8 +53,8 @@ typedef uint32_t (*GetSizeFn)(Value);
 
 struct Type {
     const char* name = "";
-    Type* inherits = NULL;
-    GetSizeFn getSizeFn = NULL;
+    Type* inherits = nullptr;
+    GetSizeFn getSizeFn = nullptr;
     bool inPlace = false;
 
     bool operator==(Type other) {

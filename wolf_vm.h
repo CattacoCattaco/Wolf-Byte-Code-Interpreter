@@ -29,7 +29,7 @@ struct VM {
     Dictionary<Value, Value> globalValues;
 
     VM() {
-        chunk = NULL;
+        chunk = nullptr;
         index = 0;
         stack = {};
         stringDeduplicator = StringDeduplicator();
@@ -38,7 +38,7 @@ struct VM {
         globalValues.keyMatchFunc = [](Value a, Value b){return a.bytes == b.bytes;};
         globalValues.valueMatchFunc = [](Value a, Value b){return a.i == b.i;};
         globalValues.keyHashFunc = hash<Value>;
-        globalValues.emptyKey.bytes = NULL;
+        globalValues.emptyKey.bytes = nullptr;
         globalValues.emptyValue.i = 0;
         globalValues.tombstoneValue.i = -1;
     }
@@ -1839,7 +1839,7 @@ struct VM {
         stringDeduplicator.free();
         chunk->free();
         delete chunk;
-        chunk = NULL;
+        chunk = nullptr;
         index = 0;
         while(!stack.empty()) {
             stack.pop_back();
