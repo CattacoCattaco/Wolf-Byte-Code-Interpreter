@@ -26,21 +26,12 @@ struct VM {
     size_t index;
     vector<Value> stack;
     StringDeduplicator stringDeduplicator;
-    Dictionary<Value, Value> globalValues;
 
     VM() {
         chunk = nullptr;
         index = 0;
         stack = {};
         stringDeduplicator = StringDeduplicator();
-
-        globalValues = Dictionary<Value, Value>();
-        globalValues.keyMatchFunc = [](Value a, Value b){return a.bytes == b.bytes;};
-        globalValues.valueMatchFunc = [](Value a, Value b){return a.i == b.i;};
-        globalValues.keyHashFunc = hash<Value>;
-        globalValues.emptyKey.bytes = nullptr;
-        globalValues.emptyValue.i = 0;
-        globalValues.tombstoneValue.i = -1;
     }
 
     void runtimeError(int lineNum, const char* message) {
@@ -1747,24 +1738,11 @@ struct VM {
                     int stackStartSize = stack.size();
 
                     Value value = stack[stackStartSize - 1];
-                    Value identifier = stack[stackStartSize - 2];
-
-                    stack.pop_back();
-                    stack.pop_back();
-
-                    globalValues.set(identifier, value);
-
-                    break;
-                }
-                case OP_SET_AND_RETURN: {
-                    int stackStartSize = stack.size();
-
-                    Value value = stack[stackStartSize - 1];
-                    Value identifier = stack[stackStartSize - 2];
+                    Value varPos = stack[stackStartSize - 2];
 
                     stack.pop_back();
 
-                    globalValues.set(identifier, value);
+                    stack[getInt(varPos)] = value;
 
                     stack[stackStartSize - 2] = value;
 
@@ -1773,20 +1751,18 @@ struct VM {
                 case OP_GET_IN_PLACE: {
                     int stackStartSize = stack.size();
 
-                    Value identifier = stack[stackStartSize - 1];
+                    Value varPos = stack[stackStartSize - 1];
 
-                    bool success = true;
-                    stack[stackStartSize - 1] = globalValues.get(identifier, success);
+                    stack[stackStartSize - 1] = stack[getInt(varPos)];
 
                     break;
                 }
                 case OP_GET_STRING: {
                     int stackStartSize = stack.size();
 
-                    Value identifier = stack[stackStartSize - 1];
-
-                    bool success = true;
-                    stack[stackStartSize - 1] = globalValues.get(identifier, success);
+                    Value varPos = stack[stackStartSize - 1];
+                    
+                    stack[stackStartSize - 1] = stack[getInt(varPos)];
 
                     int64_t& refCount = stringDeduplicator.getRefCount(stack[stackStartSize - 1]);
 

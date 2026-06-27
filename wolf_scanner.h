@@ -240,7 +240,17 @@ struct Token {
                     'E', 'R', 'R', 'O', 'R', ')', '\0'};
             case TOKEN_EOF: return new char[12]{'(', 'T', 'O', 'K', 'E', 'N', '_', 
                     'E', 'O', 'F', ')', '\0'};
-            case TOKEN_NUMBER:
+            case TOKEN_NUMBER: {
+                if(start == nullptr) {
+                    if(length == 0) {
+                        return new char[2]{'0', '\0'};
+                    }
+                    else {
+                        return new char[4]{'0', '.', '0', '\0'};
+                    }
+                }
+                // DO NOT ADD A BREAK. THIS IS INTENTIONAL
+            }
             case TOKEN_IDENTIFIER: {
                 char* string = new char[length + 1];
                 for(int i = 0; i < length; i++) {

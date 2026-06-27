@@ -4,6 +4,11 @@
 #include "wolf_chunk.h"
 #include "wolf_scanner.h"
 
+struct VarType {
+    Value nameString;
+    Type type;
+};
+
 typedef enum {
     AST_LITERAL,
     AST_IDENTIFIER,
@@ -98,7 +103,6 @@ ASTNode* unaryNode(Token opToken, ASTNode* operand);
 ASTNode* binaryNode(Token opToken, ASTNode* left, ASTNode* right);
 ASTNode* ternaryNode(Token opToken, ASTNode* operand1, ASTNode* operand2, ASTNode* operand3);
 
-bool compile(const char* source, Chunk* chunk, StringDeduplicator& stringDeduplicator,
-        Dictionary<Value, Type>& globalTypes);
+bool compile(const char* source, Chunk* chunk, StringDeduplicator& stringDeduplicator);
 
 #endif

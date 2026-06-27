@@ -54,7 +54,6 @@ typedef enum {
     OP_PRINT,
     OP_POP,
     OP_SET,
-    OP_SET_AND_RETURN,
     OP_GET_IN_PLACE,
     OP_GET_STRING,
     OP_CONVERT_STATIC,
@@ -84,7 +83,7 @@ struct Chunk {
         if(address == -1) {
             address = appendConstant(value);
         }
-        
+
         if(address <= 255) {
             writeByte(OP_CONSTANT, lineNum);
             writeByte(address, lineNum);

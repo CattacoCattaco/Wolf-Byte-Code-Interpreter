@@ -15,9 +15,7 @@ InterpretResult run(const char* source) {
     vm.chunk = new Chunk();
     vm.stringDeduplicator = StringDeduplicator();
 
-    Dictionary<Value, Type> globalTypes = Dictionary<Value, Type>();
-
-    bool compileSuccess = compile(source, vm.chunk, vm.stringDeduplicator, globalTypes);
+    bool compileSuccess = compile(source, vm.chunk, vm.stringDeduplicator);
 
     if(!compileSuccess) {
         vm.free();
@@ -30,63 +28,62 @@ InterpretResult run(const char* source) {
     InterpretResult result = vm.run();
 
     vm.stringDeduplicator.printRefCounts();
+    printf("Stack size: %d\n", vm.stack.size());
     printf("Globals:\n");
-    for(int i = 0; i < vm.globalValues.capacity; i++) {
-        DictionaryEntry<Value, Value> entry = vm.globalValues.entries[i];
-        if(entry.key.bytes == vm.globalValues.emptyKey.bytes) {
-            continue;
-        }
+    while(!vm.stack.empty()) {
+        size_t stack_size = vm.stack.size();
 
-        DictionaryEntry<Value, Type>* typeEntry = globalTypes.findEntry(entry.key);
-        bool success = typeEntry->key.bytes != nullptr;
-        Type globalType = typeEntry->value;
+        Value value = vm.stack[stack_size - 1];
+        Value identifier = vm.stack[stack_size - 2];
+        uint8_t typeTag = (uint8_t) getChar(vm.stack[stack_size - 3]);
 
-        if(!success) {
-            printf("Failed to get type\n");
-        }
+        vm.stack.pop_back();
+        vm.stack.pop_back();
+        vm.stack.pop_back();
 
-        printf("%s (%s): ", getString(entry.key), globalType.name);
-        switch(getTypeTag(globalType)) {
+        char* name = getString(identifier);
+        Type type = getTagType(typeTag);
+
+        printf("%s (%s): ", getString(identifier), type.name);
+        switch(typeTag) {
             case TAG_BOOL: {
-                printBool(entry.value);
+                printBool(value);
                 break;
             }
             case TAG_STRING: {
-                char* string = getString(entry.value);
+                char* string = getString(value);
                 printf("\"%s\"", string);
                 delete[] string;
                 break;
             }
             case TAG_CHAR: {
-                printChar(entry.value);
+                printChar(value);
                 break;
             }
             case TAG_INT: {
-                printInt(entry.value);
+                printInt(value);
                 break;
             }
             case TAG_FLOAT: {
-                printFloat(entry.value);
+                printFloat(value);
                 break;
             }
         }
         printf("\n");
 
-        if(!success) {
-            
+        if(type == typeString) {
+            vm.stringDeduplicator.removeReference(value);
         }
-        else if(globalType == typeString) {
-            vm.stringDeduplicator.removeReference(entry.value);
+        else if(type == typeAny && value.bytes[0] == TAG_STRING) {
+            vm.stringDeduplicator.removeReference(detagValue(value));
+            delete[] value.bytes;
         }
-        else if(globalType == typeAny && entry.value.bytes[0] == TAG_STRING) {
-            vm.stringDeduplicator.removeReference(detagValue(entry.value));
-            delete[] entry.value.bytes;
-        }
-        else if(!globalType.inPlace) {
-            delete[] entry.value.bytes;
+        else if(!type.inPlace) {
+            delete[] value.bytes;
         }
 
-        vm.stringDeduplicator.removeReference(entry.key);
+        vm.stringDeduplicator.removeReference(identifier);
+        delete[] name;
     }
 
     vm.free();
