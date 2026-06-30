@@ -21,75 +21,136 @@ typedef enum {
 struct ASTNode {
     ASTNodeType nodeType;
     Token token;
-    ASTNode* operand1;
-    ASTNode* operand2;
-    ASTNode* operand3;
     Type returnType;
 
-    ASTNode* duplicate() {
+    virtual ASTNode* duplicate() {
         ASTNode* result = new ASTNode();
 
         result->nodeType = nodeType;
         result->token = token;
         result->returnType = returnType;
 
-        result->operand1 = operand1 == nullptr ? operand1 : operand1->duplicate();
-        result->operand2 = operand2 == nullptr ? operand2 : operand2->duplicate();
-        result->operand3 = operand3 == nullptr ? operand3 : operand3->duplicate();
-
         return result;
     }
 
+    virtual void print() {
+        printf(token.asString());
+    }
+};
+
+struct TokenNode: ASTNode {
+    TokenNode(ASTNodeType newNodeType, Token newToken, Type newReturnType) {
+        nodeType = newNodeType;
+        token = newToken;
+        returnType = newReturnType;
+    }
+};
+
+struct UnaryNode: ASTNode {
+    ASTNode* inner;
+
+    UnaryNode(Token newToken, Type newReturnType, ASTNode* newInner) {
+        nodeType = AST_UNARY;
+        token = newToken;
+        returnType = newReturnType;
+        inner = newInner;
+    }
+
+    ASTNode* duplicate() {
+        return new UnaryNode(
+            token,
+            returnType,
+            inner->duplicate()
+        );
+    }
+
     void print() {
-        switch(nodeType) {
-            case AST_TYPE:
-            case AST_LITERAL:
-            case AST_IDENTIFIER: {
-                printf(token.asString());
-                break;
-            }
-            case AST_UNARY: {
+        printf("(");
+        printf(token.asString());
+        printf(" ");
+        inner->print();
+        printf(")");
+    }
+};
+
+struct BinaryNode: ASTNode {
+    ASTNode* left;
+    ASTNode* right;
+
+    BinaryNode(Token newToken, Type newReturnType, ASTNode* newLeft, ASTNode* newRight) {
+        nodeType = AST_BINARY;
+        token = newToken;
+        returnType = newReturnType;
+        left = newLeft;
+        right = newRight;
+    }
+
+    ASTNode* duplicate() {
+        return new BinaryNode(
+            token,
+            returnType,
+            left->duplicate(),
+            right->duplicate()
+        );
+    }
+
+    void print() {
+        printf("(");
+        left->print();
+        printf(" ");
+        printf(token.asString());
+        printf(" ");
+        right->print();
+        printf(")");
+    }
+};
+
+struct TernaryNode: ASTNode {
+    ASTNode* operand1;
+    ASTNode* operand2;
+    ASTNode* operand3;
+
+    TernaryNode(Token newToken, Type newReturnType, ASTNode* newOperand1, ASTNode* newOperand2,
+                ASTNode* newOperand3) {
+        nodeType = AST_TERNARY;
+        token = newToken;
+        returnType = newReturnType;
+        operand1 = newOperand1;
+        operand2 = newOperand2;
+        operand3 = newOperand3;
+    }
+
+    ASTNode* duplicate() {
+        return new TernaryNode(
+            token,
+            returnType,
+            operand1->duplicate(),
+            operand2->duplicate(),
+            operand3->duplicate()
+        );
+    }
+
+    void print() {
+        switch(token.type) {
+            case TOKEN_IF: {
                 printf("(");
-                printf(token.asString());
-                printf(" ");
                 operand1->print();
-                printf(")");
-                break;
-            }
-            case AST_BINARY: {
-                printf("(");
-                operand1->print();
-                printf(" ");
-                printf(token.asString());
-                printf(" ");
+                printf(" if ");
+                operand3->print();
+                printf(" else ");
                 operand2->print();
                 printf(")");
                 break;
             }
-            case AST_TERNARY: {
-                switch(token.type) {
-                    case TOKEN_IF: {
-                        printf("(");
-                        operand1->print();
-                        printf(" if ");
-                        operand3->print();
-                        printf(" else ");
-                        operand2->print();
-                        printf(")");
-                        break;
-                    }
-                    case TOKEN_VAR_DEC: {
-                        printf("(");
-                        operand1->print();
-                        printf(" ");
-                        operand2->print();
-                        printf(" = ");
-                        operand3->print();
-                        printf(")");
-                        break;
-                    }
-                }
-                
+            case TOKEN_VAR_DEC: {
+                printf("(");
+                operand1->print();
+                printf(" ");
+                operand2->print();
+                printf(" = ");
+                operand3->print();
+                printf(")");
+                break;
             }
         }
     }
