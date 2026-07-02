@@ -99,4 +99,6 @@ string bob = "Bob"
     print(x)
 end
 
+: print("Hi")
+
 print(x)

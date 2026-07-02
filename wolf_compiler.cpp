@@ -549,35 +549,42 @@ static ASTNode* declaration(StringDeduplicator& stringDeduplicator, uint8_t dept
 
 static ASTNode* block(StringDeduplicator& stringDeduplicator, uint8_t depth) {
     Token colonToken = parser.current;
-    advance();
+    consume(TOKEN_COLON, "Expected colon at start of block.");
 
     depth++;
 
     vector<ASTNode*> statements = {};
 
-    while(parser.current.type != TOKEN_END && parser.current.type != TOKEN_EOF) {
-        while(parser.current.type == TOKEN_NEW_LINE) {
-            advance();
-        }
+    if(parser.current.type == TOKEN_NEW_LINE) {
+        while(parser.current.type != TOKEN_END && parser.current.type != TOKEN_EOF) {
+            while(parser.current.type == TOKEN_NEW_LINE) {
+                advance();
+            }
 
-        ASTNode* nextStatement = declaration(stringDeduplicator, depth);
-        statements.push_back(nextStatement);
+            ASTNode* nextStatement = declaration(stringDeduplicator, depth);
+            statements.push_back(nextStatement);
 
-        if(parser.panicMode) {
-            escapePanicMode();
-        }
+            if(parser.panicMode) {
+                escapePanicMode();
+            }
 
-        if(parser.current.type == TOKEN_EOF || parser.current.type == TOKEN_END) {
-            break;
+            if(parser.current.type == TOKEN_EOF || parser.current.type == TOKEN_END) {
+                break;
+            }
+            else {
+                consume(TOKEN_NEW_LINE, "Expected new line after statement.");
+            }
         }
-        else {
-            consume(TOKEN_NEW_LINE, "Expected new line after statement.");
-        }
+        
+        consume(TOKEN_END, "Expected 'end' at end of block");
+
+        return blockNode(colonToken, statements, depth);
     }
-    
-    consume(TOKEN_END, "Expected 'end' at end of block");
+    else {
+        statements.push_back(statement());
 
-    return blockNode(colonToken, statements, depth);
+        return blockNode(colonToken, statements, depth);
+    }
 }
 
 static ASTNode* declaration(StringDeduplicator& stringDeduplicator, uint8_t depth) {
