@@ -76,3 +76,27 @@ float y
 bool b
 
 string bob = "Bob"
+
+:
+    float x = 2.7
+
+    x += 3
+
+    print(x)
+
+    :
+        bool x = true
+
+        print(x)
+
+        string x = bob
+
+        print(x)
+    end
+    
+    x *= 2
+
+    print(x)
+end
+
+print(x)

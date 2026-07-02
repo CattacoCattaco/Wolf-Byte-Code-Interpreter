@@ -31,11 +31,11 @@ InterpretResult run(const char* source) {
     printf("Stack size: %d\n", vm.stack.size());
     printf("Globals:\n");
     while(!vm.stack.empty()) {
-        size_t stack_size = vm.stack.size();
+        size_t stackSize = vm.stack.size();
 
-        Value value = vm.stack[stack_size - 1];
-        Value identifier = vm.stack[stack_size - 2];
-        uint8_t typeTag = (uint8_t) getChar(vm.stack[stack_size - 3]);
+        Value value = vm.stack[stackSize - 1];
+        Value identifier = vm.stack[stackSize - 2];
+        uint8_t typeTag = vm.getCurrentVarTypeTag(stackSize);
 
         vm.stack.pop_back();
         vm.stack.pop_back();

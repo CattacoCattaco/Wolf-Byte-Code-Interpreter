@@ -38,6 +38,18 @@ struct VM {
         fprintf(stderr, "[line %d] Error: %s\n", lineNum, message);
     }
 
+    bool currentVarHasDepth(int stackSize, uint8_t depth) {
+        int64_t varTypeAndDepth = getInt(stack[stackSize - 3]);
+
+        return varTypeAndDepth >> 8 == depth;
+    }
+
+    uint8_t getCurrentVarTypeTag(int stackSize) {
+        int64_t varTypeAndDepth = getInt(stack[stackSize - 3]);
+
+        return varTypeAndDepth ^ (varTypeAndDepth >> 8 << 8);
+    }
+
     InterpretResult run() {
         while(true) {
             #ifdef DEBUG_TRACE_EXECUTION
@@ -946,7 +958,7 @@ struct VM {
                                     break;
                                 }
                                 case TAG_INT: {
-                                    result = static_cast<uint64_t>(aChar) == getInt(bDetagged);
+                                    result = static_cast<int64_t>(aChar) == getInt(bDetagged);
                                     break;
                                 }
                                 case TAG_FLOAT: {
@@ -962,11 +974,11 @@ struct VM {
                             break;
                         }
                         TAG_INT: {
-                            uint64_t aInt = getInt(aDetagged);
+                            int64_t aInt = getInt(aDetagged);
 
                             switch(bTypeTag) {
                                 case TAG_CHAR: {
-                                    result = aInt == static_cast<uint64_t>(getChar(bDetagged));
+                                    result = aInt == static_cast<int64_t>(getChar(bDetagged));
                                     break;
                                 }
                                 case TAG_INT: {
@@ -1054,7 +1066,7 @@ struct VM {
                                     break;
                                 }
                                 case TAG_INT: {
-                                    result = static_cast<uint64_t>(aChar) < getInt(bDetagged);
+                                    result = static_cast<int64_t>(aChar) < getInt(bDetagged);
                                     break;
                                 }
                                 case TAG_FLOAT: {
@@ -1075,11 +1087,11 @@ struct VM {
                             break;
                         }
                         case TAG_INT: {
-                            uint64_t aInt = getInt(aDetagged);
+                            int64_t aInt = getInt(aDetagged);
 
                             switch(bTypeTag) {
                                 case TAG_CHAR: {
-                                    result = aInt < static_cast<uint64_t>(getChar(bDetagged));
+                                    result = aInt < static_cast<int64_t>(getChar(bDetagged));
                                     break;
                                 }
                                 case TAG_INT: {
@@ -1184,7 +1196,7 @@ struct VM {
                                     break;
                                 }
                                 case TAG_INT: {
-                                    result = static_cast<uint64_t>(aChar) > getInt(bDetagged);
+                                    result = static_cast<int64_t>(aChar) > getInt(bDetagged);
                                     break;
                                 }
                                 case TAG_FLOAT: {
@@ -1205,11 +1217,11 @@ struct VM {
                             break;
                         }
                         case TAG_INT: {
-                            uint64_t aInt = getInt(aDetagged);
+                            int64_t aInt = getInt(aDetagged);
 
                             switch(bTypeTag) {
                                 case TAG_CHAR: {
-                                    result = aInt > static_cast<uint64_t>(getChar(bDetagged));
+                                    result = aInt > static_cast<int64_t>(getChar(bDetagged));
                                     break;
                                 }
                                 case TAG_INT: {
@@ -1767,6 +1779,70 @@ struct VM {
                     int64_t& refCount = stringDeduplicator.getRefCount(stack[stackStartSize - 1]);
 
                     refCount += 1;
+
+                    break;
+                }
+                case OP_END_BLOCK: {
+                    int stackSize = stack.size();
+
+                    uint8_t depth = readByte();
+
+                    printf("Deleting local vars:\n");
+                    while(currentVarHasDepth(stackSize, depth)) {
+                        Value value = stack[stackSize - 1];
+                        Value identifier = stack[stackSize - 2];
+                        uint8_t typeTag = getCurrentVarTypeTag(stackSize);
+
+                        stack.pop_back();
+                        stack.pop_back();
+                        stack.pop_back();
+                        stackSize -= 3;
+
+                        char* name = getString(identifier);
+                        Type type = getTagType(typeTag);
+
+                        printf("%s (%s): ", getString(identifier), type.name);
+                        switch(typeTag) {
+                            case TAG_BOOL: {
+                                printBool(value);
+                                break;
+                            }
+                            case TAG_STRING: {
+                                char* string = getString(value);
+                                printf("\"%s\"", string);
+                                delete[] string;
+                                break;
+                            }
+                            case TAG_CHAR: {
+                                printChar(value);
+                                break;
+                            }
+                            case TAG_INT: {
+                                printInt(value);
+                                break;
+                            }
+                            case TAG_FLOAT: {
+                                printFloat(value);
+                                break;
+                            }
+                        }
+                        printf("\n");
+
+                        if(type == typeString) {
+                            stringDeduplicator.removeReference(value);
+                        }
+                        else if(type == typeAny && value.bytes[0] == TAG_STRING) {
+                            stringDeduplicator.removeReference(detagValue(value));
+                            delete[] value.bytes;
+                        }
+                        else if(!type.inPlace) {
+                            delete[] value.bytes;
+                        }
+
+                        stringDeduplicator.removeReference(identifier);
+                        delete[] name;
+                    }
+                    printf("\n");
 
                     break;
                 }

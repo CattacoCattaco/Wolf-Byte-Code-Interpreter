@@ -8,6 +8,12 @@ static int simpleInstruction(const char* name, int offset) {
 	return offset + 1;
 }
 
+static int endBlockInstruction(const char* name, Chunk* chunk, int offset) {
+	uint8_t depth = chunk->code[offset + 1];
+	printf("%-20s %4d\n", name);
+	return offset + 2;
+}
+
 static int singleTagInstruction(const char* name, Chunk* chunk, int offset) {
 	uint8_t typeTag = chunk->code[offset + 1];
 	printf("%-20s %4d '%s'\n", name, typeTag, getTagType(typeTag).name);
@@ -123,8 +129,38 @@ int disassembleInstruction(Chunk* chunk, int offset) {
 			return simpleInstruction("OP_RIGHT_SHIFT_INT", offset);
 		case OP_RIGHT_SHIFT_TAGGED:
 			return simpleInstruction("OP_RIGHT_SHIFT_TAGGED", offset);
+		case OP_EQUAL_INT:
+			return simpleInstruction("OP_EQUAL_INT", offset);
+		case OP_EQUAL_FLOAT:
+			return simpleInstruction("OP_EQUAL_FLOAT", offset);
+		case OP_EQUAL_STRING:
+			return simpleInstruction("OP_EQUAL_STRING", offset);
+		case OP_EQUAL_TAGGED:
+			return simpleInstruction("OP_EQUAL_TAGGED", offset);
+		case OP_LESS_INT:
+			return simpleInstruction("OP_LESS_INT", offset);
+		case OP_LESS_FLOAT:
+			return simpleInstruction("OP_LESS_FLOAT", offset);
+		case OP_LESS_TAGGED:
+			return simpleInstruction("OP_GREATER_TAGGED", offset);
+		case OP_GREATER_INT:
+			return simpleInstruction("OP_GREATER_INT", offset);
+		case OP_GREATER_FLOAT:
+			return simpleInstruction("OP_GREATER_FLOAT", offset);
+		case OP_GREATER_TAGGED:
+			return simpleInstruction("OP_GREATER_TAGGED", offset);
 		case OP_PRINT:
 			return simpleInstruction("OP_PRINT", offset);
+		case OP_POP:
+			return simpleInstruction("OP_POP", offset);
+    	case OP_SET:
+			return simpleInstruction("OP_SET", offset);
+    	case OP_GET_IN_PLACE:
+			return simpleInstruction("OP_GET_IN_PLACE", offset);
+    	case OP_GET_STRING:
+			return simpleInstruction("OP_GET_STRING", offset);
+    	case OP_END_BLOCK:
+			return endBlockInstruction("OP_END_BLOCK", chunk, offset);
 		case OP_CONVERT_STATIC:
 			return doubleTagInstruction("OP_CONVERT_STATIC", chunk, offset);
 		case OP_DETAG_AS:

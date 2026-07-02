@@ -7,6 +7,7 @@
 struct VarType {
     Value nameString;
     Type type;
+    uint8_t depth;
 };
 
 typedef enum {
@@ -16,6 +17,7 @@ typedef enum {
     AST_UNARY,
     AST_BINARY,
     AST_TERNARY,
+    AST_BLOCK,
 } ASTNodeType;
 
 struct ASTNode {
@@ -153,6 +155,55 @@ struct TernaryNode: ASTNode {
                 break;
             }
         }
+    }
+};
+
+struct BlockNode: ASTNode {
+    vector<ASTNode*> statements;
+    uint8_t depth;
+
+    BlockNode(Token newToken, Type newReturnType, vector<ASTNode*> newStatements, uint8_t newDepth) {
+        nodeType = AST_BLOCK;
+        token = newToken;
+        returnType = newReturnType;
+        statements = newStatements;
+        depth = newDepth;
+    }
+
+    ASTNode* duplicate() {
+        BlockNode* copiedBlock = new BlockNode(
+            token,
+            returnType,
+            {},
+            depth
+        );
+
+        size_t statementCount = statements.size();
+
+        for(size_t i = 0; i < statementCount; i++) {
+            copiedBlock->statements.push_back(statements[i]);
+        }
+
+        return copiedBlock;
+    }
+
+    void print() {
+        printf(":\n");
+
+        size_t statementCount = statements.size();
+
+        for(size_t i = 0; i < statementCount; i++) {
+            for(uint8_t j = 0; j < depth; j++) {
+                printf("\t");
+            }
+            statements[i]->print();
+            printf("\n");
+        }
+
+        for(uint8_t j = 0; j < depth - 1; j++) {
+            printf("\t");
+        }
+        printf("end\n");
     }
 };
 

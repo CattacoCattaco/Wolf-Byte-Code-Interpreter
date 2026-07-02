@@ -24,7 +24,7 @@ typedef enum {
 
 union Value {
     char c;
-    uint64_t i;
+    int64_t i;
     float f;
     uint8_t* bytes;
 
@@ -36,7 +36,7 @@ union Value {
         c = newC;
     }
 
-    Value(uint64_t newI) {
+    Value(int64_t newI) {
         i = newI;
     }
 
