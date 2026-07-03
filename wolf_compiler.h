@@ -19,6 +19,7 @@ typedef enum {
     AST_TERNARY,
     AST_BLOCK,
     AST_IF,
+    AST_WHILE,
 } ASTNodeType;
 
 struct ASTNode {
@@ -255,6 +256,34 @@ struct IfNode: ASTNode {
             printf("else");
         }
         falseBlock->print();
+    }
+};
+
+struct WhileNode: ASTNode {
+    ASTNode* condition;
+    ASTNode* block;
+
+    WhileNode(Token newToken, Type newReturnType, ASTNode* newCondition, ASTNode* newBlock) {
+        nodeType = AST_WHILE;
+        token = newToken;
+        returnType = newReturnType;
+        condition = newCondition;
+        block = newBlock;
+    }
+
+    ASTNode* duplicate() {
+        return new WhileNode(
+            token,
+            returnType,
+            condition->duplicate(),
+            block->duplicate()
+        );
+    }
+
+    void print() {
+        printf("while");
+        condition->print();
+        block->print();
     }
 };
 

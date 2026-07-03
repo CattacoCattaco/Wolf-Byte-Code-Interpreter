@@ -55,6 +55,10 @@ ASTNode* ifNode(Token ifToken, ASTNode* condition, ASTNode* trueBlock, ASTNode* 
     return new IfNode(ifToken, typeVoid, condition, trueBlock, falseBlock);
 }
 
+ASTNode* whileNode(Token whileToken, ASTNode* condition, ASTNode* block) {
+    return new WhileNode(whileToken, typeVoid, condition, block);
+}
+
 typedef enum {
     PREC_NONE,
     PREC_ASSIGNMENT, // = and its variants
@@ -617,6 +621,17 @@ static ASTNode* ifStatement(StringDeduplicator& stringDeduplicator, uint8_t dept
     return ifNode(ifToken, condition, successBlock, nullptr);
 }
 
+static ASTNode* whileStatement(StringDeduplicator& stringDeduplicator, uint8_t depth) {
+    Token whileToken = parser.current;
+    advance();
+
+    ASTNode* condition = expression();
+
+    ASTNode* codeBlock = block(stringDeduplicator, depth);
+
+    return whileNode(whileToken, condition, codeBlock);
+}
+
 static ASTNode* declaration(StringDeduplicator& stringDeduplicator, uint8_t depth) {
     if(parser.current.type == TOKEN_IDENTIFIER) {
         if(parser.future.type == TOKEN_IDENTIFIER) {
@@ -628,6 +643,9 @@ static ASTNode* declaration(StringDeduplicator& stringDeduplicator, uint8_t dept
     }
     else if(parser.current.type == TOKEN_IF) {
         return ifStatement(stringDeduplicator, depth);
+    }
+    else if(parser.current.type == TOKEN_WHILE) {
+        return whileStatement(stringDeduplicator, depth);
     }
     else {
         return statement();
@@ -1456,6 +1474,28 @@ static Type typeCheckIf(ASTNode* expression, StringDeduplicator& stringDeduplica
     return typeVoid;
 }
 
+static Type typeCheckWhile(ASTNode* expression, StringDeduplicator& stringDeduplicator,
+        vector<VarType>& varTypes, uint8_t depth) {
+    WhileNode* whileNode = (WhileNode*) expression;
+
+    Type conditionType = typeCheckStatement(whileNode->condition, stringDeduplicator,
+            varTypes, depth);
+    Type blockType = typeCheckStatement(whileNode->block, stringDeduplicator,
+            varTypes, depth);
+    
+    if(conditionType != typeBool) {
+        printf("Condition type: %s\n", conditionType.name);
+        Token fakeAs = Token();
+        fakeAs.type = TOKEN_AS;
+        fakeAs.line = whileNode->condition->token.line;
+        ASTNode* boolTypeNode = typeNode(typeBool, fakeAs);
+        whileNode->condition = binaryNode(fakeAs, whileNode->condition, boolTypeNode);
+        whileNode->condition->returnType = typeBool;
+    }
+
+    return typeVoid;
+}
+
 static Type typeCheckStatement(ASTNode* expression, StringDeduplicator& stringDeduplicator,
         vector<VarType>& varTypes, uint8_t depth) {
     switch(expression->nodeType) {
@@ -1494,6 +1534,11 @@ static Type typeCheckStatement(ASTNode* expression, StringDeduplicator& stringDe
         }
         case AST_IF: {
             expression->returnType = typeCheckIf(expression, stringDeduplicator,
+                    varTypes, depth);
+            return expression->returnType;
+        }
+        case AST_WHILE: {
+            expression->returnType = typeCheckWhile(expression, stringDeduplicator,
                     varTypes, depth);
             return expression->returnType;
         }
@@ -1984,6 +2029,44 @@ static void compileIf(ASTNode* expression, StringDeduplicator& stringDeduplicato
     currentChunk->code[trueBlockStart - 1] = falseBlockStartBytes[3];
 }
 
+static void compileWhile(ASTNode* expression, StringDeduplicator& stringDeduplicator,
+        vector<VarType>& varTypes, uint8_t depth) {
+    WhileNode* whileNode = (WhileNode*) expression;
+
+    uint32_t loopStart = currentChunk->code.size();
+    vector<uint8_t> loopStartBytes = getIntBytes(loopStart, 4);
+    compileStatement(whileNode->condition, stringDeduplicator, varTypes, depth);
+
+    emitByte(OP_GOTO_COND, whileNode->token.line);
+    uint32_t blockStart = currentChunk->code.size() + 8;
+    vector<uint8_t> blockStartBytes = getIntBytes(blockStart, 4);
+    emitByte(blockStartBytes[0], whileNode->token.line);
+    emitByte(blockStartBytes[1], whileNode->token.line);
+    emitByte(blockStartBytes[2], whileNode->token.line);
+    emitByte(blockStartBytes[3], whileNode->token.line);
+
+    emitByte(0, whileNode->token.line);
+    emitByte(0, whileNode->token.line);
+    emitByte(0, whileNode->token.line);
+    emitByte(0, whileNode->token.line);
+
+    compileStatement(whileNode->block, stringDeduplicator, varTypes, depth);
+
+    emitByte(OP_GOTO_NO_COND, whileNode->token.line);
+    emitByte(loopStartBytes[0], whileNode->token.line);
+    emitByte(loopStartBytes[1], whileNode->token.line);
+    emitByte(loopStartBytes[2], whileNode->token.line);
+    emitByte(loopStartBytes[3], whileNode->token.line);
+
+    uint32_t blockEnd = currentChunk->code.size();
+    vector<uint8_t> blockEndBytes = getIntBytes(blockEnd, 4);
+
+    currentChunk->code[blockStart - 4] = blockEndBytes[0];
+    currentChunk->code[blockStart - 3] = blockEndBytes[1];
+    currentChunk->code[blockStart - 2] = blockEndBytes[2];
+    currentChunk->code[blockStart - 1] = blockEndBytes[3];
+}
+
 static void compileStatement(ASTNode* expression, StringDeduplicator& stringDeduplicator,
         vector<VarType>& varTypes, uint8_t depth) {
     printf("Node type: %d\n", expression->nodeType);
@@ -2026,6 +2109,12 @@ static void compileStatement(ASTNode* expression, StringDeduplicator& stringDedu
             compileIf(expression, stringDeduplicator, varTypes, depth);
             printf("Deleting if\n");
             delete (IfNode*) expression;
+            return;
+        }
+        case AST_WHILE: {
+            compileWhile(expression, stringDeduplicator, varTypes, depth);
+            printf("Deleting while\n");
+            delete (WhileNode*) expression;
             return;
         }
     }
