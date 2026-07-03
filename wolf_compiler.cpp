@@ -302,6 +302,56 @@ static ASTNode* unaryPrefix() {
     return unaryNode(opToken, operand);
 }
 
+static ASTNode* postfix(ASTNode* left) {
+    Token opToken = parser.previous;
+
+    if(left->nodeType != AST_UNARY) {
+        errorAt(&left->token, "Expected identifier before assignment\n");
+        return nullptr;
+    }
+
+    UnaryNode* leftUnary = (UnaryNode*) left;
+
+    if(leftUnary->inner == nullptr || leftUnary->token.type != TOKEN_VAR_GET 
+            || leftUnary->inner->nodeType != AST_IDENTIFIER) {
+        errorAt(&leftUnary->token, "Expected identifier before assignment\n");
+        return nullptr;
+    }
+
+    TokenNode* newLeft = (TokenNode*) leftUnary->inner->duplicate();
+
+    switch(opToken.type) {
+        case TOKEN_INCREMENT:
+        case TOKEN_DECREMENT: {
+            Token equalToken = opToken;
+            equalToken.type = TOKEN_EQUAL;
+
+            Token nonPostfixToken = opToken;
+            if(opToken.type == TOKEN_INCREMENT) {
+                nonPostfixToken.type = TOKEN_PLUS;
+            }
+            else {
+                nonPostfixToken.type = TOKEN_MINUS;
+            }
+
+            Token oneToken = Token();
+            oneToken.line = opToken.line;
+            oneToken.type = TOKEN_NUMBER;
+            oneToken.length = 2;
+            oneToken.start = nullptr;
+
+            ASTNode* oneLiteral = literalNode(oneToken);
+
+            ASTNode* valueNode = binaryNode(nonPostfixToken, leftUnary, oneLiteral);
+
+            return binaryNode(equalToken, newLeft, valueNode);
+        }
+    }
+
+    errorAt(&opToken, "Unexpected postfix operator\n");
+    return nullptr;
+}
+
 static ASTNode* conversion(ASTNode* left) {
     Token asToken = parser.previous;
 
@@ -334,7 +384,7 @@ static ASTNode* assignment(ASTNode* left) {
         opToken.type = TOKEN_EQUAL;
     }
 
-    TokenNode* newLeft = new TokenNode(leftUnary->inner->nodeType, leftUnary->inner->token, typeVoid);
+    TokenNode* newLeft = (TokenNode*) leftUnary->inner;
     
     delete leftUnary;
 
@@ -388,10 +438,10 @@ ParseRule rules[] = {
     [TOKEN_RIGHT_SHIFT_EQUAL] = {nullptr, assignment, PREC_ASSIGNMENT},
     [TOKEN_PLUS] = {unaryPrefix, binary, PREC_TERM},
     [TOKEN_PLUS_EQUAL] = {nullptr, assignment, PREC_ASSIGNMENT},
-    [TOKEN_INCREMENT] = {},
+    [TOKEN_INCREMENT] = {nullptr, postfix, PREC_UNARY},
     [TOKEN_MINUS] = {unaryPrefix, binary, PREC_TERM},
     [TOKEN_MINUS_EQUAL] = {nullptr, assignment, PREC_ASSIGNMENT},
-    [TOKEN_DECREMENT] = {},
+    [TOKEN_DECREMENT] = {nullptr, postfix, PREC_UNARY},
     [TOKEN_STAR] = {nullptr, binary, PREC_FACTOR},
     [TOKEN_STAR_EQUAL] = {nullptr, assignment, PREC_ASSIGNMENT},
     [TOKEN_EXPONENT] = {nullptr, binary, PREC_EXP},
@@ -722,7 +772,7 @@ static Type typeCheckLiteral(ASTNode* expression) {
         }
         case TOKEN_NUMBER: {
             if(expression->token.start == nullptr) {
-                return expression->token.length == 0 ? typeInt : typeFloat;
+                return expression->token.length % 2 == 0 ? typeInt : typeFloat;
             }
 
             char* string = expression->token.asString();
@@ -833,8 +883,8 @@ static Type typeCheckUnary(ASTNode* expression, StringDeduplicator& stringDedupl
             
             char* errorMessage;
             strcpy(errorMessage, "Unexpected type: No definition of ");
-            strcpy(errorMessage, unary->token.asString());
-            strcpy(errorMessage, " for type ");
+            strcat(errorMessage, unary->token.asString());
+            strcat(errorMessage, " for type ");
             strcat(errorMessage, insideType.name);
             strcat(errorMessage, ".");
             errorAt(&unary->token, errorMessage);
@@ -1572,8 +1622,14 @@ static void compileLiteral(ASTNode* expression, StringDeduplicator& stringDedupl
                 if(expression->token.length == 0) {
                     emitConstant(newIntValue(0), expression->token.line);
                 }
-                else {
+                else if(expression->token.length == 1) {
                     emitConstant(newFloatValue(0.0f), expression->token.line);
+                }
+                else if(expression->token.length == 2) {
+                    emitConstant(newIntValue(1), expression->token.line);
+                }
+                else if(expression->token.length == 3) {
+                    emitConstant(newFloatValue(1.0f), expression->token.line);
                 }
                 return;
             }

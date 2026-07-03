@@ -105,12 +105,20 @@ if x < 18: print("x is less than 18")
 elif x == 18: print("x is exactly equal to 18")
 else: print("x is greater than 18")
 
-int i = 0
+if 1 < 5:
+    int i = 0
 
-while i < 5:
-    print(i)
-    
-    i += 1
+    while i < 5:
+        print(i)
+
+        i++
+    end
+
+    while i >= 0:
+        print(i)
+
+        i--
+    end
 end
 
 print(x)
