@@ -1846,6 +1846,45 @@ struct VM {
 
                     break;
                 }
+                case OP_GOTO_COND: {
+                    Value cond = stack[stackStartSize - 1];
+                    stack.pop_back();
+
+                    vector<uint8_t> successAddressBytes = {};
+                    successAddressBytes.push_back(readByte());
+                    successAddressBytes.push_back(readByte());
+                    successAddressBytes.push_back(readByte());
+                    successAddressBytes.push_back(readByte());
+                    uint32_t successAddress = getBytesAsInt(successAddressBytes);
+
+                    vector<uint8_t> failureAddressBytes = {};
+                    failureAddressBytes.push_back(readByte());
+                    failureAddressBytes.push_back(readByte());
+                    failureAddressBytes.push_back(readByte());
+                    failureAddressBytes.push_back(readByte());
+                    uint32_t failureAddress = getBytesAsInt(failureAddressBytes);
+
+                    if(getBool(cond)) {
+                        index = successAddress;
+                    }
+                    else {
+                        index = failureAddress;
+                    }
+
+                    break;
+                }
+                case OP_GOTO_NO_COND: {
+                    vector<uint8_t> addressBytes = {};
+                    addressBytes.push_back(readByte());
+                    addressBytes.push_back(readByte());
+                    addressBytes.push_back(readByte());
+                    addressBytes.push_back(readByte());
+                    uint32_t address = getBytesAsInt(addressBytes);
+
+                    index = address;
+
+                    break;
+                }
                 case OP_CONVERT_STATIC: {
                     uint8_t oldTag = readByte();
                     uint8_t newTag = readByte();

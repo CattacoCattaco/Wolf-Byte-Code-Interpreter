@@ -77,14 +77,14 @@ bool b
 
 string bob = "Bob"
 
-:
+if true:
     float x = 2.7
 
     x += 3
 
     print(x)
 
-    :
+    if true:
         bool x = true
 
         print(x)
@@ -99,6 +99,10 @@ string bob = "Bob"
     print(x)
 end
 
-: print("Hi")
+if true: print("Hi")
+
+if x < 18: print("x is less than 18")
+elif x == 18: print("x is exactly equal to 18")
+else: print("x is greater than 18")
 
 print(x)

@@ -8,6 +8,36 @@ static int simpleInstruction(const char* name, int offset) {
 	return offset + 1;
 }
 
+static int gotoCondInstruction(const char* name, Chunk* chunk, int offset) {
+	uint32_t successAdress = getBytesAsInt({
+		chunk->code[offset + 1],
+		chunk->code[offset + 2],
+		chunk->code[offset + 3],
+		chunk->code[offset + 4],
+	});
+	uint32_t failureAdress = getBytesAsInt({
+		chunk->code[offset + 5],
+		chunk->code[offset + 6],
+		chunk->code[offset + 7],
+		chunk->code[offset + 8],
+	});
+
+	printf("%-20s %10u %10u\n", name, successAdress, failureAdress);
+	return offset + 9;
+}
+
+static int gotoNoCondInstruction(const char* name, Chunk* chunk, int offset) {
+	uint32_t adress = getBytesAsInt({
+		chunk->code[offset + 1],
+		chunk->code[offset + 2],
+		chunk->code[offset + 3],
+		chunk->code[offset + 4],
+	});
+
+	printf("%-20s %10u\n", name, adress);
+	return offset + 5;
+}
+
 static int endBlockInstruction(const char* name, Chunk* chunk, int offset) {
 	uint8_t depth = chunk->code[offset + 1];
 	printf("%-20s %4d\n", name);
@@ -161,6 +191,10 @@ int disassembleInstruction(Chunk* chunk, int offset) {
 			return simpleInstruction("OP_GET_STRING", offset);
     	case OP_END_BLOCK:
 			return endBlockInstruction("OP_END_BLOCK", chunk, offset);
+    	case OP_GOTO_COND:
+			return gotoCondInstruction("OP_GOTO_COND", chunk, offset);
+    	case OP_GOTO_NO_COND:
+			return gotoNoCondInstruction("OP_GOTO_NO_COND", chunk, offset);
 		case OP_CONVERT_STATIC:
 			return doubleTagInstruction("OP_CONVERT_STATIC", chunk, offset);
 		case OP_DETAG_AS:

@@ -2,8 +2,11 @@
 #define WOLF_MATH_H
 
 #include <cmath>
+#include <vector>
 
 #include "wolf_common.h"
+
+using std::vector;
 
 template<typename T> T min(T a, T b) {
     return a < b ? a : b;
@@ -68,5 +71,8 @@ template<typename T,
 
     return -2;
 }
+
+vector<uint8_t> getIntBytes(uint64_t intValue, uint8_t byteCount);
+uint64_t getBytesAsInt(vector<uint8_t> bytes);
 
 #endif

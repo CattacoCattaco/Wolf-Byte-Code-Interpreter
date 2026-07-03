@@ -18,6 +18,7 @@ typedef enum {
     AST_BINARY,
     AST_TERNARY,
     AST_BLOCK,
+    AST_IF,
 } ASTNodeType;
 
 struct ASTNode {
@@ -97,13 +98,20 @@ struct BinaryNode: ASTNode {
     }
 
     void print() {
-        printf("(");
-        left->print();
-        printf(" ");
-        printf(token.asString());
-        printf(" ");
-        right->print();
-        printf(")");
+        if(token.type == TOKEN_IF) {
+            printf("if ");
+            left->print();
+            right->print();
+        }
+        else {
+            printf("(");
+            left->print();
+            printf(" ");
+            printf(token.asString());
+            printf(" ");
+            right->print();
+            printf(")");
+        }
     }
 };
 
@@ -207,6 +215,49 @@ struct BlockNode: ASTNode {
     }
 };
 
+struct IfNode: ASTNode {
+    ASTNode* condition;
+    ASTNode* trueBlock;
+    ASTNode* falseBlock;
+
+    IfNode(Token newToken, Type newReturnType, ASTNode* newCondition, ASTNode* newTrueBlock,
+                ASTNode* newFalseBlock) {
+        nodeType = AST_IF;
+        token = newToken;
+        returnType = newReturnType;
+        condition = newCondition;
+        trueBlock = newTrueBlock;
+        falseBlock = newFalseBlock;
+    }
+
+    ASTNode* duplicate() {
+        return new IfNode(
+            token,
+            returnType,
+            condition->duplicate(),
+            trueBlock->duplicate(),
+            falseBlock->duplicate()
+        );
+    }
+
+    void print() {
+        printf("if ");
+        condition->print();
+        trueBlock->print();
+        if(falseBlock == nullptr) {
+            return;
+        }
+
+        if(falseBlock->token.type == TOKEN_ELIF) {
+            printf("el");
+        }
+        else {
+            printf("else");
+        }
+        falseBlock->print();
+    }
+};
+
 ASTNode* literalNode(Token valueToken);
 ASTNode* identifierNode(Token identifierToken);
 ASTNode* typeNode(Token identifierToken);
@@ -214,6 +265,8 @@ ASTNode* typeNode(Type type, Token fakeToken);
 ASTNode* unaryNode(Token opToken, ASTNode* operand);
 ASTNode* binaryNode(Token opToken, ASTNode* left, ASTNode* right);
 ASTNode* ternaryNode(Token opToken, ASTNode* operand1, ASTNode* operand2, ASTNode* operand3);
+ASTNode* blockNode(Token colonToken, vector<ASTNode*> statements, uint8_t depth);
+ASTNode* ifNode(Token opToken, ASTNode* condition, ASTNode* trueBlock, ASTNode* falseBlock);
 
 bool compile(const char* source, Chunk* chunk, StringDeduplicator& stringDeduplicator);
 

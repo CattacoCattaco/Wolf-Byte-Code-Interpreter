@@ -57,6 +57,8 @@ typedef enum {
     OP_GET_IN_PLACE,
     OP_GET_STRING,
     OP_END_BLOCK,
+    OP_GOTO_COND,
+    OP_GOTO_NO_COND,
     OP_CONVERT_STATIC,
     OP_DETAG_AS,
     OP_TAG,
