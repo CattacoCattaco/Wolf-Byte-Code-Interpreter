@@ -143,16 +143,6 @@ struct TernaryNode: ASTNode {
 
     void print() {
         switch(token.type) {
-            case TOKEN_IF: {
-                printf("(");
-                operand1->print();
-                printf(" if ");
-                operand3->print();
-                printf(" else ");
-                operand2->print();
-                printf(")");
-                break;
-            }
             case TOKEN_VAR_DEC: {
                 printf("(");
                 operand1->print();
