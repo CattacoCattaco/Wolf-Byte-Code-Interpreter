@@ -7,7 +7,9 @@ Scanner scanner = Scanner("");
 
 TokenType tokenAs = TOKEN_AS;
 TokenType tokenAnd = TOKEN_AND;
+TokenType tokenBreak = TOKEN_BREAK;
 TokenType tokenClass = TOKEN_CLASS;
+TokenType tokenContinue = TOKEN_CONTINUE;
 TokenType tokenElif = TOKEN_ELIF;
 TokenType tokenElse = TOKEN_ELSE;
 TokenType tokenEnd = TOKEN_END;
@@ -32,7 +34,9 @@ void Scanner::initializeIdentifierMatcher() {
     identifierMatcher = StringMatcher<TokenType>();
     identifierMatcher.addString("as", &tokenAs);
     identifierMatcher.addString("and", &tokenAnd);
+    identifierMatcher.addString("break", &tokenBreak);
     identifierMatcher.addString("class", &tokenClass);
+    identifierMatcher.addString("continue", &tokenContinue);
     identifierMatcher.addString("elif", &tokenElif);
     identifierMatcher.addString("else", &tokenElse);
     identifierMatcher.addString("end", &tokenEnd);

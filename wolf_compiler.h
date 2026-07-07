@@ -14,6 +14,7 @@ typedef enum {
     AST_LITERAL,
     AST_IDENTIFIER,
     AST_TYPE,
+    AST_STATEMENT_TOKEN,
     AST_UNARY,
     AST_BINARY,
     AST_TERNARY,
@@ -286,6 +287,7 @@ ASTNode* binaryNode(Token opToken, ASTNode* left, ASTNode* right);
 ASTNode* ternaryNode(Token opToken, ASTNode* operand1, ASTNode* operand2, ASTNode* operand3);
 ASTNode* blockNode(Token colonToken, vector<ASTNode*> statements, uint8_t depth);
 ASTNode* ifNode(Token opToken, ASTNode* condition, ASTNode* trueBlock, ASTNode* falseBlock);
+ASTNode* whileNode(Token whileToken, ASTNode* condition, ASTNode* block);
 
 bool compile(const char* source, Chunk* chunk, StringDeduplicator& stringDeduplicator);
 

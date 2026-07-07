@@ -52,6 +52,7 @@ struct StringDeduplicator {
         entry->value = entry->value - 1;
 
         if(entry->value == 0) {
+            printf("Deleting string %s", getString(oldValue));
             bool success;
             strings.erase(oldValue, success);
             delete[] oldValue.bytes;
