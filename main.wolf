@@ -124,12 +124,17 @@ end
 int n = 0
 
 while n < 4:
+    int x = 2
+
+    print(x)
+
     n++
 
     if n > 3:
         int y = n
         continue
     
+    print("Hi")
     
     print(n)
 end

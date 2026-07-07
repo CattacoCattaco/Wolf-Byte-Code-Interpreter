@@ -51,6 +51,7 @@ typedef enum {
     OP_GREATER_INT,
     OP_GREATER_FLOAT,
     OP_GREATER_TAGGED,
+    OP_REREFERENCE_STRING,
     OP_PRINT,
     OP_POP,
     OP_SET,

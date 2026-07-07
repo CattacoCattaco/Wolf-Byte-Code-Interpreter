@@ -1652,7 +1652,7 @@ static void compileStatement(ASTNode* expression, StringDeduplicator& stringDedu
         vector<VarType>& varTypes, uint8_t depth, uint32_t innerLoopStart, uint8_t innerLoopDepth);
 
 static void compileLiteral(ASTNode* expression, StringDeduplicator& stringDeduplicator,
-        vector<VarType>& varTypes) {
+        vector<VarType>& varTypes, uint8_t depth) {
     switch(expression->token.type) {
         case TOKEN_TRUE: {
             emitConstant(newBoolValue(true), expression->token.line);
@@ -1664,6 +1664,9 @@ static void compileLiteral(ASTNode* expression, StringDeduplicator& stringDedupl
         }
         case TOKEN_STRING: {
             emitConstant(createString(expression->token.start, stringDeduplicator), expression->token.line);
+            if(depth > 0) {
+                emitByte(OP_REREFERENCE_STRING, expression->token.line);
+            }
             delete[] expression->token.start;
             break;
         }
@@ -2052,6 +2055,10 @@ static void compileTernary(ASTNode* expression, StringDeduplicator& stringDedupl
 
             emitConstant(Value(typeAndDepth), ternary->token.line);
             emitConstant(nameString, ternary->token.line);
+            if(depth > 0) {
+                printf("Name String: %s", getString(nameString));
+                emitByte(OP_REREFERENCE_STRING, ternary->token.line);
+            }
             compileStatement(ternary->operand3, stringDeduplicator, varTypes,
                     depth, innerLoopStart, innerLoopDepth);
 
@@ -2193,7 +2200,7 @@ static void compileStatement(ASTNode* expression, StringDeduplicator& stringDedu
 
     switch(expression->nodeType) {
         case AST_LITERAL: {
-            compileLiteral(expression, stringDeduplicator, varTypes);
+            compileLiteral(expression, stringDeduplicator, varTypes, depth);
             break;
         }
         case AST_IDENTIFIER: {

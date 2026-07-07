@@ -26,7 +26,9 @@ struct StringDeduplicator {
         DictionaryEntry<Value, int64_t>* entry = strings.findEntry(tempValue);
 
         if(stringsMatchByChars(entry->key, tempValue)) {
-            delete[] tempValue.bytes;
+            if(tempValue.bytes != entry->key.bytes) {
+                delete[] tempValue.bytes;
+            }
             entry->value++;
             return entry->key;
         }
@@ -52,7 +54,7 @@ struct StringDeduplicator {
         entry->value = entry->value - 1;
 
         if(entry->value == 0) {
-            printf("Deleting string %s", getString(oldValue));
+            printf("Deleting string %s\n", getString(oldValue));
             bool success;
             strings.erase(oldValue, success);
             delete[] oldValue.bytes;

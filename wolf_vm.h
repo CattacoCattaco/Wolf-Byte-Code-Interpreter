@@ -1730,6 +1730,11 @@ struct VM {
                     stack[stackStartSize - 2] = result;
                     break;
                 }
+                case OP_REREFERENCE_STRING: {
+                    stringDeduplicator.printRefCounts();
+                    stringDeduplicator.addReference(stack[stackStartSize - 1]);
+                    break;
+                }
                 case OP_PRINT: {
                     char* string = getString(stack[stackStartSize - 1]);
                     stringDeduplicator.removeReference(stack[stackStartSize - 1]);
