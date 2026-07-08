@@ -551,27 +551,29 @@ static ASTNode* expression() {
 }
 
 static ASTNode* statement() {
-    if(parser.current.type == TOKEN_PRINT) {
-        Token printToken = parser.current;
-        advance();
-        consume(TOKEN_LEFT_PAREN, "Expected token '(' after print instruction");
-        ASTNode* printStatement = unaryNode(printToken, expression());
-        consume(TOKEN_RIGHT_PAREN, "Expected token ')' after print instruction");
-        return printStatement;
-    }
-    else if(parser.current.type == TOKEN_CONTINUE) {
-        printf("Continue found!\n");
-        advance();
-        return statementTokenNode(parser.previous);
-    }
-    else {
-        Token popToken = Token();
-        popToken.start = parser.current.start;
-        popToken.length = 0;
-        popToken.line = parser.current.line;
-        popToken.type = TOKEN_POP;
-        ASTNode* expressionStatement = unaryNode(popToken, expression());
-        return expressionStatement;
+    switch(parser.current.type) {
+        case TOKEN_PRINT: {
+            Token printToken = parser.current;
+            advance();
+            consume(TOKEN_LEFT_PAREN, "Expected token '(' after print instruction");
+            ASTNode* printStatement = unaryNode(printToken, expression());
+            consume(TOKEN_RIGHT_PAREN, "Expected token ')' after print instruction");
+            return printStatement;
+        }
+        case TOKEN_BREAK:
+        case TOKEN_CONTINUE: {
+            advance();
+            return statementTokenNode(parser.previous);
+        }
+        default: {
+            Token popToken = Token();
+            popToken.start = parser.current.start;
+            popToken.length = 0;
+            popToken.line = parser.current.line;
+            popToken.type = TOKEN_POP;
+            ASTNode* expressionStatement = unaryNode(popToken, expression());
+            return expressionStatement;
+        }
     }
 
     return nullptr;
@@ -653,13 +655,13 @@ static ASTNode* block(StringDeduplicator& stringDeduplicator, uint8_t depth) {
 
     if(parser.current.type == TOKEN_NEW_LINE) {
         while(parser.current.type != TOKEN_END && parser.current.type != TOKEN_EOF
-                && parser.current.type != TOKEN_CONTINUE) {
+                && parser.current.type != TOKEN_CONTINUE && parser.current.type != TOKEN_BREAK) {
             while(parser.current.type == TOKEN_NEW_LINE) {
                 advance();
             }
 
             if(parser.current.type == TOKEN_EOF || parser.current.type == TOKEN_END
-                    || parser.current.type == TOKEN_CONTINUE) {
+                    || parser.current.type == TOKEN_CONTINUE || parser.current.type == TOKEN_BREAK) {
                 break;
             }
 
@@ -671,7 +673,7 @@ static ASTNode* block(StringDeduplicator& stringDeduplicator, uint8_t depth) {
             }
 
             if(parser.current.type == TOKEN_EOF || parser.current.type == TOKEN_END
-                    || parser.current.type == TOKEN_CONTINUE) {
+                    || parser.current.type == TOKEN_CONTINUE || parser.current.type == TOKEN_BREAK) {
                 break;
             }
             else {
@@ -679,7 +681,7 @@ static ASTNode* block(StringDeduplicator& stringDeduplicator, uint8_t depth) {
             }
         }
 
-        if(parser.current.type == TOKEN_CONTINUE) {
+        if(parser.current.type == TOKEN_CONTINUE || parser.current.type == TOKEN_BREAK) {
             printf("Block ends in continue\n");
             ASTNode* nextStatement = declaration(stringDeduplicator, depth);
             statements.push_back(nextStatement);
@@ -1649,7 +1651,8 @@ static Type typeCheckStatement(ASTNode* expression, StringDeduplicator& stringDe
 }
 
 static void compileStatement(ASTNode* expression, StringDeduplicator& stringDeduplicator,
-        vector<VarType>& varTypes, uint8_t depth, uint32_t innerLoopStart, uint8_t innerLoopDepth);
+        vector<VarType>& varTypes, uint8_t depth, uint32_t innerLoopStart, uint8_t innerLoopDepth,
+        vector<uint32_t>& breakAddresses);
 
 static void compileLiteral(ASTNode* expression, StringDeduplicator& stringDeduplicator,
         vector<VarType>& varTypes, uint8_t depth) {
@@ -1711,7 +1714,8 @@ static void compileIdentifier(ASTNode* expression, StringDeduplicator& stringDed
 }
 
 static void compileStatementToken(ASTNode* expression, StringDeduplicator& stringDeduplicator,
-        vector<VarType>& varTypes, uint8_t depth, uint32_t innerLoopStart, uint8_t innerLoopDepth) {
+        vector<VarType>& varTypes, uint8_t depth, uint32_t innerLoopStart, uint8_t innerLoopDepth,
+        vector<uint32_t>& breakAddresses) {
     switch(expression->token.type) {
         case TOKEN_CONTINUE: {
             if(innerLoopStart == 0 && innerLoopDepth == 255) {
@@ -1729,17 +1733,39 @@ static void compileStatementToken(ASTNode* expression, StringDeduplicator& strin
             emitByte(innerLoopStartBytes[1], expression->token.line);
             emitByte(innerLoopStartBytes[2], expression->token.line);
             emitByte(innerLoopStartBytes[3], expression->token.line);
+            break;
+        }
+        case TOKEN_BREAK: {
+            if(innerLoopStart == 0 && innerLoopDepth == 255) {
+                errorAt(&expression->token, "Cannot break outside of loop");
+            }
+
+            vector<uint8_t> innerLoopStartBytes = getIntBytes(innerLoopStart, 4);
+            for(uint8_t i = depth; i >= innerLoopDepth; i--) {
+                emitByte(OP_END_BLOCK, expression->token.line);
+                emitByte(i, expression->token.line);
+            }
+
+            emitByte(OP_GOTO_NO_COND, expression->token.line);
+            breakAddresses.push_back(currentChunk->code.size());
+            emitByte(0, expression->token.line);
+            emitByte(0, expression->token.line);
+            emitByte(0, expression->token.line);
+            emitByte(0, expression->token.line);
+            break;
         }
     }
 }
 
 static void compileUnary(ASTNode* expression, StringDeduplicator& stringDeduplicator,
-        vector<VarType>& varTypes, uint8_t depth, uint32_t innerLoopStart, uint8_t innerLoopDepth) {
+        vector<VarType>& varTypes, uint8_t depth, uint32_t innerLoopStart, uint8_t innerLoopDepth,
+        vector<uint32_t>& breakAddresses) {
     UnaryNode* unary = (UnaryNode*) expression;
 
     Type inputType = unary->inner->returnType;
 
-    compileStatement(unary->inner, stringDeduplicator, varTypes, depth, innerLoopStart, innerLoopDepth);
+    compileStatement(unary->inner, stringDeduplicator, varTypes, depth, innerLoopStart, innerLoopDepth,
+            breakAddresses);
 
     switch(unary->token.type) {
         case TOKEN_MINUS: {
@@ -1783,7 +1809,8 @@ static void compileUnary(ASTNode* expression, StringDeduplicator& stringDeduplic
 }
 
 static void compileBinary(ASTNode* expression, StringDeduplicator& stringDeduplicator,
-        vector<VarType>& varTypes, uint8_t depth, uint32_t innerLoopStart, uint8_t innerLoopDepth) {
+        vector<VarType>& varTypes, uint8_t depth, uint32_t innerLoopStart, uint8_t innerLoopDepth,
+        vector<uint32_t>& breakAddresses) {
     BinaryNode* binary = (BinaryNode*) expression;
 
     Type returnType = binary->returnType;
@@ -1791,9 +1818,11 @@ static void compileBinary(ASTNode* expression, StringDeduplicator& stringDedupli
     int line = binary->token.line;
     
     printf("Left node of binary (%s)\n", binary->token.asString());
-    compileStatement(binary->left, stringDeduplicator, varTypes, depth, innerLoopStart, innerLoopDepth);
+    compileStatement(binary->left, stringDeduplicator, varTypes, depth, innerLoopStart, innerLoopDepth,
+            breakAddresses);
     printf("Right node of binary (%s)\n", binary->token.asString());
-    compileStatement(binary->right, stringDeduplicator, varTypes, depth, innerLoopStart, innerLoopDepth);
+    compileStatement(binary->right, stringDeduplicator, varTypes, depth, innerLoopStart, innerLoopDepth,
+            breakAddresses);
 
     switch(binary->token.type) {
         case TOKEN_BIT_AND: {
@@ -2023,7 +2052,8 @@ static void compileBinary(ASTNode* expression, StringDeduplicator& stringDedupli
 }
 
 static void compileTernary(ASTNode* expression, StringDeduplicator& stringDeduplicator,
-        vector<VarType>& varTypes, uint8_t depth, uint32_t innerLoopStart, uint8_t innerLoopDepth) {
+        vector<VarType>& varTypes, uint8_t depth, uint32_t innerLoopStart, uint8_t innerLoopDepth,
+        vector<uint32_t>& breakAddresses) {
     TernaryNode* ternary = (TernaryNode*) expression;
 
     switch(ternary->token.type) {
@@ -2055,7 +2085,7 @@ static void compileTernary(ASTNode* expression, StringDeduplicator& stringDedupl
             emitConstant(nameString, ternary->token.line);
             emitByte(OP_REREFERENCE_STRING, ternary->token.line);
             compileStatement(ternary->operand3, stringDeduplicator, varTypes,
-                    depth, innerLoopStart, innerLoopDepth);
+                    depth, innerLoopStart, innerLoopDepth, breakAddresses);
 
             delete ternary->operand1;
             delete ternary->operand2;
@@ -2065,7 +2095,8 @@ static void compileTernary(ASTNode* expression, StringDeduplicator& stringDedupl
 }
 
 static void compileBlock(ASTNode* expression, StringDeduplicator& stringDeduplicator,
-        vector<VarType>& varTypes, uint8_t depth, uint32_t innerLoopStart, uint8_t innerLoopDepth) {
+        vector<VarType>& varTypes, uint8_t depth, uint32_t innerLoopStart, uint8_t innerLoopDepth,
+        vector<uint32_t>& breakAddresses) {
     depth++;
     
     BlockNode* block = (BlockNode*) expression;
@@ -2074,7 +2105,7 @@ static void compileBlock(ASTNode* expression, StringDeduplicator& stringDeduplic
 
     for(size_t i = 0; i < statementCount; i++) {
         compileStatement(block->statements[i], stringDeduplicator, varTypes, depth, innerLoopStart,
-                innerLoopDepth);
+                innerLoopDepth, breakAddresses);
     }
 
     for(size_t i = 0; i < statementCount; i++) {
@@ -2090,11 +2121,12 @@ static void compileBlock(ASTNode* expression, StringDeduplicator& stringDeduplic
 }
 
 static void compileIf(ASTNode* expression, StringDeduplicator& stringDeduplicator,
-        vector<VarType>& varTypes, uint8_t depth, uint32_t innerLoopStart, uint8_t innerLoopDepth) {
+        vector<VarType>& varTypes, uint8_t depth, uint32_t innerLoopStart, uint8_t innerLoopDepth,
+        vector<uint32_t>& breakAddresses) {
     IfNode* ifNode = (IfNode*) expression;
 
     compileStatement(ifNode->condition, stringDeduplicator, varTypes, depth, innerLoopStart,
-            innerLoopDepth);
+            innerLoopDepth, breakAddresses);
 
     emitByte(OP_GOTO_COND, ifNode->token.line);
     uint32_t trueBlockStart = currentChunk->code.size() + 8;
@@ -2112,7 +2144,7 @@ static void compileIf(ASTNode* expression, StringDeduplicator& stringDeduplicato
     emitByte(0, ifNode->token.line);
 
     compileStatement(ifNode->trueBlock, stringDeduplicator, varTypes, depth, innerLoopStart,
-            innerLoopDepth);
+            innerLoopDepth, breakAddresses);
 
     uint32_t falseBlockStart = currentChunk->code.size();
 
@@ -2126,7 +2158,7 @@ static void compileIf(ASTNode* expression, StringDeduplicator& stringDeduplicato
         emitByte(0, ifNode->token.line);
 
         compileStatement(ifNode->falseBlock, stringDeduplicator, varTypes, depth, innerLoopStart,
-                innerLoopDepth);
+                innerLoopDepth, breakAddresses);
 
         uint32_t falseBlockEnd = currentChunk->code.size();
         vector<uint8_t> falseBlockEndBytes = getIntBytes(falseBlockEnd, 4);
@@ -2146,7 +2178,8 @@ static void compileIf(ASTNode* expression, StringDeduplicator& stringDeduplicato
 }
 
 static void compileWhile(ASTNode* expression, StringDeduplicator& stringDeduplicator,
-        vector<VarType>& varTypes, uint8_t depth, uint32_t innerLoopStart, uint8_t innerLoopDepth) {
+        vector<VarType>& varTypes, uint8_t depth, uint32_t innerLoopStart, uint8_t innerLoopDepth,
+        vector<uint32_t>& breakAddresses) {
     WhileNode* whileNode = (WhileNode*) expression;
 
     uint32_t loopStart = currentChunk->code.size();
@@ -2156,7 +2189,7 @@ static void compileWhile(ASTNode* expression, StringDeduplicator& stringDeduplic
     innerLoopDepth = depth + 1;
 
     compileStatement(whileNode->condition, stringDeduplicator, varTypes, depth, innerLoopStart,
-            innerLoopDepth);
+            innerLoopDepth, breakAddresses);
 
     emitByte(OP_GOTO_COND, whileNode->token.line);
     uint32_t blockStart = currentChunk->code.size() + 8;
@@ -2171,8 +2204,10 @@ static void compileWhile(ASTNode* expression, StringDeduplicator& stringDeduplic
     emitByte(0, whileNode->token.line);
     emitByte(0, whileNode->token.line);
 
+    vector<uint32_t> innerBreakAddresses = {};
+
     compileStatement(whileNode->block, stringDeduplicator, varTypes, depth, innerLoopStart,
-            innerLoopDepth);
+            innerLoopDepth, innerBreakAddresses);
 
     emitByte(OP_GOTO_NO_COND, whileNode->token.line);
     emitByte(loopStartBytes[0], whileNode->token.line);
@@ -2187,10 +2222,20 @@ static void compileWhile(ASTNode* expression, StringDeduplicator& stringDeduplic
     currentChunk->code[blockStart - 3] = blockEndBytes[1];
     currentChunk->code[blockStart - 2] = blockEndBytes[2];
     currentChunk->code[blockStart - 1] = blockEndBytes[3];
+
+    for(int i = 0; i < innerBreakAddresses.size(); i++) {
+        uint32_t address = innerBreakAddresses[i];
+
+        currentChunk->code[address] = blockEndBytes[0];
+        currentChunk->code[address + 1] = blockEndBytes[1];
+        currentChunk->code[address + 2] = blockEndBytes[2];
+        currentChunk->code[address + 3] = blockEndBytes[3];
+    }
 }
 
 static void compileStatement(ASTNode* expression, StringDeduplicator& stringDeduplicator,
-        vector<VarType>& varTypes, uint8_t depth, uint32_t innerLoopStart, uint8_t innerLoopDepth) {
+        vector<VarType>& varTypes, uint8_t depth, uint32_t innerLoopStart, uint8_t innerLoopDepth,
+        vector<uint32_t>& breakAddresses) {
     printf("Node type: %d\n", expression->nodeType);
 
     switch(expression->nodeType) {
@@ -2204,20 +2249,20 @@ static void compileStatement(ASTNode* expression, StringDeduplicator& stringDedu
         }
         case AST_STATEMENT_TOKEN: {
             compileStatementToken(expression, stringDeduplicator, varTypes, depth, innerLoopStart,
-                    innerLoopDepth);
+                    innerLoopDepth, breakAddresses);
             break;
         }
         case AST_UNARY: {
             printf("Compiling unary\n");
             compileUnary(expression, stringDeduplicator, varTypes, depth, innerLoopStart,
-                    innerLoopDepth);
+                    innerLoopDepth, breakAddresses);
             printf("Deleting unary\n");
             delete (UnaryNode*) expression;
             return;
         }
         case AST_BINARY: {
             compileBinary(expression, stringDeduplicator, varTypes, depth, innerLoopStart,
-                    innerLoopDepth);
+                    innerLoopDepth, breakAddresses);
             printf("Deleting binary\n");
             printf("Node type: %d\n", expression->nodeType);
             delete (BinaryNode*) expression;
@@ -2225,28 +2270,28 @@ static void compileStatement(ASTNode* expression, StringDeduplicator& stringDedu
         }
         case AST_TERNARY: {
             compileTernary(expression, stringDeduplicator, varTypes, depth, innerLoopStart,
-                    innerLoopDepth);
+                    innerLoopDepth, breakAddresses);
             printf("Deleting ternary\n");
             delete (TernaryNode*) expression;
             return;
         }
         case AST_BLOCK: {
             compileBlock(expression, stringDeduplicator, varTypes, depth, innerLoopStart,
-                    innerLoopDepth);
+                    innerLoopDepth, breakAddresses);
             printf("Deleting block\n");
             delete (BlockNode*) expression;
             return;
         }
         case AST_IF: {
             compileIf(expression, stringDeduplicator, varTypes, depth, innerLoopStart,
-                    innerLoopDepth);
+                    innerLoopDepth, breakAddresses);
             printf("Deleting if\n");
             delete (IfNode*) expression;
             return;
         }
         case AST_WHILE: {
             compileWhile(expression, stringDeduplicator, varTypes, depth, innerLoopStart,
-                    innerLoopDepth);
+                    innerLoopDepth, breakAddresses);
             printf("Deleting while\n");
             delete (WhileNode*) expression;
             return;
@@ -2286,7 +2331,8 @@ bool compile(const char* source, Chunk* chunk, StringDeduplicator& stringDedupli
         if(!parser.hadError) {
             statementsList[i]->print();
             printf("\n");
-            compileStatement(statementsList[i], stringDeduplicator, varTypes, 0, 0, 255);
+            vector<uint32_t> breakAddresses = {};
+            compileStatement(statementsList[i], stringDeduplicator, varTypes, 0, 0, 255, breakAddresses);
         }
     }
 

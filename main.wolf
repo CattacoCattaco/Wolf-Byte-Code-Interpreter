@@ -139,4 +139,18 @@ while n < 4:
     print(n)
 end
 
+n = 0
+
+while true:
+    n++
+
+    if n > 3:
+        int y = n
+        break
+    
+    print("Hi")
+    
+    print(n)
+end
+
 print(x)
