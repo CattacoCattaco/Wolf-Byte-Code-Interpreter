@@ -1664,9 +1664,7 @@ static void compileLiteral(ASTNode* expression, StringDeduplicator& stringDedupl
         }
         case TOKEN_STRING: {
             emitConstant(createString(expression->token.start, stringDeduplicator), expression->token.line);
-            if(depth > 0) {
-                emitByte(OP_REREFERENCE_STRING, expression->token.line);
-            }
+            emitByte(OP_REREFERENCE_STRING, expression->token.line);
             delete[] expression->token.start;
             break;
         }
@@ -2055,10 +2053,7 @@ static void compileTernary(ASTNode* expression, StringDeduplicator& stringDedupl
 
             emitConstant(Value(typeAndDepth), ternary->token.line);
             emitConstant(nameString, ternary->token.line);
-            if(depth > 0) {
-                printf("Name String: %s", getString(nameString));
-                emitByte(OP_REREFERENCE_STRING, ternary->token.line);
-            }
+            emitByte(OP_REREFERENCE_STRING, ternary->token.line);
             compileStatement(ternary->operand3, stringDeduplicator, varTypes,
                     depth, innerLoopStart, innerLoopDepth);
 
@@ -2301,6 +2296,16 @@ bool compile(const char* source, Chunk* chunk, StringDeduplicator& stringDedupli
 
     consume(TOKEN_EOF, "Expected end of expression.");
     endCompile();
+
+    if(!parser.hadError) {
+        for(int i = 0; i < stringDeduplicator.strings.capacity; i++) {
+            DictionaryEntry<Value, int64_t>* entry = &stringDeduplicator.strings.entries[i];
+
+            if(entry->key.bytes != nullptr) {
+                entry->value = 1;
+            }
+        }
+    }
 
     return !parser.hadError;
 }

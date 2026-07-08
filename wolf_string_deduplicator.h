@@ -44,7 +44,7 @@ struct StringDeduplicator {
         return strings.findEntry(tempValue)->value;
     }
 
-    void removeReference(Value oldValue) {
+    void removeReference(Value oldValue, int64_t removeAt) {
         DictionaryEntry<Value, int64_t>* entry = strings.findEntry(oldValue);
 
         if(entry == nullptr || entry->key.bytes == nullptr) {
@@ -53,11 +53,11 @@ struct StringDeduplicator {
 
         entry->value = entry->value - 1;
 
-        if(entry->value == 0) {
+        if(entry->value <= removeAt) {
             printf("Deleting string %s\n", getString(oldValue));
-            bool success;
-            strings.erase(oldValue, success);
-            delete[] oldValue.bytes;
+            delete[] entry->key.bytes;
+            entry->key = nullptr;
+            entry->value = strings.tombstoneValue;
         }
     }
 
@@ -88,6 +88,8 @@ struct StringDeduplicator {
             printf("%s: %d reference(s)\n", string, entry.value);
             delete[] string;
         }
+
+        printf("Done with refcounts\n");
     }
 };
 

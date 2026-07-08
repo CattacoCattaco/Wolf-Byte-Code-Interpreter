@@ -142,7 +142,7 @@ Value convertType(uint8_t oldTypeTag, uint8_t newTypeTag, Value oldValue, bool d
             char* string = getString(oldValue);
             
             if(dereference) {
-                stringDeduplicator.removeReference(oldValue);
+                stringDeduplicator.removeReference(oldValue, 0);
             }
 
             switch(newTypeTag) {

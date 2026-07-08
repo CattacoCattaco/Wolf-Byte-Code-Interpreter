@@ -72,17 +72,17 @@ InterpretResult run(const char* source) {
         printf("\n");
 
         if(type == typeString) {
-            vm.stringDeduplicator.removeReference(value);
+            vm.stringDeduplicator.removeReference(value, 1);
         }
         else if(type == typeAny && value.bytes[0] == TAG_STRING) {
-            vm.stringDeduplicator.removeReference(detagValue(value));
+            vm.stringDeduplicator.removeReference(detagValue(value), 1);
             delete[] value.bytes;
         }
         else if(!type.inPlace) {
             delete[] value.bytes;
         }
 
-        vm.stringDeduplicator.removeReference(identifier);
+        vm.stringDeduplicator.removeReference(identifier, 1);
         delete[] name;
     }
 

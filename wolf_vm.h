@@ -190,8 +190,8 @@ struct VM {
                     strcat(resultString, bString);
                     delete[] bString;
 
-                    stringDeduplicator.removeReference(a);
-                    stringDeduplicator.removeReference(b);
+                    stringDeduplicator.removeReference(a, 0);
+                    stringDeduplicator.removeReference(b, 0);
                     
                     stack[stackStartSize - 2] = newStringValue(resultString);
                     stack[stackStartSize - 2] = stringDeduplicator.addReference(
@@ -213,12 +213,12 @@ struct VM {
                     switch(aTypeTag) {
                         case TAG_STRING: {
                             char* aValue = getString(aDetagged);
-                            stringDeduplicator.removeReference(a);
+                            stringDeduplicator.removeReference(a, 0);
 
                             switch(bTypeTag) {
                                 case TAG_STRING: {
                                     char* bValue = getString(bDetagged);
-                                    stringDeduplicator.removeReference(b);
+                                    stringDeduplicator.removeReference(b, 0);
 
                                     char* resultString = aValue;
                                     strcat(resultString, bValue);
@@ -908,8 +908,8 @@ struct VM {
 
                     stack[stackStartSize - 2] = newBoolValue(a.bytes == b.bytes);
 
-                    stringDeduplicator.removeReference(a);
-                    stringDeduplicator.removeReference(b);
+                    stringDeduplicator.removeReference(a, 0);
+                    stringDeduplicator.removeReference(b, 0);
 
                     break;
                 }
@@ -927,11 +927,11 @@ struct VM {
 
                     switch(aTypeTag) {
                         TAG_STRING: {
-                            stringDeduplicator.removeReference(aDetagged);
+                            stringDeduplicator.removeReference(aDetagged, 0);
 
                             if(bTypeTag == TAG_STRING) {
                                 result = a.bytes == b.bytes;
-                                stringDeduplicator.removeReference(bDetagged);
+                                stringDeduplicator.removeReference(bDetagged, 0);
                             }
                             else {
                                 result = false;
@@ -1737,7 +1737,7 @@ struct VM {
                 }
                 case OP_PRINT: {
                     char* string = getString(stack[stackStartSize - 1]);
-                    stringDeduplicator.removeReference(stack[stackStartSize - 1]);
+                    stringDeduplicator.removeReference(stack[stackStartSize - 1], 0);
                     stack.pop_back();
                     
                     printf(string);
@@ -1834,17 +1834,17 @@ struct VM {
                         printf("\n");
 
                         if(type == typeString) {
-                            stringDeduplicator.removeReference(value);
+                            stringDeduplicator.removeReference(value, 0);
                         }
                         else if(type == typeAny && value.bytes[0] == TAG_STRING) {
-                            stringDeduplicator.removeReference(detagValue(value));
+                            stringDeduplicator.removeReference(detagValue(value), 0);
                             delete[] value.bytes;
                         }
                         else if(!type.inPlace) {
                             delete[] value.bytes;
                         }
 
-                        stringDeduplicator.removeReference(identifier);
+                        stringDeduplicator.removeReference(identifier, 0);
                         delete[] name;
                     }
                     printf("\n");
