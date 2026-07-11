@@ -21,6 +21,7 @@ typedef enum {
     AST_BLOCK,
     AST_IF,
     AST_WHILE,
+    AST_FOR_IN_RANGE,
 } ASTNodeType;
 
 struct ASTNode {
@@ -272,8 +273,59 @@ struct WhileNode: ASTNode {
     }
 
     void print() {
-        printf("while");
+        printf("while ");
         condition->print();
+        block->print();
+    }
+};
+
+struct ForInRangeNode: ASTNode {
+    ASTNode* varType;
+    ASTNode* varName;
+    vector<ASTNode*> rangeArgs;
+    ASTNode* block;
+
+    ForInRangeNode(Token newToken, Type newReturnType, ASTNode* newVarType, ASTNode* newVarName,
+            vector<ASTNode*> newRangeArgs, ASTNode* newBlock) {
+        nodeType = AST_FOR_IN_RANGE;
+        token = newToken;
+        returnType = newReturnType;
+        varType = newVarType;
+        varName = newVarName;
+        rangeArgs = newRangeArgs;
+        block = newBlock;
+    }
+
+    ASTNode* duplicate() {
+        vector<ASTNode*> duplicateRangeArgs = {};
+
+        for(int i = 0; i < rangeArgs.size(); i++) {
+            duplicateRangeArgs.push_back(rangeArgs[i]->duplicate());
+        }
+
+        return new ForInRangeNode(
+            token,
+            returnType,
+            varType->duplicate(),
+            varName->duplicate(),
+            duplicateRangeArgs,
+            block->duplicate()
+        );
+    }
+
+    void print() {
+        printf("for ");
+        varType->print();
+        varName->print();
+        printf(" in range(");
+        for(int i = 0; i < rangeArgs.size(); i++) {
+            rangeArgs[i]->print();
+
+            if(i < rangeArgs.size() - 1) {
+                printf(", ");
+            }
+        }
+        printf(")");
         block->print();
     }
 };

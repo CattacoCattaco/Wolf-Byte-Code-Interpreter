@@ -44,6 +44,7 @@ typedef enum {
     TOKEN_IF, TOKEN_ELIF, TOKEN_ELSE,
     TOKEN_SWITCH,
     TOKEN_FOR, TOKEN_WHILE,
+    TOKEN_IN, TOKEN_RANGE,
     TOKEN_CLASS, TOKEN_STRUCT,
     // Internal only tokens
     TOKEN_POP,

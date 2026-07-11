@@ -63,6 +63,11 @@ ASTNode* whileNode(Token whileToken, ASTNode* condition, ASTNode* block) {
     return new WhileNode(whileToken, typeVoid, condition, block);
 }
 
+ASTNode* forInRangeNode(Token forToken, ASTNode* varType, ASTNode* varName, vector<ASTNode*> rangeArgs,
+        ASTNode* block) {
+    return new ForInRangeNode(forToken, typeVoid, varType, varName, rangeArgs, block);
+}
+
 typedef enum {
     PREC_NONE,
     PREC_ASSIGNMENT, // = and its variants
@@ -514,6 +519,8 @@ ParseRule rules[] = {
     [TOKEN_SWITCH] = {},
     [TOKEN_FOR] = {},
     [TOKEN_WHILE] = {},
+    [TOKEN_IN] = {},
+    [TOKEN_RANGE] = {},
     [TOKEN_CLASS] = {},
     [TOKEN_STRUCT] = {},
     [TOKEN_POP] = {},
@@ -736,6 +743,40 @@ static ASTNode* whileStatement(StringDeduplicator& stringDeduplicator, uint8_t d
     return whileNode(whileToken, condition, codeBlock);
 }
 
+static ASTNode* forStatement(StringDeduplicator& stringDeduplicator, uint8_t depth) {
+    Token forToken = parser.current;
+    advance();
+
+    ASTNode* varType = type("Expected type for loop variable.");
+
+    consume(TOKEN_IDENTIFIER, "Expected name for loop variable");
+    ASTNode* varName = identifierNode(parser.previous);
+
+    consume(TOKEN_IN, "Expected in");
+
+    if(parser.current.type == TOKEN_RANGE) {
+        advance();
+        consume(TOKEN_LEFT_PAREN, "Expected left paren '(' after range");
+        vector<ASTNode*> rangeArgs = {expression()};
+        if(parser.current.type == TOKEN_COMMA) {
+            advance();
+            rangeArgs.push_back(expression());
+
+            if(parser.current.type == TOKEN_COMMA) {
+                advance();
+                rangeArgs.push_back(expression());
+            }
+        }
+        consume(TOKEN_RIGHT_PAREN, "Expected right paren ')' after range arguments");
+        ASTNode* codeBlock = block(stringDeduplicator, depth);
+        return forInRangeNode(forToken, varType, varName, rangeArgs, codeBlock);
+    }
+    else {
+        errorAtCurrent("Unexpected token after in");
+        return nullptr;
+    }
+}
+
 static ASTNode* declaration(StringDeduplicator& stringDeduplicator, uint8_t depth) {
     if(parser.current.type == TOKEN_IDENTIFIER) {
         if(parser.future.type == TOKEN_IDENTIFIER) {
@@ -747,6 +788,9 @@ static ASTNode* declaration(StringDeduplicator& stringDeduplicator, uint8_t dept
     }
     else if(parser.current.type == TOKEN_IF) {
         return ifStatement(stringDeduplicator, depth);
+    }
+    else if(parser.current.type == TOKEN_FOR) {
+        return forStatement(stringDeduplicator, depth);
     }
     else if(parser.current.type == TOKEN_WHILE) {
         return whileStatement(stringDeduplicator, depth);
@@ -1593,6 +1637,49 @@ static Type typeCheckWhile(ASTNode* expression, StringDeduplicator& stringDedupl
     return typeVoid;
 }
 
+static Type typeCheckForInRange(ASTNode* expression, StringDeduplicator& stringDeduplicator,
+        vector<VarType>& varTypes, uint8_t depth) {
+    depth++;
+
+    ForInRangeNode* forInRange = (ForInRangeNode*) expression;
+
+    Type varType = typeCheckStatement(forInRange->varType, stringDeduplicator, varTypes, depth);
+    if(!varType.isInstanceOf(typeNumber)) {
+        errorAt(&forInRange->varType->token, "For in range loop variable must have numeric type");
+        return typeError;
+    }
+
+    char* originalName = forInRange->varName->token.asString();
+    Value nameString = getString(originalName, stringDeduplicator);
+    VarType varTypeEntry = {
+        .nameString = nameString,
+        .type = varType,
+        .depth = depth,
+    };
+    varTypes.push_back(varTypeEntry);
+
+    typeCheckStatement(forInRange->varName, stringDeduplicator, varTypes, depth);
+
+    int rangeArgCount = forInRange->rangeArgs.size();
+
+    for(int i = 0; i < rangeArgCount; i++) {
+        ASTNode* rangeArg = forInRange->rangeArgs[i];
+        Type rangeArgType = typeCheckStatement(rangeArg, stringDeduplicator, varTypes, depth);
+
+        if(rangeArgType != varType) {
+            Token fakeAs = forInRange->token;
+            fakeAs.type = TOKEN_AS;
+            forInRange->rangeArgs[i] = binaryNode(fakeAs, rangeArg, forInRange->varType->duplicate());
+        }
+    }
+
+    Type returnType = typeCheckStatement(forInRange->block, stringDeduplicator, varTypes, depth);
+
+    varTypes.pop_back();
+
+    return returnType;
+}
+
 static Type typeCheckStatement(ASTNode* expression, StringDeduplicator& stringDeduplicator,
         vector<VarType>& varTypes, uint8_t depth) {
     switch(expression->nodeType) {
@@ -1641,6 +1728,11 @@ static Type typeCheckStatement(ASTNode* expression, StringDeduplicator& stringDe
         }
         case AST_WHILE: {
             expression->returnType = typeCheckWhile(expression, stringDeduplicator,
+                    varTypes, depth);
+            return expression->returnType;
+        }
+        case AST_FOR_IN_RANGE: {
+            expression->returnType = typeCheckForInRange(expression, stringDeduplicator,
                     varTypes, depth);
             return expression->returnType;
         }
@@ -2049,6 +2141,8 @@ static void compileBinary(ASTNode* expression, StringDeduplicator& stringDedupli
             return;
         }
     }
+
+    printf("No definition of operator found\n");
 }
 
 static void compileTernary(ASTNode* expression, StringDeduplicator& stringDeduplicator,
@@ -2233,6 +2327,195 @@ static void compileWhile(ASTNode* expression, StringDeduplicator& stringDeduplic
     }
 }
 
+static void compileForInRange(ASTNode* expression, StringDeduplicator& stringDeduplicator,
+        vector<VarType>& varTypes, uint8_t depth, uint32_t innerLoopStart, uint8_t innerLoopDepth,
+        vector<uint32_t>& breakAddresses) {
+    depth++;
+
+    ForInRangeNode* forInRange = (ForInRangeNode*) expression;
+    
+    Type varType = forInRange->varType->returnType;
+
+    Value nameString = getString(forInRange->varName->token.asString(), stringDeduplicator);
+
+    VarType varTypeEntry = {
+        .nameString = nameString,
+        .type = varType,
+        .depth = depth,
+    };
+
+    varTypes.push_back(varTypeEntry);
+
+    ASTNode* start = nullptr;
+    ASTNode* end = nullptr;
+    ASTNode* step = nullptr;
+
+    int rangeArgCount = forInRange->rangeArgs.size();
+
+    switch(rangeArgCount) {
+        case 1: {
+            end = forInRange->rangeArgs[0];
+            break;
+        }
+        case 2: {
+            start = forInRange->rangeArgs[0];
+            end = forInRange->rangeArgs[1];
+            break;
+        }
+        case 3: {
+            start = forInRange->rangeArgs[0];
+            end = forInRange->rangeArgs[1];
+            step = forInRange->rangeArgs[2];
+            break;
+        }
+    }
+
+    if(start == nullptr) {
+        Token startToken = Token();
+        startToken.line = forInRange->token.line;
+        startToken.type = TOKEN_NUMBER;
+        startToken.start = nullptr;
+
+        if(varType == typeInt) {
+            startToken.length = 0;
+            start = literalNode(startToken);
+        }
+        else if(varType == typeFloat) {
+            startToken.length = 1;
+            start = literalNode(startToken);
+        }
+        else {
+            startToken.length = 0;
+
+            Token fakeAs = startToken;
+            fakeAs.type = TOKEN_AS;
+            
+            start = binaryNode(fakeAs, literalNode(startToken), forInRange->varType->duplicate());
+        }
+
+        start->returnType = varType;
+    }
+
+    if(step == nullptr) {
+        Token stepToken = Token();
+        stepToken.line = forInRange->token.line;
+        stepToken.type = TOKEN_NUMBER;
+        stepToken.start = nullptr;
+
+        if(varType == typeInt) {
+            stepToken.length = 2;
+            step = literalNode(stepToken);
+        }
+        else if(varType == typeFloat) {
+            stepToken.length = 3;
+            step = literalNode(stepToken);
+        }
+        else {
+            stepToken.length = 2;
+
+            Token fakeAs = stepToken;
+            fakeAs.type = TOKEN_AS;
+            
+            step = binaryNode(fakeAs, literalNode(stepToken), forInRange->varType->duplicate());
+        }
+        
+        step->returnType = varType;
+    }
+
+    int64_t typeAndDepth = static_cast<int64_t>(depth) << 8;
+    typeAndDepth |= static_cast<int64_t>(getTypeTag(forInRange->varType->returnType));
+
+    emitConstant(Value(typeAndDepth), forInRange->token.line);
+    emitConstant(nameString, forInRange->token.line);
+    emitByte(OP_REREFERENCE_STRING, forInRange->token.line);
+    compileStatement(start, stringDeduplicator, varTypes, depth, innerLoopStart, innerLoopDepth,
+            breakAddresses);
+
+    uint32_t loopStart = currentChunk->code.size();
+    vector<uint8_t> loopStartBytes = getIntBytes(loopStart, 4);
+
+    innerLoopStart = loopStart;
+    innerLoopDepth = depth + 1;
+    
+    Token varGetToken = Token();
+    varGetToken.line = forInRange->token.line;
+    varGetToken.type = TOKEN_VAR_GET;
+
+    ASTNode* varGet = unaryNode(varGetToken, forInRange->varName->duplicate());
+    varGet->returnType = varType;
+
+    Token lessToken = varGetToken;
+    lessToken.type = TOKEN_LESS;
+
+    compileStatement(binaryNode(lessToken, varGet->duplicate(), end), stringDeduplicator, varTypes,
+            depth, innerLoopStart, innerLoopDepth, breakAddresses);
+    
+    emitByte(OP_GOTO_COND, forInRange->token.line);
+    uint32_t blockStart = currentChunk->code.size() + 8;
+    vector<uint8_t> blockStartBytes = getIntBytes(blockStart, 4);
+    emitByte(blockStartBytes[0], forInRange->token.line);
+    emitByte(blockStartBytes[1], forInRange->token.line);
+    emitByte(blockStartBytes[2], forInRange->token.line);
+    emitByte(blockStartBytes[3], forInRange->token.line);
+
+    emitByte(0, forInRange->token.line);
+    emitByte(0, forInRange->token.line);
+    emitByte(0, forInRange->token.line);
+    emitByte(0, forInRange->token.line);
+
+    vector<uint32_t> innerBreakAddresses = {};
+    compileStatement(forInRange->block, stringDeduplicator, varTypes, depth, innerLoopStart,
+            innerLoopDepth, innerBreakAddresses);
+    
+    Token popToken = varGetToken;
+    popToken.type = TOKEN_POP;
+    
+    Token equalToken = varGetToken;
+    equalToken.type = TOKEN_EQUAL;
+
+    Token plusToken = varGetToken;
+    plusToken.type = TOKEN_PLUS;
+    
+    ASTNode* sum = binaryNode(plusToken, varGet, step);
+    sum->returnType = varType;
+
+    ASTNode* assignment = binaryNode(equalToken, forInRange->varName, sum);
+    assignment->returnType = varType;
+
+    compileStatement(unaryNode(popToken, assignment), stringDeduplicator, varTypes, depth, innerLoopStart,
+            innerLoopDepth, breakAddresses);
+
+    emitByte(OP_GOTO_NO_COND, forInRange->token.line);
+    emitByte(loopStartBytes[0], forInRange->token.line);
+    emitByte(loopStartBytes[1], forInRange->token.line);
+    emitByte(loopStartBytes[2], forInRange->token.line);
+    emitByte(loopStartBytes[3], forInRange->token.line);
+
+    uint32_t blockEnd = currentChunk->code.size();
+    vector<uint8_t> blockEndBytes = getIntBytes(blockEnd, 4);
+
+    currentChunk->code[blockStart - 4] = blockEndBytes[0];
+    currentChunk->code[blockStart - 3] = blockEndBytes[1];
+    currentChunk->code[blockStart - 2] = blockEndBytes[2];
+    currentChunk->code[blockStart - 1] = blockEndBytes[3];
+
+    for(int i = 0; i < innerBreakAddresses.size(); i++) {
+        uint32_t address = innerBreakAddresses[i];
+
+        currentChunk->code[address] = blockEndBytes[0];
+        currentChunk->code[address + 1] = blockEndBytes[1];
+        currentChunk->code[address + 2] = blockEndBytes[2];
+        currentChunk->code[address + 3] = blockEndBytes[3];
+    }
+
+    while(varTypes.back().depth == depth) {
+        varTypes.pop_back();
+    }
+
+    emitByte(OP_END_BLOCK, forInRange->token.line);
+    emitByte(depth, forInRange->token.line);
+}
+
 static void compileStatement(ASTNode* expression, StringDeduplicator& stringDeduplicator,
         vector<VarType>& varTypes, uint8_t depth, uint32_t innerLoopStart, uint8_t innerLoopDepth,
         vector<uint32_t>& breakAddresses) {
@@ -2294,6 +2577,13 @@ static void compileStatement(ASTNode* expression, StringDeduplicator& stringDedu
                     innerLoopDepth, breakAddresses);
             printf("Deleting while\n");
             delete (WhileNode*) expression;
+            return;
+        }
+        case AST_FOR_IN_RANGE: {
+            compileForInRange(expression, stringDeduplicator, varTypes, depth, innerLoopStart,
+                    innerLoopDepth, breakAddresses);
+            printf("Deleting for in range\n");
+            delete (ForInRangeNode*) expression;
             return;
         }
     }
