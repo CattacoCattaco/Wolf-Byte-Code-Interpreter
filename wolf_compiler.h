@@ -19,6 +19,7 @@ typedef enum {
     AST_BINARY,
     AST_TERNARY,
     AST_BLOCK,
+    AST_FUNC,
     AST_IF,
     AST_WHILE,
     AST_FOR_IN_RANGE,
@@ -205,6 +206,39 @@ struct BlockNode: ASTNode {
             printf("\t");
         }
         printf("end\n");
+    }
+};
+
+struct FuncNode: ASTNode {
+    ASTNode* returnTypeNode;
+    ASTNode* nameNode;
+    ASTNode* block;
+
+    FuncNode(Token newToken, Type newReturnType, ASTNode* newReturnTypeNode, ASTNode* newNameNode,
+            ASTNode* newBlock) {
+        nodeType = AST_FUNC;
+        token = newToken;
+        returnType = newReturnType;
+        returnTypeNode = newReturnTypeNode;
+        nameNode = newNameNode;
+        block = newBlock;
+    }
+
+    ASTNode* duplicate() {
+        return new FuncNode(
+            token,
+            returnType,
+            returnTypeNode->duplicate(),
+            nameNode->duplicate(),
+            block->duplicate()
+        );
+    }
+
+    void print() {
+        returnTypeNode->print();
+        printf(" ");
+        nameNode->print();
+        block->print();
     }
 };
 

@@ -31,6 +31,12 @@ Type typeNullable = {
     .getSizeFn = getNullableSize,
 };
 
+Type typeCallable = {
+    .name = "callable",
+    .inherits = &typeAny,
+    .getSizeFn = getCallableSize,
+};
+
 Type typeBool = {
     .name = "bool",
     .inherits = &typeAny,
@@ -82,6 +88,10 @@ uint32_t getErrorSize(Value value) {
 
 uint32_t getNullableSize(Value value) {
     return 0;
+}
+
+uint32_t getCallableSize(Value value) {
+    return sizeof(Callable);
 }
 
 uint32_t getBoolSize(Value value) {

@@ -1787,6 +1787,24 @@ struct VM {
 
                     break;
                 }
+                case OP_CALL: {
+                    Callable* callable = stack[stackStartSize - 1].callable;
+                    printf("Running callable %s\n", getString(Value(callable->nameBytes)));
+                    stack.pop_back();
+
+                    size_t oldIndex = index;
+                    Chunk* oldChunk = chunk;
+
+                    chunk = callable->chunk;
+                    index = 0;
+
+                    run();
+
+                    chunk = oldChunk;
+                    index = oldIndex;
+
+                    break;
+                }
                 case OP_END_BLOCK: {
                     int stackSize = stack.size();
 

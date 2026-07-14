@@ -22,11 +22,26 @@ typedef enum {
     TAG_ERROR, // Only used for conversion
 } TypeTag;
 
+struct Chunk;
+
+struct Callable {
+    uint8_t returnType;
+    Chunk* chunk;
+    uint8_t* nameBytes;
+
+    Callable(uint8_t newReturnType, Chunk* newChunk, uint8_t* newNameBytes) {
+        returnType = newReturnType;
+        chunk = newChunk;
+        nameBytes = newNameBytes;
+    }
+};
+
 union Value {
     char c;
     int64_t i;
     float f;
     uint8_t* bytes;
+    Callable* callable;
 
     Value() {
         i = 0;
@@ -46,6 +61,10 @@ union Value {
 
     Value(uint8_t* newBytes) {
         bytes = newBytes;
+    }
+
+    Value(Callable* newCallable) {
+        callable = newCallable;
     }
 };
 
@@ -89,6 +108,7 @@ extern Type typeVoid;
 extern Type typeAny;
 extern Type typeError;
 extern Type typeNullable;
+extern Type typeCallable;
 extern Type typeBool;
 extern Type typeString;
 extern Type typeNumber;
@@ -99,6 +119,7 @@ extern Type typeFloat;
 uint32_t getTaggedValueSize(Value value);
 uint32_t getErrorSize(Value value);
 uint32_t getNullableSize(Value value);
+uint32_t getCallableSize(Value value);
 uint32_t getBoolSize(Value value);
 uint32_t getStringSize(Value value);
 uint32_t getCharSize(Value value);
