@@ -42,9 +42,9 @@ InterpretResult run(const char* source) {
         vm.stack.pop_back();
 
         char* name = getString(identifier);
-        Type type = getTagType(typeTag);
+        Type* type = getTagType(typeTag);
 
-        printf("%s (%s): ", getString(identifier), type.name);
+        printf("%s (%s): ", getString(identifier), type->name);
         switch(typeTag) {
             case TAG_BOOL: {
                 printBool(value);
@@ -71,14 +71,14 @@ InterpretResult run(const char* source) {
         }
         printf("\n");
 
-        if(type == typeString) {
+        if(type == &typeString) {
             vm.stringDeduplicator.removeReference(value, 1);
         }
-        else if(type == typeAny && value.bytes[0] == TAG_STRING) {
+        else if(type == &typeAny && value.bytes[0] == TAG_STRING) {
             vm.stringDeduplicator.removeReference(detagValue(value), 1);
             delete[] value.bytes;
         }
-        else if(!type.inPlace) {
+        else if(!type->inPlace) {
             delete[] value.bytes;
         }
 

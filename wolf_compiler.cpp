@@ -14,62 +14,67 @@
 using std::vector;
 
 ASTNode* literalNode(Token valueToken) {
-    return new TokenNode(AST_LITERAL, valueToken, typeVoid);
+    return new TokenNode(AST_LITERAL, valueToken, &typeVoid);
 }
 
 ASTNode* identifierNode(Token identifierToken) {
-    return new TokenNode(AST_IDENTIFIER, identifierToken, typeVoid);
+    return new TokenNode(AST_IDENTIFIER, identifierToken, &typeVoid);
 }
 
-ASTNode* typeNode(Token identifierToken) {
-    return new TokenNode(AST_TYPE, identifierToken, typeVoid);
+ASTNode* typeNode(Token typeToken, vector<ASTNode*> typeParameters) {
+    return new TypeNode(typeToken, &typeVoid, typeParameters);
 }
 
-ASTNode* typeNode(Type type, Token fakeToken) {
+ASTNode* typeNode(Type* type, Token fakeToken) {
     Token typeToken = Token();
     typeToken.type = TOKEN_IDENTIFIER;
-    typeToken.length = strlen(type.name);
-    typeToken.start = type.name;
+    typeToken.length = strlen(type->name);
+    typeToken.start = type->name;
     typeToken.line = fakeToken.line;
 
-    return new TokenNode(AST_TYPE, typeToken, type);
+    vector<ASTNode*> typeParameters = {};
+    for(int i = 0; i < type->typeParams.size(); i++) {
+        typeParameters.push_back(typeNode(type->typeParams[i], fakeToken));
+    }
+
+    return new TypeNode(typeToken, &typeVoid, typeParameters);
 }
 
 ASTNode* statementTokenNode(Token statementToken) {
-    return new TokenNode(AST_STATEMENT_TOKEN, statementToken, typeVoid);
+    return new TokenNode(AST_STATEMENT_TOKEN, statementToken, &typeVoid);
 }
 
 ASTNode* unaryNode(Token opToken, ASTNode* operand) {
-    return new UnaryNode(opToken, typeVoid, operand);
+    return new UnaryNode(opToken, &typeVoid, operand);
 }
 
 ASTNode* binaryNode(Token opToken, ASTNode* left, ASTNode* right) {
-    return new BinaryNode(opToken, typeVoid, left, right);
+    return new BinaryNode(opToken, &typeVoid, left, right);
 }
 
 ASTNode* ternaryNode(Token opToken, ASTNode* operand1, ASTNode* operand2, ASTNode* operand3) {
-    return new TernaryNode(opToken, typeVoid, operand1, operand2, operand3);
+    return new TernaryNode(opToken, &typeVoid, operand1, operand2, operand3);
 }
 
 ASTNode* blockNode(Token colonToken, vector<ASTNode*> statements, uint8_t depth) {
-    return new BlockNode(colonToken, typeVoid, statements, depth);
+    return new BlockNode(colonToken, &typeVoid, statements, depth);
 }
 
 ASTNode* funcNode(Token parenToken, ASTNode* returnTypeNode, ASTNode* nameNode, ASTNode* block) {
-    return new FuncNode(parenToken, typeVoid, returnTypeNode, nameNode, block);
+    return new FuncNode(parenToken, &typeVoid, returnTypeNode, nameNode, block);
 }
 
 ASTNode* ifNode(Token ifToken, ASTNode* condition, ASTNode* trueBlock, ASTNode* falseBlock) {
-    return new IfNode(ifToken, typeVoid, condition, trueBlock, falseBlock);
+    return new IfNode(ifToken, &typeVoid, condition, trueBlock, falseBlock);
 }
 
 ASTNode* whileNode(Token whileToken, ASTNode* condition, ASTNode* block) {
-    return new WhileNode(whileToken, typeVoid, condition, block);
+    return new WhileNode(whileToken, &typeVoid, condition, block);
 }
 
 ASTNode* forInRangeNode(Token forToken, ASTNode* varType, ASTNode* varName, vector<ASTNode*> rangeArgs,
         ASTNode* block) {
-    return new ForInRangeNode(forToken, typeVoid, varType, varName, rangeArgs, block);
+    return new ForInRangeNode(forToken, &typeVoid, varType, varName, rangeArgs, block);
 }
 
 typedef enum {
@@ -297,9 +302,26 @@ static ASTNode* identifier() {
 }
 
 static ASTNode* type(const char* errorMessage) {
+    Token typeToken = parser.current;
     consume(TOKEN_IDENTIFIER, errorMessage);
 
-    return typeNode(parser.previous);
+    vector<ASTNode*> parameterNodes = {};
+    if(parser.current.type == TOKEN_LEFT_BRACE) {
+        advance();
+        parameterNodes.push_back(type("Expected type parameter after '{'"));
+
+        while(parser.current.type == TOKEN_COMMA) {
+            advance();
+
+            if(parser.current.type != TOKEN_RIGHT_BRACE) {
+                parameterNodes.push_back(type("Missing type parameter"));
+            }
+        }
+
+        consume(TOKEN_RIGHT_BRACE, "Expected closing '}' after type parameters");
+    }
+
+    return typeNode(parser.previous, parameterNodes);
 }
 
 static ASTNode* grouping() {
@@ -614,7 +636,7 @@ static ASTNode* statement() {
     return nullptr;
 }
 
-static Type typeCheckType(ASTNode* expression);
+static Type* typeCheckType(ASTNode* expression);
 
 static vector<ASTNode*> getStatements(StringDeduplicator& stringDeduplicator, uint8_t depth);
 
@@ -895,58 +917,61 @@ static vector<ASTNode*> getStatements(StringDeduplicator& stringDeduplicator, ui
     return allStatements;
 }
 
-static Type typeCheckStatement(ASTNode* expression, StringDeduplicator& stringDeduplicator,
+static Type* typeCheckStatement(ASTNode* expression, StringDeduplicator& stringDeduplicator,
         vector<VarType>& varTypes, uint8_t depth, vector<Callable*>& funcSignatures);
 
-static Type typeCheckLiteral(ASTNode* expression) {
+static Type* typeCheckLiteral(ASTNode* expression) {
     switch(expression->token.type) {
         case TOKEN_TRUE:
         case TOKEN_FALSE: {
-            return typeBool;
+            return &typeBool;
         }
         case TOKEN_STRING: {
-            return typeString;
+            return &typeString;
         }
         case TOKEN_NUMBER: {
             if(expression->token.start == nullptr) {
-                return expression->token.length % 2 == 0 ? typeInt : typeFloat;
+                return expression->token.length % 2 == 0 ? &typeInt : &typeFloat;
             }
 
             char* string = expression->token.asString();
             Value numValue = newNumberValueAsNum(string);
             delete[] string;
-            Type tagType = getTagType(numValue.bytes[0]);
+            Type* tagType = getTagType(numValue.bytes[0]);
             return tagType;
         }
     }
 
     errorAt(&expression->token, "Unexpected literal expression. (Compiler malfunction!)");
-    return typeError;
+    return &typeError;
 }
 
-static Type typeCheckIdentifier(ASTNode* expression, StringDeduplicator& stringDeduplicator,
+static Type* typeCheckIdentifier(ASTNode* expression, StringDeduplicator& stringDeduplicator,
         vector<VarType>& varTypes, vector<Callable*>& funcSignatures) {
     Value identifierName = getString(expression->token.asString(), stringDeduplicator);
 
-    Type type = typeVoid;
+    Type* type = &typeVoid;
 
     for(int i = varTypes.size() - 1; i >= 0; i--) {
         if(varTypes[i].nameString.bytes == identifierName.bytes) {
             type = varTypes[i].type;
-            printf("Found type: %s\n", type.name);
+            printf("Found type: %s\n", type->name);
             break;
         }
     }
 
-    if(type == typeVoid) {
+    if(type == &typeVoid) {
         for(int i = funcSignatures.size() - 1; i >= 0; i--) {
             if(funcSignatures[i]->nameBytes == identifierName.bytes) {
-                return typeCallable;
+                vector<Type*> paramTypes = {};
+                paramTypes.push_back(getTagType(funcSignatures[i]->returnType));
+
+                return createOrGetVariation(&typeCallable, paramTypes);
             }
         }
     }
 
-    if(type == typeVoid) {
+    if(type == &typeVoid) {
         char* errorMessage;
         strcpy(errorMessage, "Identifier '");
         strcat(errorMessage, getString(identifierName));
@@ -955,75 +980,90 @@ static Type typeCheckIdentifier(ASTNode* expression, StringDeduplicator& stringD
 
         delete[] errorMessage;
 
-        return typeError;
+        return &typeError;
     }
 
-    if(type == typeError) {
+    if(type == &typeError) {
         errorAt(&expression->token, "Error finding identifier type.");
     }
 
     return type;
 }
 
-static Type typeCheckType(ASTNode* expression) {
-    Type type = parser.typeStringMatcher.checkResult(expression->token.asString(), typeError);
+static Type* typeCheckType(ASTNode* expression) {
+    TypeNode* typeNode = (TypeNode*) expression;
+    Type* type = parser.typeStringMatcher.checkResult(typeNode->token.asString(), &typeError);
     
-    if(type == typeError) {
+    if(type == &typeError) {
         char* errorMessage = new char[35];
         strcpy(errorMessage, "Type '");
-        strcat(errorMessage, expression->token.asString());
+        strcat(errorMessage, typeNode->token.asString());
         strcat(errorMessage, "' not recognized.");
-        errorAt(&expression->token, errorMessage);
+        errorAt(&typeNode->token, errorMessage);
 
         delete[] errorMessage;
+
+        return &typeError;
+    }
+
+    if(!typeNode->typeParameters.empty()) {
+        vector<Type*> typeParams = {};
+
+        for(int i = 0; i < typeNode->typeParameters.size(); i++) {
+            ASTNode* typeParameter = typeNode->typeParameters[i];
+
+            if(typeParameter->nodeType != AST_TYPE) {
+                errorAt(&typeNode->token, "Expected type as type parameter");
+                return &typeError;
+            }
+
+            typeParams.push_back(typeCheckType(typeParameter));
+        }
+
+        type = createOrGetVariation(type, typeParams);
+
+        if(type->isInstanceOf(&typeError)) {
+            errorAt(&typeNode->token, type->name);
+            return &typeError;
+        }
     }
 
     return type;
 }
 
-static Type typeCheckUnary(ASTNode* expression, StringDeduplicator& stringDeduplicator,
+static Type* typeCheckUnary(ASTNode* expression, StringDeduplicator& stringDeduplicator,
         vector<VarType>& varTypes, uint8_t depth, vector<Callable*>& funcSignatures) {
     UnaryNode* unary = (UnaryNode*) expression;
 
-    Type insideType = typeCheckStatement(unary->inner, stringDeduplicator, varTypes, depth, funcSignatures);
+    Type* insideType = typeCheckStatement(unary->inner, stringDeduplicator, varTypes, depth,
+            funcSignatures);
     printf("Got inside type!\n");
-    if (insideType == typeError) return typeError;
+    if (insideType == &typeError) return insideType;
 
     switch(unary->token.type) {
         case TOKEN_BIT_NOT: {
-            if(insideType == typeFloat) {
+            if(insideType == &typeFloat) {
                 errorAt(&unary->token, "Unexpected type: No definition of ~ for type float.");
-                return typeError;
+                return &typeError;
             }
         }
         case TOKEN_MINUS: {
-            if(insideType == typeChar) {
+            if(insideType == &typeChar) {
                 Token fakeAs = Token();
                 fakeAs.type = TOKEN_AS;
                 fakeAs.line = unary->token.line;
                 unary->inner = binaryNode(fakeAs, unary->inner, 
-                        typeNode(typeInt, fakeAs));
-                unary->inner->returnType = typeInt;
+                        typeNode(&typeInt, fakeAs));
+                unary->inner->returnType = &typeInt;
                 
-                unary->returnType = typeInt;
-                *expression = BinaryNode(fakeAs, typeVoid, unary->duplicate(), 
-                        typeNode(typeChar, fakeAs));
+                unary->returnType = &typeInt;
+                *expression = BinaryNode(fakeAs, &typeChar, unary->duplicate(), 
+                        typeNode(&typeChar, fakeAs));
                 
-                return typeChar;
+                return &typeChar;
             }
             
-            if(insideType.isInstanceOf(typeNumber) || insideType.couldBeInstanceOf(typeNumber)) {
-                if(insideType == typeChar) {
-                    Token fakeAs = Token();
-                    fakeAs.type = TOKEN_AS;
-                    fakeAs.line = unary->token.line;
-                    unary->inner = binaryNode(fakeAs, unary->inner, 
-                            typeNode(typeInt, fakeAs));
-                    unary->inner->returnType = typeInt;
-
-                    *expression = BinaryNode(fakeAs, typeVoid, unary->duplicate(), 
-                            typeNode(typeChar, fakeAs));
-                }
+            if(insideType->isInstanceOf(&typeNumber) || insideType->couldBeInstanceOf(&typeNumber)) {
                 return insideType;
             }
             
@@ -1031,85 +1071,85 @@ static Type typeCheckUnary(ASTNode* expression, StringDeduplicator& stringDedupl
             strcpy(errorMessage, "Unexpected type: No definition of ");
             strcat(errorMessage, unary->token.asString());
             strcat(errorMessage, " for type ");
-            strcat(errorMessage, insideType.name);
+            strcat(errorMessage, insideType->name);
             strcat(errorMessage, ".");
             errorAt(&unary->token, errorMessage);
-            return typeError;
+            return &typeError;
         }
         case TOKEN_NOT: {
-            if (insideType != typeBool) {
+            if (insideType != &typeBool) {
                 Token fakeAs = Token();
                 fakeAs.type = TOKEN_AS;
                 fakeAs.line = unary->inner->token.line;
                 unary->inner = binaryNode(fakeAs, unary->inner, 
-                        typeNode(typeBool, fakeAs));
-                unary->inner->returnType = typeBool;
+                        typeNode(&typeBool, fakeAs));
+                unary->inner->returnType = &typeBool;
             }
             
-            return typeBool;
+            return &typeBool;
         }
         case TOKEN_PRINT: {
-            if (insideType != typeString) {
+            if (insideType != &typeString) {
                 printf("Converting inner to string\n");
                 Token fakeAs = Token();
                 fakeAs.type = TOKEN_AS;
                 fakeAs.line = unary->inner->token.line;
                 unary->inner = binaryNode(fakeAs, unary->inner, 
-                        typeNode(typeString, fakeAs));
-                unary->inner->returnType = typeString;
+                        typeNode(&typeString, fakeAs));
+                unary->inner->returnType = &typeString;
                 printf("Converted inner to string\n");
             }
 
             printf("Returning type void\n");
-            return typeVoid;
+            return &typeVoid;
         }
         case TOKEN_POP: {
-            return typeVoid;
+            return &typeVoid;
         }
         case TOKEN_VAR_GET: {
             return insideType;
         }
         case TOKEN_LEFT_PAREN: {
-            if(insideType != typeCallable) {
+            if(!insideType->isInstanceOf(&typeCallable)) {
                 errorAt(&unary->token, "Unexpected type: Only callables can be called.");
-                return typeError;
+                return &typeError;
             }
 
-            return typeVoid;
+            return insideType->typeParams[0];
         }
     }
 
     errorAt(&unary->token, "Unexpected unary expression. (Compiler malfunction!)");
-    return typeError;
+    return &typeError;
 }
 
-static Type typeCheckBinary(ASTNode* expression, StringDeduplicator& stringDeduplicator,
+static Type* typeCheckBinary(ASTNode* expression, StringDeduplicator& stringDeduplicator,
         vector<VarType>& varTypes, uint8_t depth, vector<Callable*>& funcSignatures) {
     BinaryNode* binary = (BinaryNode*) expression;
-    Type leftType = typeCheckStatement(binary->left, stringDeduplicator,
+    Type* leftType = typeCheckStatement(binary->left, stringDeduplicator,
             varTypes, depth, funcSignatures);
-    Type rightType = typeCheckStatement(binary->right, stringDeduplicator,
+    Type* rightType = typeCheckStatement(binary->right, stringDeduplicator,
             varTypes, depth, funcSignatures);
     
-    if (leftType == typeError) return typeError;
-    if (rightType == typeError) return typeError;
+    if (leftType == &typeError) return leftType;
+    if (rightType == &typeError) return rightType;
 
     printf("Entering switch\n");
     printf("Expression type: %d\n", binary->nodeType);
     printf("Left expression type: %d\n", binary->left->nodeType);
     printf("Right expression type: %d\n", binary->right->nodeType);
     printf("Token: %d (%s)\n", binary->token.type, binary->token.asString());
-    printf("Left return type: %s\n", leftType.name);
-    printf("Right return type: %s\n", rightType.name);
+    printf("Left return type: %s\n", leftType->name);
+    printf("Right return type: %s\n", rightType->name);
 
     switch(binary->token.type) {
         case TOKEN_PLUS: {
             printf("Plus\n");
-            if(leftType == typeString && rightType == typeString) {
-                return typeString;
+            if(leftType == &typeString && rightType == &typeString) {
+                return &typeString;
             }
-            if(leftType == typeString) {
-                if(rightType.couldBeInstanceOf(typeString)) {
+            if(leftType == &typeString) {
+                if(rightType->couldBeInstanceOf(&typeString)) {
                     Token fakeAs = Token();
                     fakeAs.type = TOKEN_AS;
                     fakeAs.line = binary->left->token.line;
@@ -1121,13 +1161,13 @@ static Type typeCheckBinary(ASTNode* expression, StringDeduplicator& stringDedup
                 
                 char* errorMessage;
                 strcpy(errorMessage, "Unexpected type: No definition of + for types string and ");
-                strcat(errorMessage, rightType.name);
+                strcat(errorMessage, rightType->name);
                 strcat(errorMessage, ".");
                 errorAt(&binary->token, errorMessage);
-                return typeError;
+                return &typeError;
             }
-            if(rightType == typeString) {
-                if(leftType.couldBeInstanceOf(typeString)) {
+            if(rightType == &typeString) {
+                if(leftType->couldBeInstanceOf(&typeString)) {
                     Token fakeAs = Token();
                     fakeAs.type = TOKEN_AS;
                     fakeAs.line = binary->right->token.line;
@@ -1139,10 +1179,10 @@ static Type typeCheckBinary(ASTNode* expression, StringDeduplicator& stringDedup
                 
                 char* errorMessage;
                 strcpy(errorMessage, "Unexpected type: No definition of + for types ");
-                strcat(errorMessage, leftType.name);
+                strcat(errorMessage, leftType->name);
                 strcat(errorMessage, " and string.");
                 errorAt(&binary->token, errorMessage);
-                return typeError;
+                return &typeError;
             }
             printf("Not concatenation\n");
         }
@@ -1150,36 +1190,36 @@ static Type typeCheckBinary(ASTNode* expression, StringDeduplicator& stringDedup
         case TOKEN_STAR:
         case TOKEN_SLASH:
         case TOKEN_EXPONENT: {
-            if(leftType == rightType && leftType == typeChar) {
+            if(leftType == rightType && leftType == &typeChar) {
                 Token fakeAs = Token();
                 fakeAs.type = TOKEN_AS;
                 fakeAs.line = binary->token.line;
 
                 binary->left = binaryNode(fakeAs, binary->left, 
-                        typeNode(typeInt, fakeAs));
-                binary->left->returnType = typeInt;
+                        typeNode(&typeInt, fakeAs));
+                binary->left->returnType = &typeInt;
 
                 binary->right = binaryNode(fakeAs, binary->right, 
-                        typeNode(typeInt, fakeAs));
-                binary->right->returnType = typeInt;
+                        typeNode(&typeInt, fakeAs));
+                binary->right->returnType = &typeInt;
 
-                binary->returnType = typeInt;
-                *expression = BinaryNode(fakeAs, typeVoid, binary->duplicate(), 
-                        typeNode(typeChar, fakeAs));
+                binary->returnType = &typeInt;
+                *expression = BinaryNode(fakeAs, &typeChar, binary->duplicate(), 
+                        typeNode(&typeChar, fakeAs));
                 
-                return typeChar;
+                return &typeChar;
             }
 
             printf("Not chars\n");
 
-            if(leftType == rightType && (leftType.isInstanceOf(typeNumber) || leftType == typeAny)) {
-                printf("Types match (%s)\n", leftType.name);
+            if(leftType == rightType && (leftType->isInstanceOf(&typeNumber) || leftType == &typeAny)) {
+                printf("Types match (%s)\n", leftType->name);
                 return leftType;
             }
 
-            if(leftType.couldBeInstanceOf(typeNumber) && rightType.couldBeInstanceOf(typeNumber)) {
+            if(leftType->couldBeInstanceOf(&typeNumber) && rightType->couldBeInstanceOf(&typeNumber)) {
                 printf("Could be numbers\n");
-                Type returnType = getSurperiorNumberType(leftType, rightType);
+                Type* returnType = getSurperiorNumberType(leftType, rightType);
 
                 if(leftType != returnType) {
                     Token fakeAs = Token();
@@ -1207,13 +1247,13 @@ static Type typeCheckBinary(ASTNode* expression, StringDeduplicator& stringDedup
             strcpy(errorMessage, "Unexpected type: No definition of ");
             strcat(errorMessage, binary->token.asString());
             strcat(errorMessage, " for types ");
-            strcat(errorMessage, leftType.name);
+            strcat(errorMessage, leftType->name);
             strcat(errorMessage, " and ");
-            strcat(errorMessage, rightType.name);
+            strcat(errorMessage, rightType->name);
             strcat(errorMessage, ".");
             errorAt(&binary->token, errorMessage);
 
-            return typeError;
+            return &typeError;
         }
         case TOKEN_BIT_AND:
         case TOKEN_BIT_OR:
@@ -1223,44 +1263,44 @@ static Type typeCheckBinary(ASTNode* expression, StringDeduplicator& stringDedup
             bool isShift = binary->token.type == TOKEN_LEFT_SHIFT || 
                     binary->token.type == TOKEN_RIGHT_SHIFT;
             
-            if(leftType == rightType && leftType == typeChar) {
+            if(leftType == rightType && leftType == &typeChar) {
                 if(isShift) {
                     Token fakeAs = Token();
                     fakeAs.type = TOKEN_AS;
                     fakeAs.line = binary->token.line;
 
                     binary->left = binaryNode(fakeAs, binary->left, 
-                            typeNode(typeInt, fakeAs));
-                    binary->left->returnType = typeInt;
+                            typeNode(&typeInt, fakeAs));
+                    binary->left->returnType = &typeInt;
 
                     binary->right = binaryNode(fakeAs, binary->right, 
-                            typeNode(typeInt, fakeAs));
-                    binary->right->returnType = typeInt;
+                            typeNode(&typeInt, fakeAs));
+                    binary->right->returnType = &typeInt;
 
-                    binary->returnType = typeInt;
-                    *expression = BinaryNode(fakeAs, typeVoid, binary->duplicate(), 
-                        typeNode(typeChar, fakeAs));
+                    binary->returnType = &typeInt;
+                    *expression = BinaryNode(fakeAs, &typeChar, binary->duplicate(), 
+                        typeNode(&typeChar, fakeAs));
                 }
 
-                return typeChar;
+                return &typeChar;
             }
 
-            if(leftType == typeFloat || rightType == typeFloat) {
+            if(leftType == &typeFloat || rightType == &typeFloat) {
                 char* errorMessage;
                 strcpy(errorMessage, "Unexpected type: No definition of ");
                 strcat(errorMessage, binary->token.asString());
                 strcat(errorMessage, " for types ");
-                strcat(errorMessage, leftType.name);
+                strcat(errorMessage, leftType->name);
                 strcat(errorMessage, " and ");
-                strcat(errorMessage, rightType.name);
+                strcat(errorMessage, rightType->name);
                 strcat(errorMessage, ".");
                 errorAt(&binary->token, errorMessage);
 
-                return typeError;
+                return &typeError;
             }
 
-            if(leftType.couldBeInstanceOf(typeNumber) && rightType.couldBeInstanceOf(typeNumber)) {
-                Type returnType = getSurperiorNumberType(leftType, rightType);
+            if(leftType->couldBeInstanceOf(&typeNumber) && rightType->couldBeInstanceOf(&typeNumber)) {
+                Type* returnType = getSurperiorNumberType(leftType, rightType);
 
                 if(leftType != returnType) {
                     Token fakeAs = Token();
@@ -1286,57 +1326,57 @@ static Type typeCheckBinary(ASTNode* expression, StringDeduplicator& stringDedup
             strcpy(errorMessage, "Unexpected type: No definition of ");
             strcat(errorMessage, binary->token.asString());
             strcat(errorMessage, " for types ");
-            strcat(errorMessage, leftType.name);
+            strcat(errorMessage, leftType->name);
             strcat(errorMessage, " and ");
-            strcat(errorMessage, rightType.name);
+            strcat(errorMessage, rightType->name);
             strcat(errorMessage, ".");
             errorAt(&binary->token, errorMessage);
 
-            return typeError;
+            return &typeError;
         }
         case TOKEN_EQUAL_EQUAL:
         case TOKEN_NOT_EQUAL: {
             if(leftType == rightType) {
-                if(leftType == typeChar) {
+                if(leftType == &typeChar) {
                     Token fakeAs = Token();
                     fakeAs.type = TOKEN_AS;
                     fakeAs.line = binary->left->token.line;
                     binary->left = binaryNode(fakeAs, binary->left, 
-                            typeNode(typeInt, fakeAs));
-                    binary->left->returnType = typeInt;
+                            typeNode(&typeInt, fakeAs));
+                    binary->left->returnType = &typeInt;
                     
                     fakeAs.type = TOKEN_AS;
                     fakeAs.line = binary->right->token.line;
                     binary->right = binaryNode(fakeAs, binary->right, 
-                            typeNode(typeInt, fakeAs));
-                    binary->right->returnType = typeInt;
+                            typeNode(&typeInt, fakeAs));
+                    binary->right->returnType = &typeInt;
                 }
 
-                return typeBool;
+                return &typeBool;
             }
 
-            if(leftType.isInstanceOf(rightType)) {
+            if(leftType->isInstanceOf(rightType)) {
                 Token fakeAs = Token();
                 fakeAs.type = TOKEN_AS;
                 fakeAs.line = binary->left->token.line;
                 binary->left = binaryNode(fakeAs, binary->left, 
                         typeNode(rightType, fakeAs));
                 binary->left->returnType = rightType;
-                return typeBool;
+                return &typeBool;
             }
 
-            if(rightType.isInstanceOf(leftType)) {
+            if(rightType->isInstanceOf(leftType)) {
                 Token fakeAs = Token();
                 fakeAs.type = TOKEN_AS;
                 fakeAs.line = binary->right->token.line;
                 binary->right = binaryNode(fakeAs, binary->right, 
                         typeNode(leftType, fakeAs));
                 binary->right->returnType = leftType;
-                return typeBool;
+                return &typeBool;
             }
 
-            if(leftType.isInstanceOf(typeNumber) && rightType.isInstanceOf(typeNumber)) {
-                Type surperiorType = getSurperiorNumberType(leftType, rightType);
+            if(leftType->isInstanceOf(&typeNumber) && rightType->isInstanceOf(&typeNumber)) {
+                Type* surperiorType = getSurperiorNumberType(leftType, rightType);
 
                 if(leftType != surperiorType) {
                     Token fakeAs = Token();
@@ -1355,79 +1395,79 @@ static Type typeCheckBinary(ASTNode* expression, StringDeduplicator& stringDedup
                     binary->right->returnType = surperiorType;
                 }
 
-                return typeBool;
+                return &typeBool;
             }
 
             char* errorMessage;
             strcpy(errorMessage, "Unexpected type: No definition of ");
             strcat(errorMessage, binary->token.asString());
             strcat(errorMessage, " for types ");
-            strcat(errorMessage, leftType.name);
+            strcat(errorMessage, leftType->name);
             strcat(errorMessage, " and ");
-            strcat(errorMessage, rightType.name);
+            strcat(errorMessage, rightType->name);
             strcat(errorMessage, ".");
             errorAt(&binary->token, errorMessage);
 
-            return typeError;
+            return &typeError;
         }
         case TOKEN_LESS:
         case TOKEN_LESS_EQUAL:
         case TOKEN_GREATER:
         case TOKEN_GREATER_EQUAL: {
-            if(!leftType.couldBeInstanceOf(typeNumber) || !rightType.couldBeInstanceOf(typeNumber)) {
+            if(!leftType->couldBeInstanceOf(&typeNumber) || !rightType->couldBeInstanceOf(&typeNumber)) {
                 char* errorMessage;
                 strcpy(errorMessage, "Unexpected type: No definition of ");
                 strcat(errorMessage, binary->token.asString());
                 strcat(errorMessage, " for types ");
-                strcat(errorMessage, leftType.name);
+                strcat(errorMessage, leftType->name);
                 strcat(errorMessage, " and ");
-                strcat(errorMessage, rightType.name);
+                strcat(errorMessage, rightType->name);
                 strcat(errorMessage, ".");
                 errorAt(&binary->token, errorMessage);
 
-                return typeError;
+                return &typeError;
             }
             
             if(leftType == rightType) {
-                if(leftType == typeChar) {
+                if(leftType == &typeChar) {
                     Token fakeAs = Token();
                     fakeAs.type = TOKEN_AS;
                     fakeAs.line = binary->left->token.line;
                     binary->left = binaryNode(fakeAs, binary->left, 
-                            typeNode(typeInt, fakeAs));
-                    binary->left->returnType = typeInt;
+                            typeNode(&typeInt, fakeAs));
+                    binary->left->returnType = &typeInt;
                     
                     fakeAs.type = TOKEN_AS;
                     fakeAs.line = binary->right->token.line;
                     binary->right = binaryNode(fakeAs, binary->right, 
-                            typeNode(typeInt, fakeAs));
-                    binary->right->returnType = typeInt;
+                            typeNode(&typeInt, fakeAs));
+                    binary->right->returnType = &typeInt;
                 }
-                return typeBool;
+                return &typeBool;
             }
 
-            if(leftType.isInstanceOf(rightType)) {
+            if(leftType->isInstanceOf(rightType)) {
                 Token fakeAs = Token();
                 fakeAs.type = TOKEN_AS;
                 fakeAs.line = binary->left->token.line;
                 binary->left = binaryNode(fakeAs, binary->left, 
                         typeNode(rightType, fakeAs));
                 binary->left->returnType = rightType;
-                return typeBool;
+                return &typeBool;
             }
 
-            if(rightType.isInstanceOf(leftType)) {
+            if(rightType->isInstanceOf(leftType)) {
                 Token fakeAs = Token();
                 fakeAs.type = TOKEN_AS;
                 fakeAs.line = binary->right->token.line;
                 binary->right = binaryNode(fakeAs, binary->right, 
                         typeNode(leftType, fakeAs));
                 binary->right->returnType = leftType;
-                return typeBool;
+                return &typeBool;
             }
 
-            if(leftType.isInstanceOf(typeNumber) && rightType.isInstanceOf(typeNumber)) {
-                Type surperiorType = getSurperiorNumberType(leftType, rightType);
+            if(leftType->isInstanceOf(&typeNumber) && rightType->isInstanceOf(&typeNumber)) {
+                Type* surperiorType = getSurperiorNumberType(leftType, rightType);
 
                 if(leftType != surperiorType) {
                     Token fakeAs = Token();
@@ -1446,54 +1486,54 @@ static Type typeCheckBinary(ASTNode* expression, StringDeduplicator& stringDedup
                     binary->right->returnType = surperiorType;
                 }
 
-                return typeBool;
+                return &typeBool;
             }
 
             char* errorMessage;
             strcpy(errorMessage, "Unexpected type: No definition of ");
             strcat(errorMessage, binary->token.asString());
             strcat(errorMessage, " for types ");
-            strcat(errorMessage, leftType.name);
+            strcat(errorMessage, leftType->name);
             strcat(errorMessage, " and ");
-            strcat(errorMessage, rightType.name);
+            strcat(errorMessage, rightType->name);
             strcat(errorMessage, ".");
             errorAt(&binary->token, errorMessage);
 
-            return typeError;
+            return &typeError;
         }
         case TOKEN_XOR: {
-            if (leftType != typeBool) {
-                printf("Left type: %s\n", leftType.name);
+            if (leftType != &typeBool) {
+                printf("Left type: %s\n", leftType->name);
                 Token fakeAs = Token();
                 fakeAs.type = TOKEN_AS;
                 fakeAs.line = binary->left->token.line;
-                ASTNode* boolTypeNode = typeNode(typeBool, fakeAs);
+                ASTNode* boolTypeNode = typeNode(&typeBool, fakeAs);
                 binary->left = binaryNode(fakeAs, binary->left, boolTypeNode);
-                binary->left->returnType = typeBool;
+                binary->left->returnType = &typeBool;
             }
-            if (rightType != typeBool) {
+            if (rightType != &typeBool) {
                 Token fakeAs = Token();
                 fakeAs.type = TOKEN_AS;
                 fakeAs.line = binary->right->token.line;
-                ASTNode* boolTypeNode = typeNode(typeBool, fakeAs);
+                ASTNode* boolTypeNode = typeNode(&typeBool, fakeAs);
                 binary->right = binaryNode(fakeAs, binary->right, boolTypeNode);
-                binary->right->returnType = typeBool;
+                binary->right->returnType = &typeBool;
             }
 
-            return typeBool;
+            return &typeBool;
         }
         case TOKEN_AS: {
             if(!canConvertExplicit(getTypeTag(leftType), getTypeTag(rightType))) {
                 char* errorMessage;
                 strcpy(errorMessage, "Cannot convert ");
-                strcat(errorMessage, leftType.name);
+                strcat(errorMessage, leftType->name);
                 strcpy(errorMessage, " to ");
-                strcat(errorMessage, rightType.name);
+                strcat(errorMessage, rightType->name);
                 strcpy(errorMessage, ".");
 
                 errorAt(&binary->token, errorMessage);
                 delete[] errorMessage;
-                return typeError;
+                return &typeError;
             }
 
             return rightType;
@@ -1518,30 +1558,30 @@ static Type typeCheckBinary(ASTNode* expression, StringDeduplicator& stringDedup
             else {
                 char* errorMessage;
                 strcpy(errorMessage, "Cannot implicitly convert value of type ");
-                strcat(errorMessage, rightType.name);
+                strcat(errorMessage, rightType->name);
                 strcat(errorMessage, " to type ");
-                strcat(errorMessage, leftType.name);
+                strcat(errorMessage, leftType->name);
                 strcat(errorMessage, ".");
                 errorAt(&binary->token, errorMessage);
 
-                return typeError;
+                return &typeError;
             }
         }
     }
 
     errorAt(&binary->token, "Unexpected binary expression. (Compiler malfunction!)");
-    return typeError;
+    return &typeError;
 }
 
-static Type typeCheckTernary(ASTNode* expression, StringDeduplicator& stringDeduplicator,
+static Type* typeCheckTernary(ASTNode* expression, StringDeduplicator& stringDeduplicator,
         vector<VarType>& varTypes, uint8_t depth, vector<Callable*>& funcSignatures) {
     TernaryNode* ternary = (TernaryNode*) expression;
 
-    Type firstType = typeCheckStatement(ternary->operand1, stringDeduplicator,
+    Type* firstType = typeCheckStatement(ternary->operand1, stringDeduplicator,
             varTypes, depth, funcSignatures);
     
     if(ternary->token.type == TOKEN_VAR_DEC && depth > 0) {
-        printf("Var type: %s\n", firstType.name);
+        printf("Var type: %s\n", firstType->name);
         char* originalName = ternary->operand2->token.asString();
         printf("Original Name: %s\n", originalName);
         Value nameString = getString(originalName, stringDeduplicator);
@@ -1552,21 +1592,21 @@ static Type typeCheckTernary(ASTNode* expression, StringDeduplicator& stringDedu
             .depth = depth,
         };
 
-        printf("Var type: %s\n", varTypeEntry.type.name);
+        printf("Var type: %s\n", varTypeEntry.type->name);
         printf("Var name: %s\n", getString(nameString));
         printf("Var depth: %d\n", varTypeEntry.depth);
 
         varTypes.push_back(varTypeEntry);
     }
 
-    Type secondType = typeCheckStatement(ternary->operand2, stringDeduplicator,
+    Type* secondType = typeCheckStatement(ternary->operand2, stringDeduplicator,
             varTypes, depth, funcSignatures);
-    Type thirdType = typeCheckStatement(ternary->operand3, stringDeduplicator,
+    Type* thirdType = typeCheckStatement(ternary->operand3, stringDeduplicator,
             varTypes, depth, funcSignatures);
 
-    if (firstType == typeError) return typeError;
-    if (secondType == typeError) return typeError;
-    if (thirdType == typeError) return typeError;
+    if (firstType == &typeError) return &typeError;
+    if (secondType == &typeError) return &typeError;
+    if (thirdType == &typeError) return &typeError;
 
     switch(ternary->token.type) {
         case TOKEN_VAR_DEC: {
@@ -1590,21 +1630,21 @@ static Type typeCheckTernary(ASTNode* expression, StringDeduplicator& stringDedu
             else {
                 char* errorMessage;
                 strcpy(errorMessage, "Cannot implicitly convert value of type ");
-                strcat(errorMessage, thirdType.name);
+                strcat(errorMessage, thirdType->name);
                 strcat(errorMessage, " to type ");
-                strcat(errorMessage, firstType.name);
+                strcat(errorMessage, firstType->name);
                 strcat(errorMessage, ".");
                 errorAt(&ternary->token, errorMessage);
 
-                return typeError;
+                return &typeError;
             }
         }
     }
 
-    return typeError;
+    return &typeError;
 }
 
-static Type typeCheckBlock(ASTNode* expression, StringDeduplicator& stringDeduplicator,
+static Type* typeCheckBlock(ASTNode* expression, StringDeduplicator& stringDeduplicator,
         vector<VarType>& varTypes, uint8_t depth, vector<Callable*>& funcSignatures) {
     depth++;
 
@@ -1620,33 +1660,33 @@ static Type typeCheckBlock(ASTNode* expression, StringDeduplicator& stringDedupl
         varTypes.pop_back();
     }
 
-    return typeVoid;
+    return &typeVoid;
 }
 
-static Type typeCheckFunc(ASTNode* expression, StringDeduplicator& stringDeduplicator,
+static Type* typeCheckFunc(ASTNode* expression, StringDeduplicator& stringDeduplicator,
         vector<VarType>& varTypes, uint8_t depth, vector<Callable*>& funcSignatures) {
     FuncNode* func = (FuncNode*) expression;
 
     typeCheckStatement(func->block, stringDeduplicator, varTypes, depth, funcSignatures);
 
-    return typeVoid;
+    return &typeVoid;
 }
 
-static Type typeCheckIf(ASTNode* expression, StringDeduplicator& stringDeduplicator,
+static Type* typeCheckIf(ASTNode* expression, StringDeduplicator& stringDeduplicator,
         vector<VarType>& varTypes, uint8_t depth, vector<Callable*>& funcSignatures) {
     IfNode* ifNode = (IfNode*) expression;
 
-    Type conditionType = typeCheckStatement(ifNode->condition, stringDeduplicator,
+    Type* conditionType = typeCheckStatement(ifNode->condition, stringDeduplicator,
             varTypes, depth, funcSignatures);
-    Type trueBlockType = typeCheckStatement(ifNode->trueBlock, stringDeduplicator,
+    Type* trueBlockType = typeCheckStatement(ifNode->trueBlock, stringDeduplicator,
             varTypes, depth, funcSignatures);
-    Type falseBlockType = typeVoid;
+    Type* falseBlockType = &typeVoid;
 
     if(ifNode->falseBlock != nullptr) {
         falseBlockType = typeCheckStatement(ifNode->falseBlock, stringDeduplicator,
             varTypes, depth, funcSignatures);
 
-        Type returnType = trueBlockType.lca(falseBlockType);
+        Type* returnType = trueBlockType->lca(falseBlockType);
 
         if(trueBlockType != returnType) {
             Token fakeAs = Token();
@@ -1666,52 +1706,52 @@ static Type typeCheckIf(ASTNode* expression, StringDeduplicator& stringDeduplica
         }
     }
     
-    if(conditionType != typeBool) {
-        printf("Condition type: %s\n", conditionType.name);
+    if(conditionType != &typeBool) {
+        printf("Condition type: %s\n", conditionType->name);
         Token fakeAs = Token();
         fakeAs.type = TOKEN_AS;
         fakeAs.line = ifNode->condition->token.line;
-        ASTNode* boolTypeNode = typeNode(typeBool, fakeAs);
+        ASTNode* boolTypeNode = typeNode(&typeBool, fakeAs);
         ifNode->condition = binaryNode(fakeAs, ifNode->condition, boolTypeNode);
-        ifNode->condition->returnType = typeBool;
+        ifNode->condition->returnType = &typeBool;
     }
 
-    return trueBlockType.lca(falseBlockType);
+    return trueBlockType->lca(falseBlockType);
 }
 
-static Type typeCheckWhile(ASTNode* expression, StringDeduplicator& stringDeduplicator,
+static Type* typeCheckWhile(ASTNode* expression, StringDeduplicator& stringDeduplicator,
         vector<VarType>& varTypes, uint8_t depth, vector<Callable*>& funcSignatures) {
     WhileNode* whileNode = (WhileNode*) expression;
 
-    Type conditionType = typeCheckStatement(whileNode->condition, stringDeduplicator,
+    Type* conditionType = typeCheckStatement(whileNode->condition, stringDeduplicator,
             varTypes, depth, funcSignatures);
-    Type blockType = typeCheckStatement(whileNode->block, stringDeduplicator,
+    Type* blockType = typeCheckStatement(whileNode->block, stringDeduplicator,
             varTypes, depth, funcSignatures);
     
-    if(conditionType != typeBool) {
-        printf("Condition type: %s\n", conditionType.name);
+    if(conditionType != &typeBool) {
+        printf("Condition type: %s\n", conditionType->name);
         Token fakeAs = Token();
         fakeAs.type = TOKEN_AS;
         fakeAs.line = whileNode->condition->token.line;
-        ASTNode* boolTypeNode = typeNode(typeBool, fakeAs);
+        ASTNode* boolTypeNode = typeNode(&typeBool, fakeAs);
         whileNode->condition = binaryNode(fakeAs, whileNode->condition, boolTypeNode);
-        whileNode->condition->returnType = typeBool;
+        whileNode->condition->returnType = &typeBool;
     }
 
-    return typeVoid;
+    return &typeVoid;
 }
 
-static Type typeCheckForInRange(ASTNode* expression, StringDeduplicator& stringDeduplicator,
+static Type* typeCheckForInRange(ASTNode* expression, StringDeduplicator& stringDeduplicator,
         vector<VarType>& varTypes, uint8_t depth, vector<Callable*>& funcSignatures) {
     depth++;
 
     ForInRangeNode* forInRange = (ForInRangeNode*) expression;
 
-    Type varType = typeCheckStatement(forInRange->varType, stringDeduplicator, varTypes, depth,
+    Type* varType = typeCheckStatement(forInRange->varType, stringDeduplicator, varTypes, depth,
             funcSignatures);
-    if(!varType.isInstanceOf(typeNumber)) {
+    if(!varType->isInstanceOf(&typeNumber)) {
         errorAt(&forInRange->varType->token, "For in range loop variable must have numeric type");
-        return typeError;
+        return &typeError;
     }
 
     char* originalName = forInRange->varName->token.asString();
@@ -1729,7 +1769,7 @@ static Type typeCheckForInRange(ASTNode* expression, StringDeduplicator& stringD
 
     for(int i = 0; i < rangeArgCount; i++) {
         ASTNode* rangeArg = forInRange->rangeArgs[i];
-        Type rangeArgType = typeCheckStatement(rangeArg, stringDeduplicator, varTypes, depth,
+        Type* rangeArgType = typeCheckStatement(rangeArg, stringDeduplicator, varTypes, depth,
                 funcSignatures);
 
         if(rangeArgType != varType) {
@@ -1739,7 +1779,7 @@ static Type typeCheckForInRange(ASTNode* expression, StringDeduplicator& stringD
         }
     }
 
-    Type returnType = typeCheckStatement(forInRange->block, stringDeduplicator, varTypes, depth,
+    Type* returnType = typeCheckStatement(forInRange->block, stringDeduplicator, varTypes, depth,
             funcSignatures);
 
     varTypes.pop_back();
@@ -1747,7 +1787,7 @@ static Type typeCheckForInRange(ASTNode* expression, StringDeduplicator& stringD
     return returnType;
 }
 
-static Type typeCheckStatement(ASTNode* expression, StringDeduplicator& stringDeduplicator,
+static Type* typeCheckStatement(ASTNode* expression, StringDeduplicator& stringDeduplicator,
         vector<VarType>& varTypes, uint8_t depth, vector<Callable*>& funcSignatures) {
     switch(expression->nodeType) {
         case AST_LITERAL: {
@@ -1764,7 +1804,7 @@ static Type typeCheckStatement(ASTNode* expression, StringDeduplicator& stringDe
             return expression->returnType;
         }
         case AST_STATEMENT_TOKEN: {
-            expression->returnType = typeVoid;
+            expression->returnType = &typeVoid;
             return expression->returnType;
         }
         case AST_UNARY: {
@@ -1810,7 +1850,7 @@ static Type typeCheckStatement(ASTNode* expression, StringDeduplicator& stringDe
     }
 
     errorAt(&expression->token, "Unexpected expression. (Compiler malfunction!)");
-    return typeError;
+    return &typeError;
 }
 
 static void compileStatement(ASTNode* expression, StringDeduplicator& stringDeduplicator,
@@ -1935,23 +1975,23 @@ static void compileUnary(ASTNode* expression, StringDeduplicator& stringDeduplic
         vector<uint32_t>& breakAddresses, vector<Callable*>& funcSignatures) {
     UnaryNode* unary = (UnaryNode*) expression;
 
-    Type inputType = unary->inner->returnType;
+    Type* inputType = unary->inner->returnType;
 
     compileStatement(unary->inner, stringDeduplicator, varTypes, depth, innerLoopStart, innerLoopDepth,
             breakAddresses, funcSignatures);
 
     switch(unary->token.type) {
         case TOKEN_MINUS: {
-            if(inputType == typeInt) emitByte(OP_NEGATE_INT, unary->token.line);
-            else if(inputType == typeFloat) emitByte(OP_NEGATE_FLOAT, unary->token.line);
-            else if(inputType == typeNumber || inputType == typeAny) {
+            if(inputType == &typeInt) emitByte(OP_NEGATE_INT, unary->token.line);
+            else if(inputType == &typeFloat) emitByte(OP_NEGATE_FLOAT, unary->token.line);
+            else if(inputType == &typeNumber || inputType == &typeAny) {
                 emitByte(OP_NEGATE_TAGGED, unary->token.line);
             }
             return;
         }
         case TOKEN_BIT_NOT: {
-            if(inputType == typeInt) emitByte(OP_NOT_INT, unary->token.line);
-            else if(inputType == typeNumber || inputType == typeAny) {
+            if(inputType == &typeInt) emitByte(OP_NOT_INT, unary->token.line);
+            else if(inputType == &typeNumber || inputType == &typeAny) {
                 emitByte(OP_BIT_NOT_TAGGED, unary->token.line);
             }
             return;
@@ -1965,7 +2005,7 @@ static void compileUnary(ASTNode* expression, StringDeduplicator& stringDeduplic
             return;
         }
         case TOKEN_POP: {
-            if(inputType == typeVoid) {
+            if(inputType == &typeVoid) {
                 return;
             }
             
@@ -1973,7 +2013,7 @@ static void compileUnary(ASTNode* expression, StringDeduplicator& stringDeduplic
             return;
         }
         case TOKEN_VAR_GET: {
-            if(inputType.inPlace) {
+            if(inputType->inPlace) {
                 emitByte(OP_GET_IN_PLACE, unary->token.line);
             }
             else {
@@ -1994,8 +2034,8 @@ static void compileBinary(ASTNode* expression, StringDeduplicator& stringDedupli
         vector<uint32_t>& breakAddresses, vector<Callable*>& funcSignatures) {
     BinaryNode* binary = (BinaryNode*) expression;
 
-    Type returnType = binary->returnType;
-    Type leftType = binary->left->returnType;
+    Type* returnType = binary->returnType;
+    Type* leftType = binary->left->returnType;
     int line = binary->token.line;
     
     printf("Left node of binary (%s)\n", binary->token.asString());
@@ -2007,119 +2047,119 @@ static void compileBinary(ASTNode* expression, StringDeduplicator& stringDedupli
 
     switch(binary->token.type) {
         case TOKEN_BIT_AND: {
-            if(returnType == typeInt) emitByte(OP_AND_INT, line);
-            else if(returnType == typeNumber || returnType == typeAny) {
+            if(returnType == &typeInt) emitByte(OP_AND_INT, line);
+            else if(returnType == &typeNumber || returnType == &typeAny) {
                 emitByte(OP_AND_TAGGED, line);
             }
             else printf("Failed to find type for bit and!\n");
             return;
         }
         case TOKEN_BIT_OR: {
-            if(returnType == typeInt) emitByte(OP_OR_INT, line);
-            else if(returnType == typeNumber || returnType == typeAny) {
+            if(returnType == &typeInt) emitByte(OP_OR_INT, line);
+            else if(returnType == &typeNumber || returnType == &typeAny) {
                 emitByte(OP_OR_TAGGED, line);
             }
             else printf("Failed to find type for bit or!\n");
             return;
         }
         case TOKEN_BIT_XOR: {
-            if(returnType == typeInt) emitByte(OP_XOR_INT, line);
-            else if(returnType == typeNumber || returnType == typeAny) {
+            if(returnType == &typeInt) emitByte(OP_XOR_INT, line);
+            else if(returnType == &typeNumber || returnType == &typeAny) {
                 emitByte(OP_XOR_TAGGED, line);
             }
             else printf("Failed to find type for bit xor!\n");
             return;
         }
         case TOKEN_LEFT_SHIFT: {
-            if(returnType == typeInt) emitByte(OP_LEFT_SHIFT_INT, line);
-            else if(returnType == typeNumber || returnType == typeAny) {
+            if(returnType == &typeInt) emitByte(OP_LEFT_SHIFT_INT, line);
+            else if(returnType == &typeNumber || returnType == &typeAny) {
                 emitByte(OP_LEFT_SHIFT_TAGGED, line);
             }
             else printf("Failed to find type for left shift!\n");
             return;
         }
         case TOKEN_RIGHT_SHIFT: {
-            if(returnType == typeInt) emitByte(OP_RIGHT_SHIFT_INT, line);
-            else if(returnType == typeNumber || returnType == typeAny) {
+            if(returnType == &typeInt) emitByte(OP_RIGHT_SHIFT_INT, line);
+            else if(returnType == &typeNumber || returnType == &typeAny) {
                 emitByte(OP_RIGHT_SHIFT_TAGGED, line);
             }
             else printf("Failed to find type for right shift!\n");
             return;
         }
         case TOKEN_PLUS: {
-            if(returnType == typeInt) emitByte(OP_ADD_INT, line);
-            else if(returnType == typeFloat) emitByte(OP_ADD_FLOAT, line);
-            else if(returnType == typeString) emitByte(OP_CONCATENATE, line);
-            else if(returnType == typeNumber || returnType == typeAny) {
+            if(returnType == &typeInt) emitByte(OP_ADD_INT, line);
+            else if(returnType == &typeFloat) emitByte(OP_ADD_FLOAT, line);
+            else if(returnType == &typeString) emitByte(OP_CONCATENATE, line);
+            else if(returnType == &typeNumber || returnType == &typeAny) {
                 emitByte(OP_ADD_TAGGED, line);
             }
             else printf("Failed to find type for plus!\n");
             return;
         }
         case TOKEN_MINUS: {
-            if(returnType == typeInt) {
+            if(returnType == &typeInt) {
                 emitByte(OP_NEGATE_INT, line);
                 emitByte(OP_ADD_INT, line);
             }
-            else if(returnType == typeFloat) {
+            else if(returnType == &typeFloat) {
                 emitByte(OP_NEGATE_FLOAT, line);
                 emitByte(OP_ADD_FLOAT, line);
             }
-            else if(returnType == typeNumber || returnType == typeAny) {
+            else if(returnType == &typeNumber || returnType == &typeAny) {
                 emitByte(OP_SUBTRACT_TAGGED, line);
             }
             else printf("Failed to find type for minus!\n");
             return;
         }
         case TOKEN_STAR: {
-            if(returnType == typeInt) emitByte(OP_MULTIPLY_INT, line);
-            else if(returnType == typeFloat) emitByte(OP_MULTIPLY_FLOAT, line);
-            else if(returnType == typeNumber || returnType == typeAny) {
+            if(returnType == &typeInt) emitByte(OP_MULTIPLY_INT, line);
+            else if(returnType == &typeFloat) emitByte(OP_MULTIPLY_FLOAT, line);
+            else if(returnType == &typeNumber || returnType == &typeAny) {
                 emitByte(OP_MULTIPLY_TAGGED, line);
             }
             else printf("Failed to find type for multiplication!\n");
             return;
         }
         case TOKEN_SLASH: {
-            if(returnType == typeInt) emitByte(OP_DIVIDE_INT, line);
-            else if(returnType == typeFloat) emitByte(OP_DIVIDE_FLOAT, line);
-            else if(returnType == typeNumber || returnType == typeAny) {
+            if(returnType == &typeInt) emitByte(OP_DIVIDE_INT, line);
+            else if(returnType == &typeFloat) emitByte(OP_DIVIDE_FLOAT, line);
+            else if(returnType == &typeNumber || returnType == &typeAny) {
                 emitByte(OP_DIVIDE_TAGGED, line);
             }
             else printf("Failed to find type for division!\n");
             return;
         }
         case TOKEN_EXPONENT: {
-            if(returnType == typeInt) emitByte(OP_EXPONENTIATE_INT, line);
-            else if(returnType == typeFloat) emitByte(OP_EXPONENTIATE_FLOAT, line);
-            else if(returnType == typeNumber || returnType == typeAny) {
+            if(returnType == &typeInt) emitByte(OP_EXPONENTIATE_INT, line);
+            else if(returnType == &typeFloat) emitByte(OP_EXPONENTIATE_FLOAT, line);
+            else if(returnType == &typeNumber || returnType == &typeAny) {
                 emitByte(OP_EXPONENTIATE_TAGGED, line);
             }
             else printf("Failed to find type for exponentiation!\n");
             return;
         }
         case TOKEN_EQUAL_EQUAL: {
-            if(leftType == typeInt) emitByte(OP_EQUAL_INT, line);
-            else if(leftType == typeFloat) emitByte(OP_EQUAL_FLOAT, line);
-            else if(leftType == typeString) emitByte(OP_EQUAL_STRING, line);
-            else if(leftType == typeNumber || leftType == typeAny) emitByte(OP_EQUAL_TAGGED, line);
+            if(leftType == &typeInt) emitByte(OP_EQUAL_INT, line);
+            else if(leftType == &typeFloat) emitByte(OP_EQUAL_FLOAT, line);
+            else if(leftType == &typeString) emitByte(OP_EQUAL_STRING, line);
+            else if(leftType == &typeNumber || leftType == &typeAny) emitByte(OP_EQUAL_TAGGED, line);
             else printf("Failed to find type for equality check!\n");
             return;
         }
         case TOKEN_NOT_EQUAL: {
-            if(leftType == typeInt) {
+            if(leftType == &typeInt) {
                 emitByte(OP_EQUAL_INT, line);
                 emitByte(OP_NOT_INT, line);
             }
-            else if(leftType == typeFloat) {
+            else if(leftType == &typeFloat) {
                 emitByte(OP_EQUAL_FLOAT, line);
                 emitByte(OP_NOT_INT, line);
             }
-            else if(leftType == typeString) {
+            else if(leftType == &typeString) {
                 emitByte(OP_EQUAL_STRING, line);
                 emitByte(OP_NOT_INT, line);
             }
-            else if(leftType == typeNumber || leftType == typeAny) {
+            else if(leftType == &typeNumber || leftType == &typeAny) {
                 emitByte(OP_EQUAL_TAGGED, line);
                 emitByte(OP_NOT_INT, line);
             }
@@ -2127,29 +2167,29 @@ static void compileBinary(ASTNode* expression, StringDeduplicator& stringDedupli
             return;
         }
         case TOKEN_LESS: {
-            if(leftType == typeInt) emitByte(OP_LESS_INT, line);
-            else if(leftType == typeFloat) emitByte(OP_LESS_FLOAT, line);
-            else if(leftType == typeNumber || leftType == typeAny) emitByte(OP_LESS_TAGGED, line);
+            if(leftType == &typeInt) emitByte(OP_LESS_INT, line);
+            else if(leftType == &typeFloat) emitByte(OP_LESS_FLOAT, line);
+            else if(leftType == &typeNumber || leftType == &typeAny) emitByte(OP_LESS_TAGGED, line);
             else printf("Failed to find type for less than!\n");
             return;
         }
         case TOKEN_GREATER: {
-            if(leftType == typeInt) emitByte(OP_GREATER_INT, line);
-            else if(leftType == typeFloat) emitByte(OP_GREATER_FLOAT, line);
-            else if(leftType == typeNumber || leftType == typeAny) emitByte(OP_GREATER_TAGGED, line);
+            if(leftType == &typeInt) emitByte(OP_GREATER_INT, line);
+            else if(leftType == &typeFloat) emitByte(OP_GREATER_FLOAT, line);
+            else if(leftType == &typeNumber || leftType == &typeAny) emitByte(OP_GREATER_TAGGED, line);
             else printf("Failed to find type for greater than!\n");
             return;
         }
         case TOKEN_LESS_EQUAL: {
-            if(leftType == typeInt) {
+            if(leftType == &typeInt) {
                 emitByte(OP_GREATER_INT, line);
                 emitByte(OP_NOT_INT, line);
             }
-            else if(leftType == typeFloat) {
+            else if(leftType == &typeFloat) {
                 emitByte(OP_GREATER_FLOAT, line);
                 emitByte(OP_NOT_INT, line);
             }
-            else if(leftType == typeNumber || leftType == typeAny) {
+            else if(leftType == &typeNumber || leftType == &typeAny) {
                 emitByte(OP_GREATER_TAGGED, line);
                 emitByte(OP_NOT_INT, line);
             }
@@ -2157,15 +2197,15 @@ static void compileBinary(ASTNode* expression, StringDeduplicator& stringDedupli
             return;
         }
         case TOKEN_GREATER_EQUAL: {
-            if(leftType == typeInt) {
+            if(leftType == &typeInt) {
                 emitByte(OP_LESS_INT, line);
                 emitByte(OP_NOT_INT, line);
             }
-            else if(leftType == typeFloat) {
+            else if(leftType == &typeFloat) {
                 emitByte(OP_LESS_FLOAT, line);
                 emitByte(OP_NOT_INT, line);
             }
-            else if(leftType == typeNumber || leftType == typeAny) {
+            else if(leftType == &typeNumber || leftType == &typeAny) {
                 emitByte(OP_LESS_TAGGED, line);
                 emitByte(OP_NOT_INT, line);
             }
@@ -2181,24 +2221,24 @@ static void compileBinary(ASTNode* expression, StringDeduplicator& stringDedupli
                 return;
             }
             
-            if(returnType == typeAny || returnType == typeNumber) {
-                if(leftType == typeAny || leftType == typeNumber) {
+            if(returnType == &typeAny || returnType == &typeNumber) {
+                if(leftType == &typeAny || leftType == &typeNumber) {
                     return;
                 }
 
-                Type tagType = leftType;
+                Type* tagType = leftType;
 
-                if(returnType == typeNumber && !leftType.isInstanceOf(typeNumber)) {
-                    if(leftType == typeBool) {
+                if(returnType == &typeNumber && !leftType->isInstanceOf(&typeNumber)) {
+                    if(leftType == &typeBool) {
                         emitByte(OP_CONVERT_STATIC, line);
-                        emitByte(getTypeTag(typeBool), line);
-                        emitByte(getTypeTag(typeChar), line);
-                        tagType = typeChar;
+                        emitByte(getTypeTag(&typeBool), line);
+                        emitByte(getTypeTag(&typeChar), line);
+                        tagType = &typeChar;
                     }
                     else {
-                        char* errorMessage = new char[29 + strlen(leftType.name)];
+                        char* errorMessage = new char[29 + strlen(leftType->name)];
                         strcpy(errorMessage, "Cannot convert ");
-                        strcat(errorMessage, leftType.name);
+                        strcat(errorMessage, leftType->name);
                         strcpy(errorMessage, " to number.");
 
                         errorAt(&binary->token, errorMessage);
@@ -2210,7 +2250,7 @@ static void compileBinary(ASTNode* expression, StringDeduplicator& stringDedupli
                 emitByte(getTypeTag(tagType), line);
                 return;
             }
-            else if(leftType == typeAny || leftType == typeNumber) {
+            else if(leftType == &typeAny || leftType == &typeNumber) {
                 emitByte(OP_DETAG_AS, line);
                 emitByte(getTypeTag(returnType), line);
                 return;
@@ -2222,7 +2262,7 @@ static void compileBinary(ASTNode* expression, StringDeduplicator& stringDedupli
                 return;
             }
             printf("Failed to find type for as! (start type: %s, return type: %s)\n", 
-                    leftType.name, returnType.name);
+                    leftType->name, returnType->name);
             return;
         }
         case TOKEN_EQUAL: {
@@ -2244,7 +2284,7 @@ static void compileTernary(ASTNode* expression, StringDeduplicator& stringDedupl
             Value nameString = getString(ternary->operand2->token.asString(), stringDeduplicator);
 
             if(depth > 0) {
-                printf("Var type: %s\n", ternary->operand1->returnType.name);
+                printf("Var type: %s\n", ternary->operand1->returnType->name);
                 char* originalName = ternary->operand2->token.asString();
                 printf("Original Name: %s\n", originalName);
 
@@ -2254,7 +2294,7 @@ static void compileTernary(ASTNode* expression, StringDeduplicator& stringDedupl
                     .depth = depth,
                 };
 
-                printf("Var type: %s\n", varTypeEntry.type.name);
+                printf("Var type: %s\n", varTypeEntry.type->name);
                 printf("Var name: %s\n", getString(nameString));
                 printf("Var depth: %d\n", varTypeEntry.depth);
 
@@ -2314,8 +2354,10 @@ static void compileFunc(ASTNode* expression, StringDeduplicator& stringDeduplica
     
     printf("There are %d function signatures\n", funcSignatures.size());
 
+    Callable* funcSignature;
+
     for(int i = 0; i < funcSignatures.size(); i++) {
-        Callable* funcSignature = funcSignatures[i];
+        funcSignature = funcSignatures[i];
 
         printf("Signature name bytes: %d\n", funcSignature->nameBytes);
         printf("Function name bytes: %d\n", funcName.bytes);
@@ -2327,9 +2369,38 @@ static void compileFunc(ASTNode* expression, StringDeduplicator& stringDeduplica
         }
     }
 
-    compileStatement(func->block, stringDeduplicator, varTypes, depth, innerLoopStart, innerLoopDepth,
-            breakAddresses, funcSignatures);
+    depth++;
 
+    vector<uint32_t> newBreakAddresses = {};
+
+    compileStatement(func->block, stringDeduplicator, varTypes, depth, 0, 255, newBreakAddresses, 
+            funcSignatures);
+    
+    switch(funcSignature->returnType) {
+        case TAG_VOID: {
+            break;
+        }
+        case TAG_BOOL: {
+            emitConstant(newBoolValue(false), func->token.line);
+            emitByte(OP_RETURN, func->token.line);
+            break;
+        }
+        case TAG_CHAR: {
+            emitConstant(newCharValue(0), func->token.line);
+            emitByte(OP_RETURN, func->token.line);
+            break;
+        }
+        case TAG_INT: {
+            emitConstant(newIntValue(0), func->token.line);
+            emitByte(OP_RETURN, func->token.line);
+            break;
+        }
+        case TAG_FLOAT: {
+            emitConstant(newFloatValue(0.0f), func->token.line);
+            emitByte(OP_RETURN, func->token.line);
+            break;
+        }
+    }
     emitByte(OP_RETURN, func->token.line);
 
     printf("Chunk length: %d\n", currentChunk->code.size());
@@ -2457,7 +2528,7 @@ static void compileForInRange(ASTNode* expression, StringDeduplicator& stringDed
 
     ForInRangeNode* forInRange = (ForInRangeNode*) expression;
     
-    Type varType = forInRange->varType->returnType;
+    Type* varType = forInRange->varType->returnType;
 
     Value nameString = getString(forInRange->varName->token.asString(), stringDeduplicator);
 
@@ -2499,11 +2570,11 @@ static void compileForInRange(ASTNode* expression, StringDeduplicator& stringDed
         startToken.type = TOKEN_NUMBER;
         startToken.start = nullptr;
 
-        if(varType == typeInt) {
+        if(varType == &typeInt) {
             startToken.length = 0;
             start = literalNode(startToken);
         }
-        else if(varType == typeFloat) {
+        else if(varType == &typeFloat) {
             startToken.length = 1;
             start = literalNode(startToken);
         }
@@ -2525,11 +2596,11 @@ static void compileForInRange(ASTNode* expression, StringDeduplicator& stringDed
         stepToken.type = TOKEN_NUMBER;
         stepToken.start = nullptr;
 
-        if(varType == typeInt) {
+        if(varType == &typeInt) {
             stepToken.length = 2;
             step = literalNode(stepToken);
         }
-        else if(varType == typeFloat) {
+        else if(varType == &typeFloat) {
             stepToken.length = 3;
             step = literalNode(stepToken);
         }
@@ -2763,10 +2834,10 @@ bool compile(const char* source, Chunk* chunk, StringDeduplicator& stringDedupli
         else if(statementsList[i]->nodeType == AST_TERNARY) {
             TernaryNode* ternary = (TernaryNode*) statementsList[i];
 
-            Type firstType = typeCheckStatement(ternary->operand1, stringDeduplicator,
+            Type* firstType = typeCheckStatement(ternary->operand1, stringDeduplicator,
                     varTypes, 0, funcSignatures);
 
-            printf("Var type: %s\n", firstType.name);
+            printf("Var type: %s\n", firstType->name);
             char* originalName = ternary->operand2->token.asString();
             printf("Original Name: %s\n", originalName);
             Value nameString = getString(originalName, stringDeduplicator);
@@ -2777,7 +2848,7 @@ bool compile(const char* source, Chunk* chunk, StringDeduplicator& stringDedupli
                 .depth = 0,
             };
 
-            printf("Var type: %s\n", varTypeEntry.type.name);
+            printf("Var type: %s\n", varTypeEntry.type->name);
             printf("Var name: %s\n", getString(nameString));
             printf("Var depth: %d\n", varTypeEntry.depth);
 

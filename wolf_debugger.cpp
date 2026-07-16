@@ -46,15 +46,15 @@ static int endBlockInstruction(const char* name, Chunk* chunk, int offset) {
 
 static int singleTagInstruction(const char* name, Chunk* chunk, int offset) {
 	uint8_t typeTag = chunk->code[offset + 1];
-	printf("%-20s %4d '%s'\n", name, typeTag, getTagType(typeTag).name);
+	printf("%-20s %4d '%s'\n", name, typeTag, getTagType(typeTag)->name);
 	return offset + 2;
 }
 
 static int doubleTagInstruction(const char* name, Chunk* chunk, int offset) {
 	uint8_t typeTag1 = chunk->code[offset + 1];
 	uint8_t typeTag2 = chunk->code[offset + 2];
-	printf("%-20s %4d '%s', %4d '%s'\n", name, typeTag1, getTagType(typeTag1).name,
-			typeTag2, getTagType(typeTag2).name);
+	printf("%-20s %4d '%s', %4d '%s'\n", name, typeTag1, getTagType(typeTag1)->name,
+			typeTag2, getTagType(typeTag2)->name);
 	return offset + 3;
 }
 

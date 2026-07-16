@@ -75,6 +75,9 @@ struct Type {
     Type* inherits = nullptr;
     GetSizeFn getSizeFn = nullptr;
     bool inPlace = false;
+    int8_t typeParamCount = 0;
+    vector<Type*> typeParams = {};
+    vector<Type*> variations = {};
 
     bool operator==(Type other) {
         return strcmp(name, other.name) == 0;
@@ -84,21 +87,21 @@ struct Type {
         return strcmp(name, other.name) != 0;
     }
 
-    bool isInstanceOf(Type other) {
-        if(other == *this) return true;
+    bool isInstanceOf(Type* other) {
+        if(other == this) return true;
 
         if(!inherits) return false;
 
         return inherits->isInstanceOf(other);
     }
 
-    bool couldBeInstanceOf(Type other) {
-        return isInstanceOf(other) or other.isInstanceOf(*this);
+    bool couldBeInstanceOf(Type* other) {
+        return isInstanceOf(other) or other->isInstanceOf(this);
     }
 
-    Type lca(Type other) {
+    Type* lca(Type* other) {
         if(isInstanceOf(other)) return other;
-        if(other.isInstanceOf(*this)) return *this;
+        if(other->isInstanceOf(this)) return this;
 
         return inherits->lca(other);
     }
@@ -126,9 +129,9 @@ uint32_t getCharSize(Value value);
 uint32_t getIntSize(Value value);
 uint32_t getFloatSize(Value value);
 
-uint8_t getTypeTag(Type type);
-Value tagValue(Type originalType, Value untagged);
-Type getTagType(uint8_t tag);
+uint8_t getTypeTag(Type* type);
+Value tagValue(Type* originalType, Value untagged);
+Type* getTagType(uint8_t tag);
 Value detagValue(Value tagged);
 
 Value newNullValue();
@@ -155,6 +158,8 @@ void printFloat(Value value);
 bool stringsMatchByChars(Value a, Value b);
 uint32_t hashStringByChars(Value string);
 
-Type getSurperiorNumberType(Type a, Type b);
+Type* getSurperiorNumberType(Type* a, Type* b);
+
+Type* createOrGetVariation(Type* generic, vector<Type*> typeParams);
 
 #endif

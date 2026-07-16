@@ -55,6 +55,8 @@ typedef enum {
     TOKEN_EOF
 } TokenType;
 
+inline TokenType tokenIdentifier = TOKEN_IDENTIFIER;
+
 struct Scanner {
     const char* start;
     const char* current;
@@ -139,7 +141,7 @@ struct Scanner {
             match[i] = start[i];
         }
         match[current - start] = '\0';
-        TokenType result = identifierMatcher.checkResult(match, TOKEN_IDENTIFIER);
+        TokenType result = *identifierMatcher.checkResult(match, &tokenIdentifier);
         delete[] match;
         return result;
     }

@@ -102,19 +102,19 @@ struct VM {
                     Value detagged = detagValue(a);
                     switch(typeTag) {
                         case TAG_CHAR: {
-                            stack[stackStartSize - 1] = tagValue(typeChar,
+                            stack[stackStartSize - 1] = tagValue(&typeChar,
                                     newCharValue(~getChar(detagged)));
                             break;
                         }
                         case TAG_INT: {
-                            stack[stackStartSize - 1] = tagValue(typeInt,
+                            stack[stackStartSize - 1] = tagValue(&typeInt,
                                     newIntValue(~getInt(detagged)));
                             break;
                         }
                         default: {
                             char* errorMessage = new char[29];
                             strcpy(errorMessage, "No definition of ~ for type ");
-                            strcat(errorMessage, getTagType(typeTag).name);
+                            strcat(errorMessage, getTagType(typeTag)->name);
                             strcat(errorMessage, ".\n");
                             runtimeError(chunk->getLine(index), errorMessage);
                             delete[] errorMessage;
@@ -140,24 +140,24 @@ struct VM {
                     Value detagged = detagValue(a);
                     switch(typeTag) {
                         case TAG_CHAR: {
-                            stack[stackStartSize - 1] = tagValue(typeChar,
+                            stack[stackStartSize - 1] = tagValue(&typeChar,
                                     newCharValue(-getChar(detagged)));
                             break;
                         }
                         case TAG_INT: {
-                            stack[stackStartSize - 1] = tagValue(typeInt,
+                            stack[stackStartSize - 1] = tagValue(&typeInt,
                                     newIntValue(-getInt(detagged)));
                             break;
                         }
                         case TAG_FLOAT: {
-                            stack[stackStartSize - 1] = tagValue(typeFloat, 
+                            stack[stackStartSize - 1] = tagValue(&typeFloat, 
                                     newFloatValue(-getFloat(detagged)));
                             break;
                         }
                         default: {
                             char* errorMessage = new char[29];
                             strcpy(errorMessage, "No definition of - for type ");
-                            strcat(errorMessage, getTagType(typeTag).name);
+                            strcat(errorMessage, getTagType(typeTag)->name);
                             strcat(errorMessage, ".\n");
                             runtimeError(chunk->getLine(index), errorMessage);
                             delete[] errorMessage;
@@ -227,7 +227,7 @@ struct VM {
                                     
                                     result = newStringValue(resultString);
                                     result = stringDeduplicator.addReference(result);
-                                    result = tagValue(typeString, result);
+                                    result = tagValue(&typeString, result);
 
                                     delete[] resultString;
 
@@ -236,7 +236,7 @@ struct VM {
                                 default: {
                                     char* errorMessage = new char[41];
                                     strcpy(errorMessage, "No definition of + for types string and ");
-                                    strcat(errorMessage, getTagType(bTypeTag).name);
+                                    strcat(errorMessage, getTagType(bTypeTag)->name);
                                     strcat(errorMessage, ".\n");
                                     runtimeError(chunk->getLine(index), errorMessage);
                                     delete[] errorMessage;
@@ -251,23 +251,23 @@ struct VM {
                             switch(bTypeTag) {
                                 case TAG_CHAR: {
                                     char bValue = getChar(bDetagged);
-                                    result = tagValue(typeChar, newCharValue(aValue + bValue));
+                                    result = tagValue(&typeChar, newCharValue(aValue + bValue));
                                     break;
                                 }
                                 case TAG_INT: {
                                     int64_t bValue = getInt(bDetagged);
-                                    result = tagValue(typeInt, newIntValue(aValue + bValue));
+                                    result = tagValue(&typeInt, newIntValue(aValue + bValue));
                                     break;
                                 }
                                 case TAG_FLOAT: {
                                     float bValue = getFloat(bDetagged);
-                                    result = tagValue(typeFloat, newFloatValue(aValue + bValue));
+                                    result = tagValue(&typeFloat, newFloatValue(aValue + bValue));
                                     break;
                                 }
                                 default: {
                                     char* errorMessage = new char[39];
                                     strcpy(errorMessage, "No definition of + for types char and ");
-                                    strcat(errorMessage, getTagType(bTypeTag).name);
+                                    strcat(errorMessage, getTagType(bTypeTag)->name);
                                     strcat(errorMessage, ".\n");
                                     runtimeError(chunk->getLine(index), errorMessage);
                                     delete[] errorMessage;
@@ -282,23 +282,23 @@ struct VM {
                             switch(bTypeTag) {
                                 case TAG_CHAR: {
                                     char bValue = getChar(bDetagged);
-                                    result = tagValue(typeInt, newIntValue(aValue + bValue));
+                                    result = tagValue(&typeInt, newIntValue(aValue + bValue));
                                     break;
                                 }
                                 case TAG_INT: {
                                     int64_t bValue = getInt(bDetagged);
-                                    result = tagValue(typeInt, newIntValue(aValue + bValue));
+                                    result = tagValue(&typeInt, newIntValue(aValue + bValue));
                                     break;
                                 }
                                 case TAG_FLOAT: {
                                     float bValue = getFloat(bDetagged);
-                                    result = tagValue(typeFloat, newFloatValue(aValue + bValue));
+                                    result = tagValue(&typeFloat, newFloatValue(aValue + bValue));
                                     break;
                                 }
                                 default: {
                                     char* errorMessage = new char[38];
                                     strcpy(errorMessage, "No definition of + for types int and ");
-                                    strcat(errorMessage, getTagType(bTypeTag).name);
+                                    strcat(errorMessage, getTagType(bTypeTag)->name);
                                     strcat(errorMessage, ".\n");
                                     runtimeError(chunk->getLine(index), errorMessage);
                                     delete[] errorMessage;
@@ -313,23 +313,23 @@ struct VM {
                             switch(bTypeTag) {
                                 case TAG_CHAR: {
                                     char bValue = getChar(bDetagged);
-                                    result = tagValue(typeFloat, newFloatValue(aValue + bValue));
+                                    result = tagValue(&typeFloat, newFloatValue(aValue + bValue));
                                     break;
                                 }
                                 case TAG_INT: {
                                     int64_t bValue = getInt(bDetagged);
-                                    result = tagValue(typeFloat, newFloatValue(aValue + bValue));
+                                    result = tagValue(&typeFloat, newFloatValue(aValue + bValue));
                                     break;
                                 }
                                 case TAG_FLOAT: {
                                     float bValue = getFloat(bDetagged);
-                                    result = tagValue(typeFloat, newFloatValue(aValue + bValue));
+                                    result = tagValue(&typeFloat, newFloatValue(aValue + bValue));
                                     break;
                                 }
                                 default: {
                                     char* errorMessage = new char[40];
                                     strcpy(errorMessage, "No definition of + for types float and ");
-                                    strcat(errorMessage, getTagType(bTypeTag).name);
+                                    strcat(errorMessage, getTagType(bTypeTag)->name);
                                     strcat(errorMessage, ".\n");
                                     runtimeError(chunk->getLine(index), errorMessage);
                                     delete[] errorMessage;
@@ -341,9 +341,9 @@ struct VM {
                         default: {
                             char* errorMessage = new char[30];
                             strcpy(errorMessage, "No definition of + for types ");
-                            strcat(errorMessage, getTagType(aTypeTag).name);
+                            strcat(errorMessage, getTagType(aTypeTag)->name);
                             strcat(errorMessage, " and ");
-                            strcat(errorMessage, getTagType(bTypeTag).name);
+                            strcat(errorMessage, getTagType(bTypeTag)->name);
                             strcat(errorMessage, ".\n");
                             runtimeError(chunk->getLine(index), errorMessage);
                             delete[] errorMessage;
@@ -373,23 +373,23 @@ struct VM {
                             switch(bTypeTag) {
                                 case TAG_CHAR: {
                                     char bValue = getChar(bDetagged);
-                                    result = tagValue(typeChar, newCharValue(aValue - bValue));
+                                    result = tagValue(&typeChar, newCharValue(aValue - bValue));
                                     break;
                                 }
                                 case TAG_INT: {
                                     int64_t bValue = getInt(bDetagged);
-                                    result = tagValue(typeInt, newIntValue(aValue - bValue));
+                                    result = tagValue(&typeInt, newIntValue(aValue - bValue));
                                     break;
                                 }
                                 case TAG_FLOAT: {
                                     float bValue = getFloat(bDetagged);
-                                    result = tagValue(typeFloat, newFloatValue(aValue - bValue));
+                                    result = tagValue(&typeFloat, newFloatValue(aValue - bValue));
                                     break;
                                 }
                                 default: {
                                     char* errorMessage = new char[39];
                                     strcpy(errorMessage, "No definition of - for types char and ");
-                                    strcat(errorMessage, getTagType(bTypeTag).name);
+                                    strcat(errorMessage, getTagType(bTypeTag)->name);
                                     strcat(errorMessage, ".\n");
                                     runtimeError(chunk->getLine(index), errorMessage);
                                     delete[] errorMessage;
@@ -404,23 +404,23 @@ struct VM {
                             switch(bTypeTag) {
                                 case TAG_CHAR: {
                                     char bValue = getChar(bDetagged);
-                                    result = tagValue(typeInt, newIntValue(aValue - bValue));
+                                    result = tagValue(&typeInt, newIntValue(aValue - bValue));
                                     break;
                                 }
                                 case TAG_INT: {
                                     int64_t bValue = getInt(bDetagged);
-                                    result = tagValue(typeInt, newIntValue(aValue - bValue));
+                                    result = tagValue(&typeInt, newIntValue(aValue - bValue));
                                     break;
                                 }
                                 case TAG_FLOAT: {
                                     float bValue = getFloat(bDetagged);
-                                    result = tagValue(typeFloat, newFloatValue(aValue - bValue));
+                                    result = tagValue(&typeFloat, newFloatValue(aValue - bValue));
                                     break;
                                 }
                                 default: {
                                     char* errorMessage = new char[38];
                                     strcpy(errorMessage, "No definition of - for types int and ");
-                                    strcat(errorMessage, getTagType(bTypeTag).name);
+                                    strcat(errorMessage, getTagType(bTypeTag)->name);
                                     strcat(errorMessage, ".\n");
                                     runtimeError(chunk->getLine(index), errorMessage);
                                     delete[] errorMessage;
@@ -435,23 +435,23 @@ struct VM {
                             switch(bTypeTag) {
                                 case TAG_CHAR: {
                                     char bValue = getChar(bDetagged);
-                                    result = tagValue(typeFloat, newFloatValue(aValue - bValue));
+                                    result = tagValue(&typeFloat, newFloatValue(aValue - bValue));
                                     break;
                                 }
                                 case TAG_INT: {
                                     int64_t bValue = getInt(bDetagged);
-                                    result = tagValue(typeFloat, newFloatValue(aValue - bValue));
+                                    result = tagValue(&typeFloat, newFloatValue(aValue - bValue));
                                     break;
                                 }
                                 case TAG_FLOAT: {
                                     float bValue = getFloat(bDetagged);
-                                    result = tagValue(typeFloat, newFloatValue(aValue - bValue));
+                                    result = tagValue(&typeFloat, newFloatValue(aValue - bValue));
                                     break;
                                 }
                                 default: {
                                     char* errorMessage = new char[40];
                                     strcpy(errorMessage, "No definition of - for types float and ");
-                                    strcat(errorMessage, getTagType(bTypeTag).name);
+                                    strcat(errorMessage, getTagType(bTypeTag)->name);
                                     strcat(errorMessage, ".\n");
                                     runtimeError(chunk->getLine(index), errorMessage);
                                     delete[] errorMessage;
@@ -463,9 +463,9 @@ struct VM {
                         default: {
                             char* errorMessage = new char[30];
                             strcpy(errorMessage, "No definition of - for types ");
-                            strcat(errorMessage, getTagType(aTypeTag).name);
+                            strcat(errorMessage, getTagType(aTypeTag)->name);
                             strcat(errorMessage, " and ");
-                            strcat(errorMessage, getTagType(bTypeTag).name);
+                            strcat(errorMessage, getTagType(bTypeTag)->name);
                             strcat(errorMessage, ".\n");
                             runtimeError(chunk->getLine(index), errorMessage);
                             delete[] errorMessage;
@@ -509,23 +509,23 @@ struct VM {
                             switch(bTypeTag) {
                                 case TAG_CHAR: {
                                     char bValue = getChar(bDetagged);
-                                    result = tagValue(typeChar, newCharValue(aValue * bValue));
+                                    result = tagValue(&typeChar, newCharValue(aValue * bValue));
                                     break;
                                 }
                                 case TAG_INT: {
                                     int64_t bValue = getInt(bDetagged);
-                                    result = tagValue(typeInt, newIntValue(aValue * bValue));
+                                    result = tagValue(&typeInt, newIntValue(aValue * bValue));
                                     break;
                                 }
                                 case TAG_FLOAT: {
                                     float bValue = getFloat(bDetagged);
-                                    result = tagValue(typeFloat, newFloatValue(aValue * bValue));
+                                    result = tagValue(&typeFloat, newFloatValue(aValue * bValue));
                                     break;
                                 }
                                 default: {
                                     char* errorMessage = new char[39];
                                     strcpy(errorMessage, "No definition of * for types char and ");
-                                    strcat(errorMessage, getTagType(bTypeTag).name);
+                                    strcat(errorMessage, getTagType(bTypeTag)->name);
                                     strcat(errorMessage, ".\n");
                                     runtimeError(chunk->getLine(index), errorMessage);
                                     delete[] errorMessage;
@@ -540,23 +540,23 @@ struct VM {
                             switch(bTypeTag) {
                                 case TAG_CHAR: {
                                     char bValue = getChar(bDetagged);
-                                    result = tagValue(typeInt, newIntValue(aValue * bValue));
+                                    result = tagValue(&typeInt, newIntValue(aValue * bValue));
                                     break;
                                 }
                                 case TAG_INT: {
                                     int64_t bValue = getInt(bDetagged);
-                                    result = tagValue(typeInt, newIntValue(aValue * bValue));
+                                    result = tagValue(&typeInt, newIntValue(aValue * bValue));
                                     break;
                                 }
                                 case TAG_FLOAT: {
                                     float bValue = getFloat(bDetagged);
-                                    result = tagValue(typeFloat, newFloatValue(aValue * bValue));
+                                    result = tagValue(&typeFloat, newFloatValue(aValue * bValue));
                                     break;
                                 }
                                 default: {
                                     char* errorMessage = new char[38];
                                     strcpy(errorMessage, "No definition of * for types int and ");
-                                    strcat(errorMessage, getTagType(bTypeTag).name);
+                                    strcat(errorMessage, getTagType(bTypeTag)->name);
                                     strcat(errorMessage, ".\n");
                                     runtimeError(chunk->getLine(index), errorMessage);
                                     delete[] errorMessage;
@@ -571,23 +571,23 @@ struct VM {
                             switch(bTypeTag) {
                                 case TAG_CHAR: {
                                     char bValue = getChar(bDetagged);
-                                    result = tagValue(typeFloat, newFloatValue(aValue * bValue));
+                                    result = tagValue(&typeFloat, newFloatValue(aValue * bValue));
                                     break;
                                 }
                                 case TAG_INT: {
                                     int64_t bValue = getInt(bDetagged);
-                                    result = tagValue(typeFloat, newFloatValue(aValue * bValue));
+                                    result = tagValue(&typeFloat, newFloatValue(aValue * bValue));
                                     break;
                                 }
                                 case TAG_FLOAT: {
                                     float bValue = getFloat(bDetagged);
-                                    result = tagValue(typeFloat, newFloatValue(aValue * bValue));
+                                    result = tagValue(&typeFloat, newFloatValue(aValue * bValue));
                                     break;
                                 }
                                 default: {
                                     char* errorMessage = new char[40];
                                     strcpy(errorMessage, "No definition of * for types float and ");
-                                    strcat(errorMessage, getTagType(bTypeTag).name);
+                                    strcat(errorMessage, getTagType(bTypeTag)->name);
                                     strcat(errorMessage, ".\n");
                                     runtimeError(chunk->getLine(index), errorMessage);
                                     delete[] errorMessage;
@@ -599,9 +599,9 @@ struct VM {
                         default: {
                             char* errorMessage = new char[30];
                             strcpy(errorMessage, "No definition of * for types ");
-                            strcat(errorMessage, getTagType(aTypeTag).name);
+                            strcat(errorMessage, getTagType(aTypeTag)->name);
                             strcat(errorMessage, " and ");
-                            strcat(errorMessage, getTagType(bTypeTag).name);
+                            strcat(errorMessage, getTagType(bTypeTag)->name);
                             strcat(errorMessage, ".\n");
                             runtimeError(chunk->getLine(index), errorMessage);
                             delete[] errorMessage;
@@ -645,23 +645,23 @@ struct VM {
                             switch(bTypeTag) {
                                 case TAG_CHAR: {
                                     char bValue = getChar(bDetagged);
-                                    result = tagValue(typeChar, newCharValue(aValue / bValue));
+                                    result = tagValue(&typeChar, newCharValue(aValue / bValue));
                                     break;
                                 }
                                 case TAG_INT: {
                                     int64_t bValue = getInt(bDetagged);
-                                    result = tagValue(typeInt, newIntValue(aValue / bValue));
+                                    result = tagValue(&typeInt, newIntValue(aValue / bValue));
                                     break;
                                 }
                                 case TAG_FLOAT: {
                                     float bValue = getFloat(bDetagged);
-                                    result = tagValue(typeFloat, newFloatValue(aValue / bValue));
+                                    result = tagValue(&typeFloat, newFloatValue(aValue / bValue));
                                     break;
                                 }
                                 default: {
                                     char* errorMessage = new char[39];
                                     strcpy(errorMessage, "No definition of / for types char and ");
-                                    strcat(errorMessage, getTagType(bTypeTag).name);
+                                    strcat(errorMessage, getTagType(bTypeTag)->name);
                                     strcat(errorMessage, ".\n");
                                     runtimeError(chunk->getLine(index), errorMessage);
                                     delete[] errorMessage;
@@ -676,23 +676,23 @@ struct VM {
                             switch(bTypeTag) {
                                 case TAG_CHAR: {
                                     char bValue = getChar(bDetagged);
-                                    result = tagValue(typeInt, newIntValue(aValue / bValue));
+                                    result = tagValue(&typeInt, newIntValue(aValue / bValue));
                                     break;
                                 }
                                 case TAG_INT: {
                                     int64_t bValue = getInt(bDetagged);
-                                    result = tagValue(typeInt, newIntValue(aValue / bValue));
+                                    result = tagValue(&typeInt, newIntValue(aValue / bValue));
                                     break;
                                 }
                                 case TAG_FLOAT: {
                                     float bValue = getFloat(bDetagged);
-                                    result = tagValue(typeFloat, newFloatValue(aValue / bValue));
+                                    result = tagValue(&typeFloat, newFloatValue(aValue / bValue));
                                     break;
                                 }
                                 default: {
                                     char* errorMessage = new char[38];
                                     strcpy(errorMessage, "No definition of / for types int and ");
-                                    strcat(errorMessage, getTagType(bTypeTag).name);
+                                    strcat(errorMessage, getTagType(bTypeTag)->name);
                                     strcat(errorMessage, ".\n");
                                     runtimeError(chunk->getLine(index), errorMessage);
                                     delete[] errorMessage;
@@ -707,23 +707,23 @@ struct VM {
                             switch(bTypeTag) {
                                 case TAG_CHAR: {
                                     char bValue = getChar(bDetagged);
-                                    result = tagValue(typeFloat, newFloatValue(aValue / bValue));
+                                    result = tagValue(&typeFloat, newFloatValue(aValue / bValue));
                                     break;
                                 }
                                 case TAG_INT: {
                                     int64_t bValue = getInt(bDetagged);
-                                    result = tagValue(typeFloat, newFloatValue(aValue / bValue));
+                                    result = tagValue(&typeFloat, newFloatValue(aValue / bValue));
                                     break;
                                 }
                                 case TAG_FLOAT: {
                                     float bValue = getFloat(bDetagged);
-                                    result = tagValue(typeFloat, newFloatValue(aValue / bValue));
+                                    result = tagValue(&typeFloat, newFloatValue(aValue / bValue));
                                     break;
                                 }
                                 default: {
                                     char* errorMessage = new char[40];
                                     strcpy(errorMessage, "No definition of / for types float and ");
-                                    strcat(errorMessage, getTagType(bTypeTag).name);
+                                    strcat(errorMessage, getTagType(bTypeTag)->name);
                                     strcat(errorMessage, ".\n");
                                     runtimeError(chunk->getLine(index), errorMessage);
                                     delete[] errorMessage;
@@ -735,9 +735,9 @@ struct VM {
                         default: {
                             char* errorMessage = new char[30];
                             strcpy(errorMessage, "No definition of / for types ");
-                            strcat(errorMessage, getTagType(aTypeTag).name);
+                            strcat(errorMessage, getTagType(aTypeTag)->name);
                             strcat(errorMessage, " and ");
-                            strcat(errorMessage, getTagType(bTypeTag).name);
+                            strcat(errorMessage, getTagType(bTypeTag)->name);
                             strcat(errorMessage, ".\n");
                             runtimeError(chunk->getLine(index), errorMessage);
                             delete[] errorMessage;
@@ -781,25 +781,25 @@ struct VM {
                             switch(bTypeTag) {
                                 case TAG_CHAR: {
                                     char bValue = getChar(bDetagged);
-                                    result = tagValue(typeChar, newCharValue(pow(aValue, bValue)));
+                                    result = tagValue(&typeChar, newCharValue(pow(aValue, bValue)));
                                     break;
                                 }
                                 case TAG_INT: {
                                     int64_t bValue = getInt(bDetagged);
                                     int64_t aCasted = static_cast<int64_t>(aValue);
-                                    result = tagValue(typeInt, newIntValue(pow(aCasted, bValue)));
+                                    result = tagValue(&typeInt, newIntValue(pow(aCasted, bValue)));
                                     break;
                                 }
                                 case TAG_FLOAT: {
                                     float bValue = getFloat(bDetagged);
                                     float aCasted = static_cast<float>(aValue);
-                                    result = tagValue(typeFloat, newFloatValue(pow(aCasted, bValue)));
+                                    result = tagValue(&typeFloat, newFloatValue(pow(aCasted, bValue)));
                                     break;
                                 }
                                 default: {
                                     char* errorMessage = new char[40];
                                     strcpy(errorMessage, "No definition of ** for types char and ");
-                                    strcat(errorMessage, getTagType(bTypeTag).name);
+                                    strcat(errorMessage, getTagType(bTypeTag)->name);
                                     strcat(errorMessage, ".\n");
                                     runtimeError(chunk->getLine(index), errorMessage);
                                     delete[] errorMessage;
@@ -814,24 +814,24 @@ struct VM {
                             switch(bTypeTag) {
                                 case TAG_CHAR: {
                                     int64_t bValue = static_cast<int64_t>(getChar(bDetagged));
-                                    result = tagValue(typeInt, newIntValue(pow(aValue, bValue)));
+                                    result = tagValue(&typeInt, newIntValue(pow(aValue, bValue)));
                                     break;
                                 }
                                 case TAG_INT: {
                                     int64_t bValue = getInt(bDetagged);
-                                    result = tagValue(typeInt, newIntValue(pow(aValue, bValue)));
+                                    result = tagValue(&typeInt, newIntValue(pow(aValue, bValue)));
                                     break;
                                 }
                                 case TAG_FLOAT: {
                                     float bValue = getFloat(bDetagged);
                                     float aCasted = static_cast<float>(aValue);
-                                    result = tagValue(typeFloat, newFloatValue(pow(aCasted, bValue)));
+                                    result = tagValue(&typeFloat, newFloatValue(pow(aCasted, bValue)));
                                     break;
                                 }
                                 default: {
                                     char* errorMessage = new char[39];
                                     strcpy(errorMessage, "No definition of ** for types int and ");
-                                    strcat(errorMessage, getTagType(bTypeTag).name);
+                                    strcat(errorMessage, getTagType(bTypeTag)->name);
                                     strcat(errorMessage, ".\n");
                                     runtimeError(chunk->getLine(index), errorMessage);
                                     delete[] errorMessage;
@@ -846,23 +846,23 @@ struct VM {
                             switch(bTypeTag) {
                                 case TAG_CHAR: {
                                     float bValue = static_cast<float>(getChar(bDetagged));
-                                    result = tagValue(typeFloat, newFloatValue(pow(aValue, bValue)));
+                                    result = tagValue(&typeFloat, newFloatValue(pow(aValue, bValue)));
                                     break;
                                 }
                                 case TAG_INT: {
                                     float bValue = static_cast<float>(getChar(bDetagged));
-                                    result = tagValue(typeFloat, newFloatValue(pow(aValue, bValue)));
+                                    result = tagValue(&typeFloat, newFloatValue(pow(aValue, bValue)));
                                     break;
                                 }
                                 case TAG_FLOAT: {
                                     float bValue = getFloat(bDetagged);
-                                    result = tagValue(typeFloat, newFloatValue(pow(aValue, bValue)));
+                                    result = tagValue(&typeFloat, newFloatValue(pow(aValue, bValue)));
                                     break;
                                 }
                                 default: {
                                     char* errorMessage = new char[41];
                                     strcpy(errorMessage, "No definition of ** for types float and ");
-                                    strcat(errorMessage, getTagType(bTypeTag).name);
+                                    strcat(errorMessage, getTagType(bTypeTag)->name);
                                     strcat(errorMessage, ".\n");
                                     runtimeError(chunk->getLine(index), errorMessage);
                                     delete[] errorMessage;
@@ -874,9 +874,9 @@ struct VM {
                         default: {
                             char* errorMessage = new char[31];
                             strcpy(errorMessage, "No definition of ** for types ");
-                            strcat(errorMessage, getTagType(aTypeTag).name);
+                            strcat(errorMessage, getTagType(aTypeTag)->name);
                             strcat(errorMessage, " and ");
-                            strcat(errorMessage, getTagType(bTypeTag).name);
+                            strcat(errorMessage, getTagType(bTypeTag)->name);
                             strcat(errorMessage, ".\n");
                             runtimeError(chunk->getLine(index), errorMessage);
                             delete[] errorMessage;
@@ -1076,7 +1076,7 @@ struct VM {
                                 default: {
                                     char* errorMessage = new char[39];
                                     strcpy(errorMessage, "No definition of < for types char and ");
-                                    strcat(errorMessage, getTagType(bTypeTag).name);
+                                    strcat(errorMessage, getTagType(bTypeTag)->name);
                                     strcat(errorMessage, ".\n");
                                     runtimeError(chunk->getLine(index), errorMessage);
                                     delete[] errorMessage;
@@ -1105,7 +1105,7 @@ struct VM {
                                 default: {
                                     char* errorMessage = new char[38];
                                     strcpy(errorMessage, "No definition of < for types int and ");
-                                    strcat(errorMessage, getTagType(bTypeTag).name);
+                                    strcat(errorMessage, getTagType(bTypeTag)->name);
                                     strcat(errorMessage, ".\n");
                                     runtimeError(chunk->getLine(index), errorMessage);
                                     delete[] errorMessage;
@@ -1134,7 +1134,7 @@ struct VM {
                                 default: {
                                     char* errorMessage = new char[40];
                                     strcpy(errorMessage, "No definition of < for types float and ");
-                                    strcat(errorMessage, getTagType(bTypeTag).name);
+                                    strcat(errorMessage, getTagType(bTypeTag)->name);
                                     strcat(errorMessage, ".\n");
                                     runtimeError(chunk->getLine(index), errorMessage);
                                     delete[] errorMessage;
@@ -1147,9 +1147,9 @@ struct VM {
                         default: {
                             char* errorMessage = new char[30];
                             strcpy(errorMessage, "No definition of < for types ");
-                            strcat(errorMessage, getTagType(aTypeTag).name);
+                            strcat(errorMessage, getTagType(aTypeTag)->name);
                             strcat(errorMessage, " and ");
-                            strcat(errorMessage, getTagType(bTypeTag).name);
+                            strcat(errorMessage, getTagType(bTypeTag)->name);
                             strcat(errorMessage, ".\n");
                             runtimeError(chunk->getLine(index), errorMessage);
                             delete[] errorMessage;
@@ -1206,7 +1206,7 @@ struct VM {
                                 default: {
                                     char* errorMessage = new char[39];
                                     strcpy(errorMessage, "No definition of > for types char and ");
-                                    strcat(errorMessage, getTagType(bTypeTag).name);
+                                    strcat(errorMessage, getTagType(bTypeTag)->name);
                                     strcat(errorMessage, ".\n");
                                     runtimeError(chunk->getLine(index), errorMessage);
                                     delete[] errorMessage;
@@ -1235,7 +1235,7 @@ struct VM {
                                 default: {
                                     char* errorMessage = new char[38];
                                     strcpy(errorMessage, "No definition of > for types int and ");
-                                    strcat(errorMessage, getTagType(bTypeTag).name);
+                                    strcat(errorMessage, getTagType(bTypeTag)->name);
                                     strcat(errorMessage, ".\n");
                                     runtimeError(chunk->getLine(index), errorMessage);
                                     delete[] errorMessage;
@@ -1264,7 +1264,7 @@ struct VM {
                                 default: {
                                     char* errorMessage = new char[40];
                                     strcpy(errorMessage, "No definition of > for types float and ");
-                                    strcat(errorMessage, getTagType(bTypeTag).name);
+                                    strcat(errorMessage, getTagType(bTypeTag)->name);
                                     strcat(errorMessage, ".\n");
                                     runtimeError(chunk->getLine(index), errorMessage);
                                     delete[] errorMessage;
@@ -1277,9 +1277,9 @@ struct VM {
                         default: {
                             char* errorMessage = new char[30];
                             strcpy(errorMessage, "No definition of > for types ");
-                            strcat(errorMessage, getTagType(aTypeTag).name);
+                            strcat(errorMessage, getTagType(aTypeTag)->name);
                             strcat(errorMessage, " and ");
-                            strcat(errorMessage, getTagType(bTypeTag).name);
+                            strcat(errorMessage, getTagType(bTypeTag)->name);
                             strcat(errorMessage, ".\n");
                             runtimeError(chunk->getLine(index), errorMessage);
                             delete[] errorMessage;
@@ -1316,18 +1316,18 @@ struct VM {
                             switch(bTypeTag) {
                                 case TAG_CHAR: {
                                     char bValue = getChar(bDetagged);
-                                    result = tagValue(typeChar, newCharValue(aValue & bValue));
+                                    result = tagValue(&typeChar, newCharValue(aValue & bValue));
                                     break;
                                 }
                                 case TAG_INT: {
                                     int64_t bValue = getInt(bDetagged);
-                                    result = tagValue(typeInt, newIntValue(aValue & bValue));
+                                    result = tagValue(&typeInt, newIntValue(aValue & bValue));
                                     break;
                                 }
                                 default: {
                                     char* errorMessage = new char[39];
                                     strcpy(errorMessage, "No definition of & for types char and ");
-                                    strcat(errorMessage, getTagType(bTypeTag).name);
+                                    strcat(errorMessage, getTagType(bTypeTag)->name);
                                     strcat(errorMessage, ".\n");
                                     runtimeError(chunk->getLine(index), errorMessage);
                                     delete[] errorMessage;
@@ -1342,18 +1342,18 @@ struct VM {
                             switch(bTypeTag) {
                                 case TAG_CHAR: {
                                     char bValue = getChar(bDetagged);
-                                    result = tagValue(typeInt, newIntValue(aValue & bValue));
+                                    result = tagValue(&typeInt, newIntValue(aValue & bValue));
                                     break;
                                 }
                                 case TAG_INT: {
                                     int64_t bValue = getInt(bDetagged);
-                                    result = tagValue(typeInt, newIntValue(aValue & bValue));
+                                    result = tagValue(&typeInt, newIntValue(aValue & bValue));
                                     break;
                                 }
                                 default: {
                                     char* errorMessage = new char[38];
                                     strcpy(errorMessage, "No definition of & for types int and ");
-                                    strcat(errorMessage, getTagType(bTypeTag).name);
+                                    strcat(errorMessage, getTagType(bTypeTag)->name);
                                     strcat(errorMessage, ".\n");
                                     runtimeError(chunk->getLine(index), errorMessage);
                                     delete[] errorMessage;
@@ -1365,9 +1365,9 @@ struct VM {
                         default: {
                             char* errorMessage = new char[30];
                             strcpy(errorMessage, "No definition of & for types ");
-                            strcat(errorMessage, getTagType(aTypeTag).name);
+                            strcat(errorMessage, getTagType(aTypeTag)->name);
                             strcat(errorMessage, " and ");
-                            strcat(errorMessage, getTagType(bTypeTag).name);
+                            strcat(errorMessage, getTagType(bTypeTag)->name);
                             strcat(errorMessage, ".\n");
                             runtimeError(chunk->getLine(index), errorMessage);
                             delete[] errorMessage;
@@ -1404,18 +1404,18 @@ struct VM {
                             switch(bTypeTag) {
                                 case TAG_CHAR: {
                                     char bValue = getChar(bDetagged);
-                                    result = tagValue(typeChar, newCharValue(aValue | bValue));
+                                    result = tagValue(&typeChar, newCharValue(aValue | bValue));
                                     break;
                                 }
                                 case TAG_INT: {
                                     int64_t bValue = getInt(bDetagged);
-                                    result = tagValue(typeInt, newIntValue(aValue | bValue));
+                                    result = tagValue(&typeInt, newIntValue(aValue | bValue));
                                     break;
                                 }
                                 default: {
                                     char* errorMessage = new char[39];
                                     strcpy(errorMessage, "No definition of | for types char and ");
-                                    strcat(errorMessage, getTagType(bTypeTag).name);
+                                    strcat(errorMessage, getTagType(bTypeTag)->name);
                                     strcat(errorMessage, ".\n");
                                     runtimeError(chunk->getLine(index), errorMessage);
                                     delete[] errorMessage;
@@ -1430,18 +1430,18 @@ struct VM {
                             switch(bTypeTag) {
                                 case TAG_CHAR: {
                                     char bValue = getChar(bDetagged);
-                                    result = tagValue(typeInt, newIntValue(aValue | bValue));
+                                    result = tagValue(&typeInt, newIntValue(aValue | bValue));
                                     break;
                                 }
                                 case TAG_INT: {
                                     int64_t bValue = getInt(bDetagged);
-                                    result = tagValue(typeInt, newIntValue(aValue | bValue));
+                                    result = tagValue(&typeInt, newIntValue(aValue | bValue));
                                     break;
                                 }
                                 default: {
                                     char* errorMessage = new char[38];
                                     strcpy(errorMessage, "No definition of | for types int and ");
-                                    strcat(errorMessage, getTagType(bTypeTag).name);
+                                    strcat(errorMessage, getTagType(bTypeTag)->name);
                                     strcat(errorMessage, ".\n");
                                     runtimeError(chunk->getLine(index), errorMessage);
                                     delete[] errorMessage;
@@ -1453,9 +1453,9 @@ struct VM {
                         default: {
                             char* errorMessage = new char[30];
                             strcpy(errorMessage, "No definition of | for types ");
-                            strcat(errorMessage, getTagType(aTypeTag).name);
+                            strcat(errorMessage, getTagType(aTypeTag)->name);
                             strcat(errorMessage, " and ");
-                            strcat(errorMessage, getTagType(bTypeTag).name);
+                            strcat(errorMessage, getTagType(bTypeTag)->name);
                             strcat(errorMessage, ".\n");
                             runtimeError(chunk->getLine(index), errorMessage);
                             delete[] errorMessage;
@@ -1492,18 +1492,18 @@ struct VM {
                             switch(bTypeTag) {
                                 case TAG_CHAR: {
                                     char bValue = getChar(bDetagged);
-                                    result = tagValue(typeChar, newCharValue(aValue ^ bValue));
+                                    result = tagValue(&typeChar, newCharValue(aValue ^ bValue));
                                     break;
                                 }
                                 case TAG_INT: {
                                     int64_t bValue = getInt(bDetagged);
-                                    result = tagValue(typeInt, newIntValue(aValue ^ bValue));
+                                    result = tagValue(&typeInt, newIntValue(aValue ^ bValue));
                                     break;
                                 }
                                 default: {
                                     char* errorMessage = new char[39];
                                     strcpy(errorMessage, "No definition of ^ for types char and ");
-                                    strcat(errorMessage, getTagType(bTypeTag).name);
+                                    strcat(errorMessage, getTagType(bTypeTag)->name);
                                     strcat(errorMessage, ".\n");
                                     runtimeError(chunk->getLine(index), errorMessage);
                                     delete[] errorMessage;
@@ -1518,18 +1518,18 @@ struct VM {
                             switch(bTypeTag) {
                                 case TAG_CHAR: {
                                     char bValue = getChar(bDetagged);
-                                    result = tagValue(typeInt, newIntValue(aValue ^ bValue));
+                                    result = tagValue(&typeInt, newIntValue(aValue ^ bValue));
                                     break;
                                 }
                                 case TAG_INT: {
                                     int64_t bValue = getInt(bDetagged);
-                                    result = tagValue(typeInt, newIntValue(aValue ^ bValue));
+                                    result = tagValue(&typeInt, newIntValue(aValue ^ bValue));
                                     break;
                                 }
                                 default: {
                                     char* errorMessage = new char[38];
                                     strcpy(errorMessage, "No definition of ^ for types int and ");
-                                    strcat(errorMessage, getTagType(bTypeTag).name);
+                                    strcat(errorMessage, getTagType(bTypeTag)->name);
                                     strcat(errorMessage, ".\n");
                                     runtimeError(chunk->getLine(index), errorMessage);
                                     delete[] errorMessage;
@@ -1541,9 +1541,9 @@ struct VM {
                         default: {
                             char* errorMessage = new char[30];
                             strcpy(errorMessage, "No definition of ^ for types ");
-                            strcat(errorMessage, getTagType(aTypeTag).name);
+                            strcat(errorMessage, getTagType(aTypeTag)->name);
                             strcat(errorMessage, " and ");
-                            strcat(errorMessage, getTagType(bTypeTag).name);
+                            strcat(errorMessage, getTagType(bTypeTag)->name);
                             strcat(errorMessage, ".\n");
                             runtimeError(chunk->getLine(index), errorMessage);
                             delete[] errorMessage;
@@ -1580,18 +1580,18 @@ struct VM {
                             switch(bTypeTag) {
                                 case TAG_CHAR: {
                                     char bValue = getChar(bDetagged);
-                                    result = tagValue(typeChar, newCharValue(aValue << bValue));
+                                    result = tagValue(&typeChar, newCharValue(aValue << bValue));
                                     break;
                                 }
                                 case TAG_INT: {
                                     int64_t bValue = getInt(bDetagged);
-                                    result = tagValue(typeInt, newIntValue(aValue << bValue));
+                                    result = tagValue(&typeInt, newIntValue(aValue << bValue));
                                     break;
                                 }
                                 default: {
                                     char* errorMessage = new char[40];
                                     strcpy(errorMessage, "No definition of << for types char and ");
-                                    strcat(errorMessage, getTagType(bTypeTag).name);
+                                    strcat(errorMessage, getTagType(bTypeTag)->name);
                                     strcat(errorMessage, ".\n");
                                     runtimeError(chunk->getLine(index), errorMessage);
                                     delete[] errorMessage;
@@ -1606,18 +1606,18 @@ struct VM {
                             switch(bTypeTag) {
                                 case TAG_CHAR: {
                                     char bValue = getChar(bDetagged);
-                                    result = tagValue(typeInt, newIntValue(aValue << bValue));
+                                    result = tagValue(&typeInt, newIntValue(aValue << bValue));
                                     break;
                                 }
                                 case TAG_INT: {
                                     int64_t bValue = getInt(bDetagged);
-                                    result = tagValue(typeInt, newIntValue(aValue << bValue));
+                                    result = tagValue(&typeInt, newIntValue(aValue << bValue));
                                     break;
                                 }
                                 default: {
                                     char* errorMessage = new char[39];
                                     strcpy(errorMessage, "No definition of << for types int and ");
-                                    strcat(errorMessage, getTagType(bTypeTag).name);
+                                    strcat(errorMessage, getTagType(bTypeTag)->name);
                                     strcat(errorMessage, ".\n");
                                     runtimeError(chunk->getLine(index), errorMessage);
                                     delete[] errorMessage;
@@ -1629,9 +1629,9 @@ struct VM {
                         default: {
                             char* errorMessage = new char[31];
                             strcpy(errorMessage, "No definition of << for types ");
-                            strcat(errorMessage, getTagType(aTypeTag).name);
+                            strcat(errorMessage, getTagType(aTypeTag)->name);
                             strcat(errorMessage, " and ");
-                            strcat(errorMessage, getTagType(bTypeTag).name);
+                            strcat(errorMessage, getTagType(bTypeTag)->name);
                             strcat(errorMessage, ".\n");
                             runtimeError(chunk->getLine(index), errorMessage);
                             delete[] errorMessage;
@@ -1668,18 +1668,18 @@ struct VM {
                             switch(bTypeTag) {
                                 case TAG_CHAR: {
                                     char bValue = getChar(bDetagged);
-                                    result = tagValue(typeChar, newCharValue(aValue >> bValue));
+                                    result = tagValue(&typeChar, newCharValue(aValue >> bValue));
                                     break;
                                 }
                                 case TAG_INT: {
                                     int64_t bValue = getInt(bDetagged);
-                                    result = tagValue(typeInt, newIntValue(aValue >> bValue));
+                                    result = tagValue(&typeInt, newIntValue(aValue >> bValue));
                                     break;
                                 }
                                 default: {
                                     char* errorMessage = new char[40];
                                     strcpy(errorMessage, "No definition of >> for types char and ");
-                                    strcat(errorMessage, getTagType(bTypeTag).name);
+                                    strcat(errorMessage, getTagType(bTypeTag)->name);
                                     strcat(errorMessage, ".\n");
                                     runtimeError(chunk->getLine(index), errorMessage);
                                     delete[] errorMessage;
@@ -1694,18 +1694,18 @@ struct VM {
                             switch(bTypeTag) {
                                 case TAG_CHAR: {
                                     char bValue = getChar(bDetagged);
-                                    result = tagValue(typeInt, newIntValue(aValue >> bValue));
+                                    result = tagValue(&typeInt, newIntValue(aValue >> bValue));
                                     break;
                                 }
                                 case TAG_INT: {
                                     int64_t bValue = getInt(bDetagged);
-                                    result = tagValue(typeInt, newIntValue(aValue >> bValue));
+                                    result = tagValue(&typeInt, newIntValue(aValue >> bValue));
                                     break;
                                 }
                                 default: {
                                     char* errorMessage = new char[39];
                                     strcpy(errorMessage, "No definition of >> for types int and ");
-                                    strcat(errorMessage, getTagType(bTypeTag).name);
+                                    strcat(errorMessage, getTagType(bTypeTag)->name);
                                     strcat(errorMessage, ".\n");
                                     runtimeError(chunk->getLine(index), errorMessage);
                                     delete[] errorMessage;
@@ -1717,9 +1717,9 @@ struct VM {
                         default: {
                             char* errorMessage = new char[31];
                             strcpy(errorMessage, "No definition of >> for types ");
-                            strcat(errorMessage, getTagType(aTypeTag).name);
+                            strcat(errorMessage, getTagType(aTypeTag)->name);
                             strcat(errorMessage, " and ");
-                            strcat(errorMessage, getTagType(bTypeTag).name);
+                            strcat(errorMessage, getTagType(bTypeTag)->name);
                             strcat(errorMessage, ".\n");
                             runtimeError(chunk->getLine(index), errorMessage);
                             delete[] errorMessage;
@@ -1822,9 +1822,9 @@ struct VM {
                         stackSize -= 3;
 
                         char* name = getString(identifier);
-                        Type type = getTagType(typeTag);
+                        Type* type = getTagType(typeTag);
 
-                        printf("%s (%s): ", getString(identifier), type.name);
+                        printf("%s (%s): ", getString(identifier), type->name);
                         switch(typeTag) {
                             case TAG_BOOL: {
                                 printBool(value);
@@ -1851,14 +1851,14 @@ struct VM {
                         }
                         printf("\n");
 
-                        if(type == typeString) {
+                        if(type == &typeString) {
                             stringDeduplicator.removeReference(value, 0);
                         }
-                        else if(type == typeAny && value.bytes[0] == TAG_STRING) {
+                        else if(type == &typeAny && value.bytes[0] == TAG_STRING) {
                             stringDeduplicator.removeReference(detagValue(value), 0);
                             delete[] value.bytes;
                         }
-                        else if(!type.inPlace) {
+                        else if(!type->inPlace) {
                             delete[] value.bytes;
                         }
 

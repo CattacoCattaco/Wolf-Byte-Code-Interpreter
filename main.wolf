@@ -165,6 +165,11 @@ void hello():
     print("Hello World!")
 end
 
+int hello2():
+end
+
 hello()
+
+print(hello2())
 
 print(x)

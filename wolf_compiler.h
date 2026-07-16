@@ -6,7 +6,7 @@
 
 struct VarType {
     Value nameString;
-    Type type;
+    Type* type;
     uint8_t depth;
 };
 
@@ -28,7 +28,7 @@ typedef enum {
 struct ASTNode {
     ASTNodeType nodeType;
     Token token;
-    Type returnType;
+    Type* returnType;
 
     virtual ASTNode* duplicate() {
         ASTNode* result = new ASTNode();
@@ -46,17 +46,46 @@ struct ASTNode {
 };
 
 struct TokenNode: ASTNode {
-    TokenNode(ASTNodeType newNodeType, Token newToken, Type newReturnType) {
+    TokenNode(ASTNodeType newNodeType, Token newToken, Type* newReturnType) {
         nodeType = newNodeType;
         token = newToken;
         returnType = newReturnType;
     }
 };
 
+struct TypeNode: ASTNode {
+    vector<ASTNode*> typeParameters;
+
+    TypeNode(Token identifierToken, Type* newReturnType, vector<ASTNode*> newTypeParameters) {
+        nodeType = AST_TYPE;
+        token = identifierToken;
+        returnType = newReturnType;
+        typeParameters = newTypeParameters;
+    }
+
+    ASTNode* duplicate() {
+        vector<ASTNode*> typeParametersDuplicate = {};
+
+        for(int i = 0; i < typeParameters.size(); i++) {
+            typeParametersDuplicate.push_back(typeParameters[i]->duplicate());
+        }
+
+        return new TypeNode(
+            token,
+            returnType,
+            typeParametersDuplicate
+        );
+    }
+
+    void print() {
+        printf(token.asString());
+    }
+};
+
 struct UnaryNode: ASTNode {
     ASTNode* inner;
 
-    UnaryNode(Token newToken, Type newReturnType, ASTNode* newInner) {
+    UnaryNode(Token newToken, Type* newReturnType, ASTNode* newInner) {
         nodeType = AST_UNARY;
         token = newToken;
         returnType = newReturnType;
@@ -84,7 +113,7 @@ struct BinaryNode: ASTNode {
     ASTNode* left;
     ASTNode* right;
 
-    BinaryNode(Token newToken, Type newReturnType, ASTNode* newLeft, ASTNode* newRight) {
+    BinaryNode(Token newToken, Type* newReturnType, ASTNode* newLeft, ASTNode* newRight) {
         nodeType = AST_BINARY;
         token = newToken;
         returnType = newReturnType;
@@ -124,7 +153,7 @@ struct TernaryNode: ASTNode {
     ASTNode* operand2;
     ASTNode* operand3;
 
-    TernaryNode(Token newToken, Type newReturnType, ASTNode* newOperand1, ASTNode* newOperand2,
+    TernaryNode(Token newToken, Type* newReturnType, ASTNode* newOperand1, ASTNode* newOperand2,
                 ASTNode* newOperand3) {
         nodeType = AST_TERNARY;
         token = newToken;
@@ -164,7 +193,7 @@ struct BlockNode: ASTNode {
     vector<ASTNode*> statements;
     uint8_t depth;
 
-    BlockNode(Token newToken, Type newReturnType, vector<ASTNode*> newStatements, uint8_t newDepth) {
+    BlockNode(Token newToken, Type* newReturnType, vector<ASTNode*> newStatements, uint8_t newDepth) {
         nodeType = AST_BLOCK;
         token = newToken;
         returnType = newReturnType;
@@ -214,7 +243,7 @@ struct FuncNode: ASTNode {
     ASTNode* nameNode;
     ASTNode* block;
 
-    FuncNode(Token newToken, Type newReturnType, ASTNode* newReturnTypeNode, ASTNode* newNameNode,
+    FuncNode(Token newToken, Type* newReturnType, ASTNode* newReturnTypeNode, ASTNode* newNameNode,
             ASTNode* newBlock) {
         nodeType = AST_FUNC;
         token = newToken;
@@ -247,7 +276,7 @@ struct IfNode: ASTNode {
     ASTNode* trueBlock;
     ASTNode* falseBlock;
 
-    IfNode(Token newToken, Type newReturnType, ASTNode* newCondition, ASTNode* newTrueBlock,
+    IfNode(Token newToken, Type* newReturnType, ASTNode* newCondition, ASTNode* newTrueBlock,
                 ASTNode* newFalseBlock) {
         nodeType = AST_IF;
         token = newToken;
@@ -289,7 +318,7 @@ struct WhileNode: ASTNode {
     ASTNode* condition;
     ASTNode* block;
 
-    WhileNode(Token newToken, Type newReturnType, ASTNode* newCondition, ASTNode* newBlock) {
+    WhileNode(Token newToken, Type* newReturnType, ASTNode* newCondition, ASTNode* newBlock) {
         nodeType = AST_WHILE;
         token = newToken;
         returnType = newReturnType;
@@ -319,7 +348,7 @@ struct ForInRangeNode: ASTNode {
     vector<ASTNode*> rangeArgs;
     ASTNode* block;
 
-    ForInRangeNode(Token newToken, Type newReturnType, ASTNode* newVarType, ASTNode* newVarName,
+    ForInRangeNode(Token newToken, Type* newReturnType, ASTNode* newVarType, ASTNode* newVarName,
             vector<ASTNode*> newRangeArgs, ASTNode* newBlock) {
         nodeType = AST_FOR_IN_RANGE;
         token = newToken;
@@ -367,7 +396,7 @@ struct ForInRangeNode: ASTNode {
 ASTNode* literalNode(Token valueToken);
 ASTNode* identifierNode(Token identifierToken);
 ASTNode* typeNode(Token identifierToken);
-ASTNode* typeNode(Type type, Token fakeToken);
+ASTNode* typeNode(Type* type, Token fakeToken);
 ASTNode* unaryNode(Token opToken, ASTNode* operand);
 ASTNode* binaryNode(Token opToken, ASTNode* left, ASTNode* right);
 ASTNode* ternaryNode(Token opToken, ASTNode* operand1, ASTNode* operand2, ASTNode* operand3);

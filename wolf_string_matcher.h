@@ -14,10 +14,10 @@ template<typename T> struct StringMatchNode {
     StringMatchNode<T>* matchNodes = nullptr;
     T* result = nullptr;
 
-    T checkResult(const char* compString, int position, T defaultResult) {
+    T* checkResult(const char* compString, int position, T* defaultResult) {
         if(position == strlen(compString)) {
             if(result == nullptr) return defaultResult;
-            return *result;
+            return result;
         }
 
         if(charMatches == nullptr) return defaultResult;
@@ -39,7 +39,7 @@ template<typename T> struct StringMatcher {
         startNode = {};
     }
 
-    StringMatcher<T>(vector<const char*> matchStrings, vector<T> results) {
+    StringMatcher<T>(vector<const char*> matchStrings, vector<T*> results) {
         for(int i = 0; i < matchStrings.size(); i++) {
             addString(matchStrings[i], &results[i]);
         }
@@ -95,7 +95,7 @@ template<typename T> struct StringMatcher {
         node->result = result;
     }
 
-    T checkResult(const char* compString, T defaultResult) {
+    T* checkResult(const char* compString, T* defaultResult) {
         return startNode.checkResult(compString, 0, defaultResult);
     }
 };
