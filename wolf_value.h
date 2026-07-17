@@ -23,13 +23,14 @@ typedef enum {
 } TypeTag;
 
 struct Chunk;
+struct Type;
 
 struct Callable {
-    uint8_t returnType;
+    Type* returnType;
     Chunk* chunk;
     uint8_t* nameBytes;
 
-    Callable(uint8_t newReturnType, Chunk* newChunk, uint8_t* newNameBytes) {
+    Callable(Type* newReturnType, Chunk* newChunk, uint8_t* newNameBytes) {
         returnType = newReturnType;
         chunk = newChunk;
         nameBytes = newNameBytes;

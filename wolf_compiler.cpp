@@ -980,7 +980,7 @@ static Type* typeCheckIdentifier(ASTNode* expression, StringDeduplicator& string
         for(int i = funcSignatures.size() - 1; i >= 0; i--) {
             if(funcSignatures[i]->nameBytes == identifierName.bytes) {
                 vector<Type*> paramTypes = {};
-                paramTypes.push_back(getTagType(funcSignatures[i]->returnType));
+                paramTypes.push_back(funcSignatures[i]->returnType);
 
                 return createOrGetVariation(&typeCallable, paramTypes);
             }
@@ -1726,7 +1726,7 @@ static Type* typeCheckFunc(ASTNode* expression, StringDeduplicator& stringDedupl
     }
 
     typeCheckStatement(func->block, stringDeduplicator, varTypes, depth, funcSignatures,
-            getTagType(funcSignature->returnType));
+            funcSignature->returnType);
 
     return &typeVoid;
 }
@@ -2437,7 +2437,7 @@ static void compileFunc(ASTNode* expression, StringDeduplicator& stringDeduplica
     compileStatement(func->block, stringDeduplicator, varTypes, depth, 0, 255, newBreakAddresses, 
             funcSignatures);
     
-    switch(funcSignature->returnType) {
+    switch(getTypeTag(funcSignature->returnType)) {
         case TAG_VOID: {
             emitByte(OP_RETURN, func->token.line);
             break;
@@ -2880,7 +2880,7 @@ bool compile(const char* source, Chunk* chunk, StringDeduplicator& stringDedupli
             FuncNode* func = (FuncNode*) statementsList[i];
 
             Callable* funcSignature = new Callable(
-                getTypeTag(typeCheckType(func->returnTypeNode)),
+                typeCheckType(func->returnTypeNode),
                 new Chunk(),
                 getString(func->nameNode->token.asString(), stringDeduplicator).bytes
             );
