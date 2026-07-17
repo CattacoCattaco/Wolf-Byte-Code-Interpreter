@@ -355,7 +355,7 @@ Type* createOrGetVariation(Type* generic, vector<Type*> typeParams) {
         Type* variation = generic->variations[i];
 
         bool isMatch = true;
-        for(int j = 0; j < variation->typeParams.size(); i++) {
+        for(int j = 0; j < variation->typeParams.size(); j++) {
             if(variation->typeParams[j] != typeParams[j]) {
                 isMatch = false;
                 break;

@@ -161,12 +161,21 @@ for int i in range(1, 6, 2):
     print(i)
 end
 
+bool sayHello = true
+
 void hello():
+    if not sayHello:
+        return
+    
     print("Hello World!")
 end
 
 int hello2():
-end
+    return 2
+
+hello()
+
+sayHello = false
 
 hello()
 

@@ -215,6 +215,8 @@ static void escapePanicMode() {
             case TOKEN_SWITCH:
             case TOKEN_FOR:
             case TOKEN_WHILE:
+            case TOKEN_BREAK:
+            case TOKEN_CONTINUE:
             case TOKEN_PRINT:
             case TOKEN_RETURN: {
                 return;
@@ -622,6 +624,17 @@ static ASTNode* statement() {
             advance();
             return statementTokenNode(parser.previous);
         }
+        case TOKEN_RETURN: {
+            advance();
+            Token returnToken = parser.previous;
+
+            if(parser.current.type == TOKEN_NEW_LINE) {
+                return statementTokenNode(returnToken);
+            }
+            else {
+                return unaryNode(returnToken, expression());
+            }
+        }
         default: {
             Token popToken = Token();
             popToken.start = parser.current.start;
@@ -652,13 +665,15 @@ static ASTNode* block(StringDeduplicator& stringDeduplicator, uint8_t depth) {
 
     if(parser.current.type == TOKEN_NEW_LINE) {
         while(parser.current.type != TOKEN_END && parser.current.type != TOKEN_EOF
-                && parser.current.type != TOKEN_CONTINUE && parser.current.type != TOKEN_BREAK) {
+                && parser.current.type != TOKEN_CONTINUE && parser.current.type != TOKEN_BREAK
+                && parser.current.type != TOKEN_RETURN) {
             while(parser.current.type == TOKEN_NEW_LINE) {
                 advance();
             }
 
             if(parser.current.type == TOKEN_EOF || parser.current.type == TOKEN_END
-                    || parser.current.type == TOKEN_CONTINUE || parser.current.type == TOKEN_BREAK) {
+                    || parser.current.type == TOKEN_CONTINUE || parser.current.type == TOKEN_BREAK
+                    || parser.current.type == TOKEN_RETURN) {
                 break;
             }
 
@@ -670,7 +685,8 @@ static ASTNode* block(StringDeduplicator& stringDeduplicator, uint8_t depth) {
             }
 
             if(parser.current.type == TOKEN_EOF || parser.current.type == TOKEN_END
-                    || parser.current.type == TOKEN_CONTINUE || parser.current.type == TOKEN_BREAK) {
+                    || parser.current.type == TOKEN_CONTINUE || parser.current.type == TOKEN_BREAK
+                    || parser.current.type == TOKEN_RETURN) {
                 break;
             }
             else {
@@ -678,8 +694,8 @@ static ASTNode* block(StringDeduplicator& stringDeduplicator, uint8_t depth) {
             }
         }
 
-        if(parser.current.type == TOKEN_CONTINUE || parser.current.type == TOKEN_BREAK) {
-            printf("Block ends in continue\n");
+        if(parser.current.type == TOKEN_CONTINUE || parser.current.type == TOKEN_BREAK
+                || parser.current.type == TOKEN_RETURN) {
             ASTNode* nextStatement = declaration(stringDeduplicator, depth);
             statements.push_back(nextStatement);
         }
@@ -918,7 +934,7 @@ static vector<ASTNode*> getStatements(StringDeduplicator& stringDeduplicator, ui
 }
 
 static Type* typeCheckStatement(ASTNode* expression, StringDeduplicator& stringDeduplicator,
-        vector<VarType>& varTypes, uint8_t depth, vector<Callable*>& funcSignatures);
+        vector<VarType>& varTypes, uint8_t depth, vector<Callable*>& funcSignatures, Type* funcType);
 
 static Type* typeCheckLiteral(ASTNode* expression) {
     switch(expression->token.type) {
@@ -1031,12 +1047,27 @@ static Type* typeCheckType(ASTNode* expression) {
     return type;
 }
 
+static Type* typeCheckStatementToken(ASTNode* expression, Type* funcType) {
+    if(expression->token.type == TOKEN_RETURN && funcType != &typeVoid) {
+        if(funcType == &typeError) {
+            errorAt(&expression->token, "Cannot return outside of function");
+        }
+        else {
+            errorAt(&expression->token, "Cannot return void in non-void function");
+        }
+
+        return &typeError;
+    }
+
+    return &typeVoid;
+}
+
 static Type* typeCheckUnary(ASTNode* expression, StringDeduplicator& stringDeduplicator,
-        vector<VarType>& varTypes, uint8_t depth, vector<Callable*>& funcSignatures) {
+        vector<VarType>& varTypes, uint8_t depth, vector<Callable*>& funcSignatures, Type* funcType) {
     UnaryNode* unary = (UnaryNode*) expression;
 
     Type* insideType = typeCheckStatement(unary->inner, stringDeduplicator, varTypes, depth,
-            funcSignatures);
+            funcSignatures, funcType);
     printf("Got inside type!\n");
     if (insideType == &typeError) return insideType;
 
@@ -1103,6 +1134,20 @@ static Type* typeCheckUnary(ASTNode* expression, StringDeduplicator& stringDedup
             printf("Returning type void\n");
             return &typeVoid;
         }
+        case TOKEN_RETURN: {
+            if(!insideType->couldBeInstanceOf(funcType)) {
+                if(funcType == &typeError) {
+                    errorAt(&expression->token, "Cannot return outside of function");
+                }
+                else {
+                    errorAt(&expression->token, "Cannot return value of different type from function");
+                }
+
+                return &typeError;
+            }
+
+            return &typeVoid;
+        }
         case TOKEN_POP: {
             return &typeVoid;
         }
@@ -1124,12 +1169,12 @@ static Type* typeCheckUnary(ASTNode* expression, StringDeduplicator& stringDedup
 }
 
 static Type* typeCheckBinary(ASTNode* expression, StringDeduplicator& stringDeduplicator,
-        vector<VarType>& varTypes, uint8_t depth, vector<Callable*>& funcSignatures) {
+        vector<VarType>& varTypes, uint8_t depth, vector<Callable*>& funcSignatures, Type* funcType) {
     BinaryNode* binary = (BinaryNode*) expression;
-    Type* leftType = typeCheckStatement(binary->left, stringDeduplicator,
-            varTypes, depth, funcSignatures);
-    Type* rightType = typeCheckStatement(binary->right, stringDeduplicator,
-            varTypes, depth, funcSignatures);
+    Type* leftType = typeCheckStatement(binary->left, stringDeduplicator, varTypes, depth, funcSignatures,
+            funcType);
+    Type* rightType = typeCheckStatement(binary->right, stringDeduplicator, varTypes, depth, funcSignatures,
+            funcType);
     
     if (leftType == &typeError) return leftType;
     if (rightType == &typeError) return rightType;
@@ -1574,11 +1619,11 @@ static Type* typeCheckBinary(ASTNode* expression, StringDeduplicator& stringDedu
 }
 
 static Type* typeCheckTernary(ASTNode* expression, StringDeduplicator& stringDeduplicator,
-        vector<VarType>& varTypes, uint8_t depth, vector<Callable*>& funcSignatures) {
+        vector<VarType>& varTypes, uint8_t depth, vector<Callable*>& funcSignatures, Type* funcType) {
     TernaryNode* ternary = (TernaryNode*) expression;
 
-    Type* firstType = typeCheckStatement(ternary->operand1, stringDeduplicator,
-            varTypes, depth, funcSignatures);
+    Type* firstType = typeCheckStatement(ternary->operand1, stringDeduplicator, varTypes, depth, 
+            funcSignatures, funcType);
     
     if(ternary->token.type == TOKEN_VAR_DEC && depth > 0) {
         printf("Var type: %s\n", firstType->name);
@@ -1599,10 +1644,10 @@ static Type* typeCheckTernary(ASTNode* expression, StringDeduplicator& stringDed
         varTypes.push_back(varTypeEntry);
     }
 
-    Type* secondType = typeCheckStatement(ternary->operand2, stringDeduplicator,
-            varTypes, depth, funcSignatures);
-    Type* thirdType = typeCheckStatement(ternary->operand3, stringDeduplicator,
-            varTypes, depth, funcSignatures);
+    Type* secondType = typeCheckStatement(ternary->operand2, stringDeduplicator, varTypes, depth,
+            funcSignatures, funcType);
+    Type* thirdType = typeCheckStatement(ternary->operand3, stringDeduplicator, varTypes, depth,
+            funcSignatures, funcType);
 
     if (firstType == &typeError) return &typeError;
     if (secondType == &typeError) return &typeError;
@@ -1645,7 +1690,7 @@ static Type* typeCheckTernary(ASTNode* expression, StringDeduplicator& stringDed
 }
 
 static Type* typeCheckBlock(ASTNode* expression, StringDeduplicator& stringDeduplicator,
-        vector<VarType>& varTypes, uint8_t depth, vector<Callable*>& funcSignatures) {
+        vector<VarType>& varTypes, uint8_t depth, vector<Callable*>& funcSignatures, Type* funcType) {
     depth++;
 
     BlockNode* block = (BlockNode*) expression;
@@ -1653,7 +1698,8 @@ static Type* typeCheckBlock(ASTNode* expression, StringDeduplicator& stringDedup
     size_t statementCount = block->statements.size();
 
     for(size_t i = 0; i < statementCount; i++) {
-        typeCheckStatement(block->statements[i], stringDeduplicator, varTypes, depth, funcSignatures);
+        typeCheckStatement(block->statements[i], stringDeduplicator, varTypes, depth, funcSignatures,
+                funcType);
     }
 
     while(varTypes.back().depth == depth) {
@@ -1667,24 +1713,37 @@ static Type* typeCheckFunc(ASTNode* expression, StringDeduplicator& stringDedupl
         vector<VarType>& varTypes, uint8_t depth, vector<Callable*>& funcSignatures) {
     FuncNode* func = (FuncNode*) expression;
 
-    typeCheckStatement(func->block, stringDeduplicator, varTypes, depth, funcSignatures);
+    Value funcName = getString(func->nameNode->token.asString(), stringDeduplicator);
+
+    Callable* funcSignature;
+
+    for(int i = 0; i < funcSignatures.size(); i++) {
+        funcSignature = funcSignatures[i];
+        
+        if(funcSignature->nameBytes == funcName.bytes) {
+            break;
+        }
+    }
+
+    typeCheckStatement(func->block, stringDeduplicator, varTypes, depth, funcSignatures,
+            getTagType(funcSignature->returnType));
 
     return &typeVoid;
 }
 
 static Type* typeCheckIf(ASTNode* expression, StringDeduplicator& stringDeduplicator,
-        vector<VarType>& varTypes, uint8_t depth, vector<Callable*>& funcSignatures) {
+        vector<VarType>& varTypes, uint8_t depth, vector<Callable*>& funcSignatures, Type* funcType) {
     IfNode* ifNode = (IfNode*) expression;
 
     Type* conditionType = typeCheckStatement(ifNode->condition, stringDeduplicator,
-            varTypes, depth, funcSignatures);
+            varTypes, depth, funcSignatures, funcType);
     Type* trueBlockType = typeCheckStatement(ifNode->trueBlock, stringDeduplicator,
-            varTypes, depth, funcSignatures);
+            varTypes, depth, funcSignatures, funcType);
     Type* falseBlockType = &typeVoid;
 
     if(ifNode->falseBlock != nullptr) {
         falseBlockType = typeCheckStatement(ifNode->falseBlock, stringDeduplicator,
-            varTypes, depth, funcSignatures);
+            varTypes, depth, funcSignatures, funcType);
 
         Type* returnType = trueBlockType->lca(falseBlockType);
 
@@ -1720,13 +1779,13 @@ static Type* typeCheckIf(ASTNode* expression, StringDeduplicator& stringDeduplic
 }
 
 static Type* typeCheckWhile(ASTNode* expression, StringDeduplicator& stringDeduplicator,
-        vector<VarType>& varTypes, uint8_t depth, vector<Callable*>& funcSignatures) {
+        vector<VarType>& varTypes, uint8_t depth, vector<Callable*>& funcSignatures, Type* funcType) {
     WhileNode* whileNode = (WhileNode*) expression;
 
     Type* conditionType = typeCheckStatement(whileNode->condition, stringDeduplicator,
-            varTypes, depth, funcSignatures);
+            varTypes, depth, funcSignatures, funcType);
     Type* blockType = typeCheckStatement(whileNode->block, stringDeduplicator,
-            varTypes, depth, funcSignatures);
+            varTypes, depth, funcSignatures, funcType);
     
     if(conditionType != &typeBool) {
         printf("Condition type: %s\n", conditionType->name);
@@ -1742,13 +1801,13 @@ static Type* typeCheckWhile(ASTNode* expression, StringDeduplicator& stringDedup
 }
 
 static Type* typeCheckForInRange(ASTNode* expression, StringDeduplicator& stringDeduplicator,
-        vector<VarType>& varTypes, uint8_t depth, vector<Callable*>& funcSignatures) {
+        vector<VarType>& varTypes, uint8_t depth, vector<Callable*>& funcSignatures, Type* funcType) {
     depth++;
 
     ForInRangeNode* forInRange = (ForInRangeNode*) expression;
 
     Type* varType = typeCheckStatement(forInRange->varType, stringDeduplicator, varTypes, depth,
-            funcSignatures);
+            funcSignatures, funcType);
     if(!varType->isInstanceOf(&typeNumber)) {
         errorAt(&forInRange->varType->token, "For in range loop variable must have numeric type");
         return &typeError;
@@ -1763,14 +1822,14 @@ static Type* typeCheckForInRange(ASTNode* expression, StringDeduplicator& string
     };
     varTypes.push_back(varTypeEntry);
 
-    typeCheckStatement(forInRange->varName, stringDeduplicator, varTypes, depth, funcSignatures);
+    typeCheckStatement(forInRange->varName, stringDeduplicator, varTypes, depth, funcSignatures, funcType);
 
     int rangeArgCount = forInRange->rangeArgs.size();
 
     for(int i = 0; i < rangeArgCount; i++) {
         ASTNode* rangeArg = forInRange->rangeArgs[i];
         Type* rangeArgType = typeCheckStatement(rangeArg, stringDeduplicator, varTypes, depth,
-                funcSignatures);
+                funcSignatures, funcType);
 
         if(rangeArgType != varType) {
             Token fakeAs = forInRange->token;
@@ -1780,7 +1839,7 @@ static Type* typeCheckForInRange(ASTNode* expression, StringDeduplicator& string
     }
 
     Type* returnType = typeCheckStatement(forInRange->block, stringDeduplicator, varTypes, depth,
-            funcSignatures);
+            funcSignatures, funcType);
 
     varTypes.pop_back();
 
@@ -1788,7 +1847,7 @@ static Type* typeCheckForInRange(ASTNode* expression, StringDeduplicator& string
 }
 
 static Type* typeCheckStatement(ASTNode* expression, StringDeduplicator& stringDeduplicator,
-        vector<VarType>& varTypes, uint8_t depth, vector<Callable*>& funcSignatures) {
+        vector<VarType>& varTypes, uint8_t depth, vector<Callable*>& funcSignatures, Type* funcType) {
     switch(expression->nodeType) {
         case AST_LITERAL: {
             expression->returnType = typeCheckLiteral(expression);
@@ -1804,27 +1863,27 @@ static Type* typeCheckStatement(ASTNode* expression, StringDeduplicator& stringD
             return expression->returnType;
         }
         case AST_STATEMENT_TOKEN: {
-            expression->returnType = &typeVoid;
+            expression->returnType = typeCheckStatementToken(expression, funcType);
             return expression->returnType;
         }
         case AST_UNARY: {
             expression->returnType = typeCheckUnary(expression, stringDeduplicator,
-                    varTypes, depth, funcSignatures);
+                    varTypes, depth, funcSignatures, funcType);
             return expression->returnType;
         }
         case AST_BINARY: {
             expression->returnType = typeCheckBinary(expression, stringDeduplicator,
-                    varTypes, depth, funcSignatures);
+                    varTypes, depth, funcSignatures, funcType);
             return expression->returnType;
         }
         case AST_TERNARY: {
             expression->returnType = typeCheckTernary(expression, stringDeduplicator,
-                    varTypes, depth, funcSignatures);
+                    varTypes, depth, funcSignatures, funcType);
             return expression->returnType;
         }
         case AST_BLOCK: {
             expression->returnType = typeCheckBlock(expression, stringDeduplicator,
-                    varTypes, depth, funcSignatures);
+                    varTypes, depth, funcSignatures, funcType);
             return expression->returnType;
         }
         case AST_FUNC: {
@@ -1834,17 +1893,17 @@ static Type* typeCheckStatement(ASTNode* expression, StringDeduplicator& stringD
         }
         case AST_IF: {
             expression->returnType = typeCheckIf(expression, stringDeduplicator,
-                    varTypes, depth, funcSignatures);
+                    varTypes, depth, funcSignatures, funcType);
             return expression->returnType;
         }
         case AST_WHILE: {
             expression->returnType = typeCheckWhile(expression, stringDeduplicator,
-                    varTypes, depth, funcSignatures);
+                    varTypes, depth, funcSignatures, funcType);
             return expression->returnType;
         }
         case AST_FOR_IN_RANGE: {
             expression->returnType = typeCheckForInRange(expression, stringDeduplicator,
-                    varTypes, depth, funcSignatures);
+                    varTypes, depth, funcSignatures, funcType);
             return expression->returnType;
         }
     }
@@ -1967,6 +2026,10 @@ static void compileStatementToken(ASTNode* expression, StringDeduplicator& strin
             emitByte(0, expression->token.line);
             break;
         }
+        case TOKEN_RETURN: {
+            emitByte(OP_RETURN, expression->token.line);
+            break;
+        }
     }
 }
 
@@ -2002,6 +2065,10 @@ static void compileUnary(ASTNode* expression, StringDeduplicator& stringDeduplic
         }
         case TOKEN_PRINT: {
             emitByte(OP_PRINT, unary->token.line);
+            return;
+        }
+        case TOKEN_RETURN: {
+            emitByte(OP_RETURN, unary->token.line);
             return;
         }
         case TOKEN_POP: {
@@ -2351,20 +2418,14 @@ static void compileFunc(ASTNode* expression, StringDeduplicator& stringDeduplica
     Chunk* oldChunk = currentChunk;
 
     Value funcName = getString(func->nameNode->token.asString(), stringDeduplicator);
-    
-    printf("There are %d function signatures\n", funcSignatures.size());
 
     Callable* funcSignature;
 
     for(int i = 0; i < funcSignatures.size(); i++) {
         funcSignature = funcSignatures[i];
 
-        printf("Signature name bytes: %d\n", funcSignature->nameBytes);
-        printf("Function name bytes: %d\n", funcName.bytes);
-
         if(funcSignature->nameBytes == funcName.bytes) {
             currentChunk = funcSignature->chunk;
-            printf("Found match\n");
             break;
         }
     }
@@ -2378,6 +2439,7 @@ static void compileFunc(ASTNode* expression, StringDeduplicator& stringDeduplica
     
     switch(funcSignature->returnType) {
         case TAG_VOID: {
+            emitByte(OP_RETURN, func->token.line);
             break;
         }
         case TAG_BOOL: {
@@ -2401,9 +2463,6 @@ static void compileFunc(ASTNode* expression, StringDeduplicator& stringDeduplica
             break;
         }
     }
-    emitByte(OP_RETURN, func->token.line);
-
-    printf("Chunk length: %d\n", currentChunk->code.size());
 
     currentChunk = oldChunk;
 }
@@ -2835,7 +2894,7 @@ bool compile(const char* source, Chunk* chunk, StringDeduplicator& stringDedupli
             TernaryNode* ternary = (TernaryNode*) statementsList[i];
 
             Type* firstType = typeCheckStatement(ternary->operand1, stringDeduplicator,
-                    varTypes, 0, funcSignatures);
+                    varTypes, 0, funcSignatures, &typeError);
 
             printf("Var type: %s\n", firstType->name);
             char* originalName = ternary->operand2->token.asString();
@@ -2861,7 +2920,8 @@ bool compile(const char* source, Chunk* chunk, StringDeduplicator& stringDedupli
     printf("AST: \n");
     for(int i = 0; i < statementsList.size(); i++) {
         if(!parser.hadError) {
-            typeCheckStatement(statementsList[i], stringDeduplicator, varTypes, 0, funcSignatures);
+            typeCheckStatement(statementsList[i], stringDeduplicator, varTypes, 0, funcSignatures,
+                    &typeError);
         }
         if(!parser.hadError) {
             statementsList[i]->print();
