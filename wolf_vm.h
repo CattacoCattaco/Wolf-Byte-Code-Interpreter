@@ -1819,7 +1819,7 @@ struct VM {
                     uint8_t depth = readByte();
 
                     printf("Deleting local vars:\n");
-                    while(currentVarHasDepth(stackSize, depth)) {
+                    while(currentVarHasDepth(stackSize, depth) && stack.size() > funcStackOffset) {
                         Value value = stack[stackSize - 1];
                         Value identifier = stack[stackSize - 2];
                         uint8_t typeTag = getCurrentVarTypeTag(stackSize);

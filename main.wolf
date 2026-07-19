@@ -204,7 +204,9 @@ int funcWithLocalVar():
 print(funcWithLocalVar())
 
 if 3 + 3 > 5:
+    int localToIf = 5
     print(funcWithLocalVar())
+    print(localToIf)
 end
 
 print(x)
