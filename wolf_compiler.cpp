@@ -737,6 +737,12 @@ static ASTNode* varOrFuncDeclaration(StringDeduplicator& stringDeduplicator, uin
         return ternaryNode(decToken, typeNode, nameNode, initializerNode);
     }
     else if(parser.current.type == TOKEN_LEFT_PAREN) {
+        if(depth > 0) {
+            errorAtCurrent("Cannot define function within block");
+        }
+
+        depth = 1;
+
         Token parenToken = parser.current;
 
         advance();
