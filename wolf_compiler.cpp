@@ -356,14 +356,6 @@ static ASTNode* call(ASTNode* left) {
         return nullptr;
     }
 
-    UnaryNode* leftUnary = (UnaryNode*) left;
-
-    if(leftUnary->inner == nullptr || leftUnary->token.type != TOKEN_VAR_GET 
-            || leftUnary->inner->nodeType != AST_IDENTIFIER) {
-        errorAt(&leftUnary->token, "Expected identifier before call\n");
-        return nullptr;
-    }
-
     return unaryNode(parenToken, left);
 }
 

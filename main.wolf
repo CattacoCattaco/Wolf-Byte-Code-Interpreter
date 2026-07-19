@@ -190,4 +190,9 @@ returnsInt = hello3
 
 print(returnsInt())
 
+Callable{int} getReturnsInt():
+    return returnsInt
+
+print(getReturnsInt()())
+
 print(x)
