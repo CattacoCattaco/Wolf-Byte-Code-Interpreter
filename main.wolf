@@ -195,4 +195,16 @@ Callable{int} getReturnsInt():
 
 print(getReturnsInt()())
 
+int global = 5
+
+int funcWithLocalVar():
+    int local = global
+    return local
+
+print(funcWithLocalVar())
+
+if 3 + 3 > 5:
+    print(funcWithLocalVar())
+end
+
 print(x)

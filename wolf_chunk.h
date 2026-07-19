@@ -55,6 +55,7 @@ typedef enum {
     OP_PRINT,
     OP_POP,
     OP_SET,
+    OP_ADD_FUNC_STACK_OFFSET,
     OP_GET_IN_PLACE,
     OP_GET_STRING,
     OP_CALL,

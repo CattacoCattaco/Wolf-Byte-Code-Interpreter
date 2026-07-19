@@ -25,6 +25,7 @@ struct VM {
     Chunk* chunk;
     size_t index;
     vector<Value> stack;
+    uint32_t funcStackOffset = 0;
     StringDeduplicator stringDeduplicator;
 
     VM() {
@@ -1765,6 +1766,10 @@ struct VM {
 
                     break;
                 }
+                case OP_ADD_FUNC_STACK_OFFSET: {
+                    stack[stackStartSize - 1] = getInt(stack[stackStartSize - 1]) + funcStackOffset;
+                    break;
+                }
                 case OP_GET_IN_PLACE: {
                     int stackStartSize = stack.size();
 
@@ -1794,14 +1799,17 @@ struct VM {
 
                     size_t oldIndex = index;
                     Chunk* oldChunk = chunk;
+                    uint32_t oldFuncStackOffset = funcStackOffset;
 
                     chunk = callable->chunk;
                     index = 0;
+                    funcStackOffset = stack.size();
 
                     run();
 
                     chunk = oldChunk;
                     index = oldIndex;
+                    funcStackOffset = oldFuncStackOffset;
 
                     break;
                 }
