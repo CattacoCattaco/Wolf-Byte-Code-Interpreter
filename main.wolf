@@ -173,12 +173,21 @@ end
 int hello2():
     return 2
 
+int hello3():
+    return 3
+
 hello()
 
 sayHello = false
 
 hello()
 
-print(hello2())
+Callable{int} returnsInt = hello2
+
+print(returnsInt())
+
+returnsInt = hello3
+
+print(returnsInt())
 
 print(x)

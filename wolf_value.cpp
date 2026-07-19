@@ -32,8 +32,8 @@ Type typeNullable = {
 };
 
 Type typeCallable = {
-    .name = "callable",
-    .inherits = &typeAny,
+    .name = "Callable",
+    .inherits = &typeNullable,
     .getSizeFn = getCallableSize,
     .typeParamCount = 1,
 };
@@ -392,7 +392,7 @@ Type* createOrGetVariation(Type* generic, vector<Type*> typeParams) {
 
     for(int i = 0; i < typeParams.size(); i++) {
         segmentLength = strlen(typeParams[i]->name);
-        memcpy(&variationName[currentChar], typeParams[i], segmentLength);
+        memcpy(&variationName[currentChar], typeParams[i]->name, segmentLength);
         currentChar += segmentLength;
 
         variationName[currentChar] = ',';

@@ -119,6 +119,7 @@ struct Parser {
         typeStringMatcher.addString("void", &typeVoid);
         typeStringMatcher.addString("error", &typeError);
         typeStringMatcher.addString("nullable", &typeNullable);
+        typeStringMatcher.addString("Callable", &typeCallable);
         typeStringMatcher.addString("bool", &typeBool);
         typeStringMatcher.addString("string", &typeString);
         typeStringMatcher.addString("number", &typeNumber);
@@ -286,6 +287,19 @@ static Token getNonassignmentToken(Token assignmentToken) {
     return assignmentToken;
 }
 
+static bool matchesFuncSignature(Token identifierToken, vector<Callable*> funcSignatures,
+        StringDeduplicator& stringDeduplicator) {
+    Value identifierName = getString(identifierToken.asString(), stringDeduplicator);
+
+    for(int i = funcSignatures.size() - 1; i >= 0; i--) {
+        if(funcSignatures[i]->nameBytes == identifierName.bytes) {
+            return true;
+        }
+    }
+
+    return false;
+}
+
 static ASTNode* expression();
 static ParseRule* getRule(TokenType tokenType);
 static ASTNode* parsePrecedence(Precedence precedence);
@@ -323,7 +337,7 @@ static ASTNode* type(const char* errorMessage) {
         consume(TOKEN_RIGHT_BRACE, "Expected closing '}' after type parameters");
     }
 
-    return typeNode(parser.previous, parameterNodes);
+    return typeNode(typeToken, parameterNodes);
 }
 
 static ASTNode* grouping() {
@@ -350,9 +364,7 @@ static ASTNode* call(ASTNode* left) {
         return nullptr;
     }
 
-    leftUnary->token = parenToken;
-
-    return leftUnary;
+    return unaryNode(parenToken, left);
 }
 
 static ASTNode* unaryPrefix() {
@@ -856,7 +868,7 @@ static ASTNode* forStatement(StringDeduplicator& stringDeduplicator, uint8_t dep
 
 static ASTNode* declaration(StringDeduplicator& stringDeduplicator, uint8_t depth) {
     if(parser.current.type == TOKEN_IDENTIFIER) {
-        if(parser.future.type == TOKEN_IDENTIFIER) {
+        if(parser.future.type == TOKEN_IDENTIFIER || parser.future.type == TOKEN_LEFT_BRACE) {
             return varOrFuncDeclaration(stringDeduplicator, depth);
         }
         else {
@@ -1979,10 +1991,11 @@ static void compileIdentifier(ASTNode* expression, StringDeduplicator& stringDed
                 return;
             }
         }
+
+        errorAt(&expression->token, "No matching identifier found");
     }
 
-    int line = expression->token.line;
-    emitConstant(newIntValue(varStackPosition), line);
+    emitConstant(newIntValue(varStackPosition), expression->token.line);
 }
 
 static void compileStatementToken(ASTNode* expression, StringDeduplicator& stringDeduplicator,
@@ -2040,6 +2053,15 @@ static void compileUnary(ASTNode* expression, StringDeduplicator& stringDeduplic
 
     Type* inputType = unary->inner->returnType;
 
+    if(unary->token.type == TOKEN_VAR_GET) {
+        if(matchesFuncSignature(unary->inner->token, funcSignatures, stringDeduplicator)) {
+            compileStatement(unary->inner, stringDeduplicator, varTypes, depth, innerLoopStart,
+                    innerLoopDepth, breakAddresses, funcSignatures);
+            
+            return;
+        }
+    }
+
     compileStatement(unary->inner, stringDeduplicator, varTypes, depth, innerLoopStart, innerLoopDepth,
             breakAddresses, funcSignatures);
 
@@ -2080,10 +2102,10 @@ static void compileUnary(ASTNode* expression, StringDeduplicator& stringDeduplic
             return;
         }
         case TOKEN_VAR_GET: {
-            if(inputType->inPlace) {
+            if(inputType->inPlace || inputType->isInstanceOf(&typeCallable)) {
                 emitByte(OP_GET_IN_PLACE, unary->token.line);
             }
-            else {
+            else if(inputType == &typeString) {
                 emitByte(OP_GET_STRING, unary->token.line);
             }
             
