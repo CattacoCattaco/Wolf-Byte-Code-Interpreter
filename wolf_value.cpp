@@ -35,7 +35,7 @@ Type typeCallable = {
     .name = "Callable",
     .inherits = &typeNullable,
     .getSizeFn = getCallableSize,
-    .typeParamCount = 1,
+    .typeParamCount = -1,
 };
 
 Type typeBool = {
@@ -338,13 +338,13 @@ Type* getSurperiorNumberType(Type* a, Type* b) {
 }
 
 Type* createOrGetVariation(Type* generic, vector<Type*> typeParams) {
-    if(generic->typeParamCount < typeParams.size()) {
+    if(typeParams.size() > generic->typeParamCount && generic->typeParamCount > 0) {
         Type* errorType = new Type();
         errorType->name = "Too many type parameters";
         errorType->inherits = &typeError;
         return errorType;
     }
-    else if(generic->typeParamCount > typeParams.size()) {
+    else if(typeParams.size() < abs(generic->typeParamCount)) {
         Type* errorType = new Type();
         errorType->name = "Too few type parameters";
         errorType->inherits = &typeError;
@@ -354,7 +354,12 @@ Type* createOrGetVariation(Type* generic, vector<Type*> typeParams) {
     for(int i = 0; i < generic->variations.size(); i++) {
         Type* variation = generic->variations[i];
 
+        if(variation->typeParams.size() != typeParams.size()) {
+            continue;
+        }
+
         bool isMatch = true;
+
         for(int j = 0; j < variation->typeParams.size(); j++) {
             if(variation->typeParams[j] != typeParams[j]) {
                 isMatch = false;

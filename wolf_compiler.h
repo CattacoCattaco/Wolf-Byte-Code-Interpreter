@@ -18,6 +18,7 @@ typedef enum {
     AST_UNARY,
     AST_BINARY,
     AST_TERNARY,
+    AST_CALL,
     AST_BLOCK,
     AST_FUNC,
     AST_IF,
@@ -189,6 +190,48 @@ struct TernaryNode: ASTNode {
     }
 };
 
+struct CallNode: ASTNode {
+    ASTNode* callable;
+    vector<ASTNode*> args;
+
+    CallNode(Token newToken, Type* newReturnType, ASTNode* newCallable, vector<ASTNode*> newArgs) {
+        nodeType = AST_CALL;
+        token = newToken;
+        returnType = newReturnType;
+        callable = newCallable;
+        args = newArgs;
+    }
+
+    ASTNode* duplicate() {
+        vector<ASTNode*> newArgs = {};
+
+        for(int i = 0; i < args.size(); i++) {
+            newArgs.push_back(args[i]->duplicate());
+        }
+
+        return new CallNode(
+            token,
+            returnType,
+            callable->duplicate(),
+            newArgs
+        );
+    }
+
+    void print() {
+        printf("( ");
+        callable->print();
+        printf("(");
+        for(int i = 0; i < args.size(); i++) {
+            args[i]->print();
+
+            if(i < args.size() - 1) {
+                printf(", ");
+            }
+        }
+        printf(") )");
+    }
+};
+
 struct BlockNode: ASTNode {
     vector<ASTNode*> statements;
     uint8_t depth;
@@ -240,24 +283,43 @@ struct BlockNode: ASTNode {
 
 struct FuncNode: ASTNode {
     ASTNode* returnTypeNode;
+    vector<ASTNode*> paramTypeNodes;
+    vector<ASTNode*> paramNameNodes;
     ASTNode* nameNode;
     ASTNode* block;
 
-    FuncNode(Token newToken, Type* newReturnType, ASTNode* newReturnTypeNode, ASTNode* newNameNode,
+    FuncNode(Token newToken, Type* newReturnType, ASTNode* newReturnTypeNode,
+            vector<ASTNode*> newParamTypeNodes, vector<ASTNode*> newParamNameNodes, ASTNode* newNameNode,
             ASTNode* newBlock) {
         nodeType = AST_FUNC;
         token = newToken;
         returnType = newReturnType;
         returnTypeNode = newReturnTypeNode;
+        paramTypeNodes = newParamTypeNodes;
+        paramNameNodes = newParamNameNodes;
         nameNode = newNameNode;
         block = newBlock;
     }
 
     ASTNode* duplicate() {
+        vector<ASTNode*> newParamTypeNodes = {};
+
+        for(int i = 0; i < paramTypeNodes.size(); i++) {
+            newParamTypeNodes.push_back(paramTypeNodes[i]->duplicate());
+        }
+
+        vector<ASTNode*> newParamNameNodes = {};
+
+        for(int i = 0; i < paramNameNodes.size(); i++) {
+            newParamNameNodes.push_back(newParamNameNodes[i]->duplicate());
+        }
+        
         return new FuncNode(
             token,
             returnType,
             returnTypeNode->duplicate(),
+            newParamTypeNodes,
+            newParamNameNodes,
             nameNode->duplicate(),
             block->duplicate()
         );
@@ -267,6 +329,17 @@ struct FuncNode: ASTNode {
         returnTypeNode->print();
         printf(" ");
         nameNode->print();
+        printf("(");
+        for(int i = 0; i < paramNameNodes.size(); i++) {
+            paramNameNodes[i]->print();
+            printf(" ");
+            paramTypeNodes[i]->print();
+
+            if(i < paramNameNodes.size() - 1) {
+                printf(", ");
+            }
+        }
+        printf(")");
         block->print();
     }
 };

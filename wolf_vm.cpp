@@ -24,6 +24,7 @@ InterpretResult run(const char* source) {
 
     vm.stringDeduplicator.printRefCounts();
 
+    vm.funcStackOffset = 0;
     vm.index = 0;
     InterpretResult result = vm.run();
 

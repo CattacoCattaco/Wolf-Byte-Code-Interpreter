@@ -255,7 +255,6 @@ struct Token {
                 // DO NOT ADD A BREAK. THIS IS INTENTIONAL
             }
             case TOKEN_IDENTIFIER: {
-                printf("Length: %d\n", length);
                 char* string = new char[length + 1];
                 for(int i = 0; i < length; i++) {
                     string[i] = start[i];

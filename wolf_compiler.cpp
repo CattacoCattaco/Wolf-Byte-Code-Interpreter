@@ -56,12 +56,18 @@ ASTNode* ternaryNode(Token opToken, ASTNode* operand1, ASTNode* operand2, ASTNod
     return new TernaryNode(opToken, &typeVoid, operand1, operand2, operand3);
 }
 
+ASTNode* callNode(Token opToken, ASTNode* callable, vector<ASTNode*> args) {
+    return new CallNode(opToken, &typeVoid, callable, args);
+}
+
 ASTNode* blockNode(Token colonToken, vector<ASTNode*> statements, uint8_t depth) {
     return new BlockNode(colonToken, &typeVoid, statements, depth);
 }
 
-ASTNode* funcNode(Token parenToken, ASTNode* returnTypeNode, ASTNode* nameNode, ASTNode* block) {
-    return new FuncNode(parenToken, &typeVoid, returnTypeNode, nameNode, block);
+ASTNode* funcNode(Token parenToken, ASTNode* returnTypeNode, vector<ASTNode*> paramTypeNodes,
+        vector<ASTNode*> paramNameNodes, ASTNode* nameNode, ASTNode* block) {
+    return new FuncNode(parenToken, &typeVoid, returnTypeNode, paramTypeNodes, paramNameNodes, nameNode,
+            block);
 }
 
 ASTNode* ifNode(Token ifToken, ASTNode* condition, ASTNode* trueBlock, ASTNode* falseBlock) {
@@ -349,14 +355,22 @@ static ASTNode* grouping() {
 static ASTNode* call(ASTNode* left) {
     Token parenToken = parser.previous;
 
-    consume(TOKEN_RIGHT_PAREN, "(Unclosed parentheses) Expected closing ')' after function arguments");
+    vector<ASTNode*> args = {};
 
-    if(left->nodeType != AST_UNARY) {
-        errorAt(&left->token, "Expected identifier before call\n");
-        return nullptr;
+    while(parser.current.type != TOKEN_RIGHT_PAREN) {
+        args.push_back(expression());
+
+        if(parser.current.type == TOKEN_COMMA) {
+            advance();
+        }
+        else {
+            break;
+        }
     }
 
-    return unaryNode(parenToken, left);
+    consume(TOKEN_RIGHT_PAREN, "(Unclosed parentheses) Expected closing ')' after function arguments");
+
+    return callNode(parenToken, left, args);
 }
 
 static ASTNode* unaryPrefix() {
@@ -747,11 +761,37 @@ static ASTNode* varOrFuncDeclaration(StringDeduplicator& stringDeduplicator, uin
 
         advance();
 
+        vector<ASTNode*> paramTypeNodes = {};
+        vector<ASTNode*> paramNameNodes = {};
+
+        while(parser.current.type != TOKEN_RIGHT_PAREN) {
+            ASTNode* paramTypeNode = type("Expected parameter type");
+
+            if(paramTypeNode == nullptr) {
+                return nullptr;
+            }
+
+            paramTypeNodes.push_back(paramTypeNode);
+
+            ASTNode* paramNameNode = identifierNode(parser.current);
+
+            consume(TOKEN_IDENTIFIER, "Expected parameter name");
+
+            paramNameNodes.push_back(paramNameNode);
+
+            if(parser.current.type == TOKEN_COMMA) {
+                advance();
+            }
+            else {
+                break;
+            }
+        }
+
         consume(TOKEN_RIGHT_PAREN, "Expected closing parenthases after function arguments");
 
         ASTNode* blockNode = block(stringDeduplicator, depth);
 
-        return funcNode(parenToken, typeNode, nameNode, blockNode);
+        return funcNode(parenToken, typeNode, paramTypeNodes, paramNameNodes, nameNode, blockNode);
     }
     else {
         ASTNode* initializerNode;
@@ -989,10 +1029,14 @@ static Type* typeCheckIdentifier(ASTNode* expression, StringDeduplicator& string
     if(type == &typeVoid) {
         for(int i = funcSignatures.size() - 1; i >= 0; i--) {
             if(funcSignatures[i]->nameBytes == identifierName.bytes) {
-                vector<Type*> paramTypes = {};
-                paramTypes.push_back(funcSignatures[i]->returnType);
+                vector<Type*> typeParamTypes = {};
+                typeParamTypes.push_back(funcSignatures[i]->returnType);
 
-                return createOrGetVariation(&typeCallable, paramTypes);
+                for(int j = 0; j < funcSignatures[i]->paramTypes.size(); j++) {
+                    typeParamTypes.push_back(funcSignatures[i]->paramTypes[j]);
+                }
+
+                return createOrGetVariation(&typeCallable, typeParamTypes);
             }
         }
     }
@@ -1163,14 +1207,6 @@ static Type* typeCheckUnary(ASTNode* expression, StringDeduplicator& stringDedup
         }
         case TOKEN_VAR_GET: {
             return insideType;
-        }
-        case TOKEN_LEFT_PAREN: {
-            if(!insideType->isInstanceOf(&typeCallable)) {
-                errorAt(&unary->token, "Unexpected type: Only callables can be called.");
-                return &typeError;
-            }
-
-            return insideType->typeParams[0];
         }
     }
 
@@ -1699,6 +1735,56 @@ static Type* typeCheckTernary(ASTNode* expression, StringDeduplicator& stringDed
     return &typeError;
 }
 
+static Type* typeCheckCall(ASTNode* expression, StringDeduplicator& stringDeduplicator,
+        vector<VarType>& varTypes, uint8_t depth, vector<Callable*>& funcSignatures, Type* funcType) {
+    CallNode* call = (CallNode*) expression;
+
+    Type* callableType = typeCheckStatement(call->callable, stringDeduplicator, varTypes, depth, 
+            funcSignatures, funcType);
+
+    if(!callableType->isInstanceOf(&typeCallable)) {
+        errorAt(&call->token, "Unexpected type: Only callables can be called.");
+        return &typeError;
+    }
+
+    vector<Type*> argTypes = {};
+
+    for(int i = 0; i < call->args.size(); i++) {
+        argTypes.push_back(typeCheckStatement(call->args[i], stringDeduplicator, varTypes, depth, 
+                funcSignatures, funcType));
+    }
+
+    if(argTypes.size() > callableType->typeParams.size() - 1) {
+        errorAt(&call->token, "Too many parameters in function call");
+        return &typeError;
+    }
+    else if(argTypes.size() < callableType->typeParams.size() - 1) {
+        errorAt(&call->token, "Too few parameters in function call");
+        return &typeError;
+    }
+
+    for(int i = 0; i < argTypes.size(); i++) {
+        Type* argType = argTypes[i];
+        Type* paramType = callableType->typeParams[i + 1];
+
+        if(!canConvertImplicit(getTypeTag(argType), getTypeTag(paramType))) {
+            char* errorMessage = new char[255]{'\0'};
+            strcat(errorMessage, "Can't convert argument of type ");
+            strcat(errorMessage, argType->name);
+            strcat(errorMessage, " to ");
+            strcat(errorMessage, paramType->name);
+
+            errorAt(&call->args[i]->token, errorMessage);
+
+            delete[] errorMessage;
+
+            return &typeError;
+        }
+    }
+
+    return callableType->typeParams[0];
+}
+
 static Type* typeCheckBlock(ASTNode* expression, StringDeduplicator& stringDeduplicator,
         vector<VarType>& varTypes, uint8_t depth, vector<Callable*>& funcSignatures, Type* funcType) {
     depth++;
@@ -1743,6 +1829,19 @@ static Type* typeCheckFunc(ASTNode* expression, StringDeduplicator& stringDedupl
         if(varTypes[i].depth == 0) {
             insideVarTypes.push_back(varTypes[i]);
         }
+    }
+
+    for(int i = 0; i < func->paramTypeNodes.size(); i++) {
+        char* nameString = func->paramNameNodes[i]->token.asString();
+        printf("Name: %s\n", nameString);
+
+        insideVarTypes.push_back({
+            createString(nameString, stringDeduplicator),
+            typeCheckType(func->paramTypeNodes[i]),
+            1
+        });
+
+        delete[] nameString;
     }
 
     typeCheckStatement(func->block, stringDeduplicator, insideVarTypes, depth, funcSignatures,
@@ -1898,6 +1997,11 @@ static Type* typeCheckStatement(ASTNode* expression, StringDeduplicator& stringD
         }
         case AST_TERNARY: {
             expression->returnType = typeCheckTernary(expression, stringDeduplicator,
+                    varTypes, depth, funcSignatures, funcType);
+            return expression->returnType;
+        }
+        case AST_CALL: {
+            expression->returnType = typeCheckCall(expression, stringDeduplicator,
                     varTypes, depth, funcSignatures, funcType);
             return expression->returnType;
         }
@@ -2134,10 +2238,6 @@ static void compileUnary(ASTNode* expression, StringDeduplicator& stringDeduplic
                 emitByte(OP_GET_STRING, unary->token.line);
             }
             
-            return;
-        }
-        case TOKEN_LEFT_PAREN: {
-            emitByte(OP_CALL, unary->token.line);
             return;
         }
     }
@@ -2431,6 +2531,34 @@ static void compileTernary(ASTNode* expression, StringDeduplicator& stringDedupl
     }
 }
 
+static void compileCall(ASTNode* expression, StringDeduplicator& stringDeduplicator,
+        vector<VarType>& varTypes, uint8_t depth, uint32_t innerLoopStart, uint8_t innerLoopDepth,
+        vector<uint32_t>& breakAddresses, vector<Callable*>& funcSignatures, bool inFunc) {
+    CallNode* call = (CallNode*) expression;
+
+    Type* callableType = call->callable->returnType;
+
+    for(int i = 0; i < call->args.size(); i++) {
+        int64_t typeAndDepth = 1 << 8;
+        typeAndDepth |= static_cast<int64_t>(getTypeTag(callableType->typeParams[i + 1]));
+
+        Value nameString = createString("functionParameter", stringDeduplicator);
+
+        emitConstant(Value(typeAndDepth), call->token.line);
+        emitConstant(nameString, call->token.line);
+        emitByte(OP_REREFERENCE_STRING, call->token.line);
+        compileStatement(call->args[i], stringDeduplicator, varTypes, depth,
+                innerLoopStart, innerLoopDepth, breakAddresses, funcSignatures, inFunc);
+    }
+    
+    emitConstant(Value(static_cast<int64_t>(call->args.size())), call->token.line);
+
+    compileStatement(call->callable, stringDeduplicator, varTypes, depth, innerLoopStart, innerLoopDepth,
+            breakAddresses, funcSignatures, inFunc);
+    
+    emitByte(OP_CALL, call->token.line);
+}
+
 static void compileBlock(ASTNode* expression, StringDeduplicator& stringDeduplicator,
         vector<VarType>& varTypes, uint8_t depth, uint32_t innerLoopStart, uint8_t innerLoopDepth,
         vector<uint32_t>& breakAddresses, vector<Callable*>& funcSignatures, bool inFunc) {
@@ -2466,6 +2594,8 @@ static void compileFunc(ASTNode* expression, StringDeduplicator& stringDeduplica
 
     Value funcName = getString(func->nameNode->token.asString(), stringDeduplicator);
 
+    printf("Found func name\n");
+
     Callable* funcSignature;
 
     for(int i = 0; i < funcSignatures.size(); i++) {
@@ -2473,9 +2603,12 @@ static void compileFunc(ASTNode* expression, StringDeduplicator& stringDeduplica
 
         if(funcSignature->nameBytes == funcName.bytes) {
             currentChunk = funcSignature->chunk;
+            printf("Found match\n");
             break;
         }
     }
+
+    printf("Found func signature\n");
 
     depth = 1;
 
@@ -2488,6 +2621,14 @@ static void compileFunc(ASTNode* expression, StringDeduplicator& stringDeduplica
         else {
             break;
         }
+    }
+
+    for(int i = 0; i < func->paramTypeNodes.size(); i++) {
+        insideVarTypes.push_back({
+            getString(func->paramNameNodes[i]->token.asString(), stringDeduplicator),
+            typeCheckType(func->paramTypeNodes[i]),
+            1
+        });
     }
 
     vector<uint32_t> newBreakAddresses = {};
@@ -2869,6 +3010,13 @@ static void compileStatement(ASTNode* expression, StringDeduplicator& stringDedu
             delete (TernaryNode*) expression;
             return;
         }
+        case AST_CALL: {
+            compileCall(expression, stringDeduplicator, varTypes, depth, innerLoopStart,
+                    innerLoopDepth, breakAddresses, funcSignatures, inFunc);
+            printf("Deleting call\n");
+            delete (CallNode*) expression;
+            return;
+        }
         case AST_BLOCK: {
             compileBlock(expression, stringDeduplicator, varTypes, depth, innerLoopStart,
                     innerLoopDepth, breakAddresses, funcSignatures, inFunc);
@@ -2937,8 +3085,15 @@ bool compile(const char* source, Chunk* chunk, StringDeduplicator& stringDedupli
         if(statementsList[i]->nodeType == AST_FUNC) {
             FuncNode* func = (FuncNode*) statementsList[i];
 
+            vector<Type*> paramTypes = {};
+
+            for(int i = 0; i < func->paramTypeNodes.size(); i++) {
+                paramTypes.push_back(typeCheckType(func->paramTypeNodes[i]));
+            }
+
             Callable* funcSignature = new Callable(
                 typeCheckType(func->returnTypeNode),
+                paramTypes,
                 new Chunk(),
                 getString(func->nameNode->token.asString(), stringDeduplicator).bytes
             );

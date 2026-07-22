@@ -27,11 +27,13 @@ struct Type;
 
 struct Callable {
     Type* returnType;
+    vector<Type*> paramTypes;
     Chunk* chunk;
     uint8_t* nameBytes;
 
-    Callable(Type* newReturnType, Chunk* newChunk, uint8_t* newNameBytes) {
+    Callable(Type* newReturnType, vector<Type*> newParamTypes, Chunk* newChunk, uint8_t* newNameBytes) {
         returnType = newReturnType;
+        paramTypes = newParamTypes;
         chunk = newChunk;
         nameBytes = newNameBytes;
     }

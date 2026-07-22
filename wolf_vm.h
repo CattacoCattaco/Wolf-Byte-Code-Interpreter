@@ -1801,9 +1801,12 @@ struct VM {
                     Chunk* oldChunk = chunk;
                     uint32_t oldFuncStackOffset = funcStackOffset;
 
+                    int64_t paramCount = getInt(stack.back());
+                    stack.pop_back();
+
                     chunk = callable->chunk;
                     index = 0;
-                    funcStackOffset = stack.size();
+                    funcStackOffset = stack.size() - 3 * paramCount;
 
                     run();
 
@@ -1819,7 +1822,7 @@ struct VM {
                     uint8_t depth = readByte();
 
                     printf("Deleting local vars:\n");
-                    while(currentVarHasDepth(stackSize, depth) && stack.size() > funcStackOffset) {
+                    while(currentVarHasDepth(stackSize, depth) && stack.size() >= funcStackOffset) {
                         Value value = stack[stackSize - 1];
                         Value identifier = stack[stackSize - 2];
                         uint8_t typeTag = getCurrentVarTypeTag(stackSize);
