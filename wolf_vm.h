@@ -51,6 +51,67 @@ struct VM {
         return varTypeAndDepth ^ (varTypeAndDepth >> 8 << 8);
     }
 
+    void endBlock(uint8_t depth) {
+        int stackSize = stack.size();
+
+        printf("Deleting local vars:\n");
+        while(currentVarHasDepth(stackSize, depth) && stack.size() > funcStackOffset) {
+            Value value = stack[stackSize - 1];
+            Value identifier = stack[stackSize - 2];
+            uint8_t typeTag = getCurrentVarTypeTag(stackSize);
+
+            stack.pop_back();
+            stack.pop_back();
+            stack.pop_back();
+            stackSize -= 3;
+
+            char* name = getString(identifier);
+            Type* type = getTagType(typeTag);
+
+            printf("%s (%s): ", getString(identifier), type->name);
+            switch(typeTag) {
+                case TAG_BOOL: {
+                    printBool(value);
+                    break;
+                }
+                case TAG_STRING: {
+                    char* string = getString(value);
+                    printf("\"%s\"", string);
+                    delete[] string;
+                    break;
+                }
+                case TAG_CHAR: {
+                    printChar(value);
+                    break;
+                }
+                case TAG_INT: {
+                    printInt(value);
+                    break;
+                }
+                case TAG_FLOAT: {
+                    printFloat(value);
+                    break;
+                }
+            }
+            printf("\n");
+
+            if(type == &typeString) {
+                stringDeduplicator.removeReference(value, 0);
+            }
+            else if(type == &typeAny && value.bytes[0] == TAG_STRING) {
+                stringDeduplicator.removeReference(detagValue(value), 0);
+                delete[] value.bytes;
+            }
+            else if(!type->inPlace) {
+                delete[] value.bytes;
+            }
+
+            stringDeduplicator.removeReference(identifier, 0);
+            delete[] name;
+        }
+        printf("\n");
+    }
+
     InterpretResult run() {
         while(true) {
             #ifdef DEBUG_TRACE_EXECUTION
@@ -68,6 +129,30 @@ struct VM {
             uint8_t instruction;
             switch (instruction = readByte()) {
                 case OP_RETURN: {
+                    uint8_t depth = readByte();
+
+                    for(uint8_t i = depth; i > 0; i--) {
+                        endBlock(i);
+                    }
+                    
+                    return INTERPRET_OK;
+                }
+                case OP_RETURN_VALUE: {
+                    uint8_t depth = readByte();
+                    
+                    if(depth == 0) {
+                        return INTERPRET_OK;
+                    }
+                    
+                    Value returnValue = stack.back();
+                    stack.pop_back();
+
+                    for(uint8_t i = depth; i > 0; i--) {
+                        endBlock(i);
+                    }
+
+                    stack.push_back(returnValue);
+                    
                     return INTERPRET_OK;
                 }
                 case OP_CONSTANT: {
@@ -1817,66 +1902,9 @@ struct VM {
                     break;
                 }
                 case OP_END_BLOCK: {
-                    int stackSize = stack.size();
-
                     uint8_t depth = readByte();
 
-                    printf("Deleting local vars:\n");
-                    while(currentVarHasDepth(stackSize, depth) && stack.size() >= funcStackOffset) {
-                        Value value = stack[stackSize - 1];
-                        Value identifier = stack[stackSize - 2];
-                        uint8_t typeTag = getCurrentVarTypeTag(stackSize);
-
-                        stack.pop_back();
-                        stack.pop_back();
-                        stack.pop_back();
-                        stackSize -= 3;
-
-                        char* name = getString(identifier);
-                        Type* type = getTagType(typeTag);
-
-                        printf("%s (%s): ", getString(identifier), type->name);
-                        switch(typeTag) {
-                            case TAG_BOOL: {
-                                printBool(value);
-                                break;
-                            }
-                            case TAG_STRING: {
-                                char* string = getString(value);
-                                printf("\"%s\"", string);
-                                delete[] string;
-                                break;
-                            }
-                            case TAG_CHAR: {
-                                printChar(value);
-                                break;
-                            }
-                            case TAG_INT: {
-                                printInt(value);
-                                break;
-                            }
-                            case TAG_FLOAT: {
-                                printFloat(value);
-                                break;
-                            }
-                        }
-                        printf("\n");
-
-                        if(type == &typeString) {
-                            stringDeduplicator.removeReference(value, 0);
-                        }
-                        else if(type == &typeAny && value.bytes[0] == TAG_STRING) {
-                            stringDeduplicator.removeReference(detagValue(value), 0);
-                            delete[] value.bytes;
-                        }
-                        else if(!type->inPlace) {
-                            delete[] value.bytes;
-                        }
-
-                        stringDeduplicator.removeReference(identifier, 0);
-                        delete[] name;
-                    }
-                    printf("\n");
+                    endBlock(depth);
 
                     break;
                 }

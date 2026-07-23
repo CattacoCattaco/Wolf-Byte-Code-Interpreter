@@ -202,7 +202,9 @@ int disassembleInstruction(Chunk* chunk, int offset) {
 		case OP_TAG:
 			return singleTagInstruction("OP_TAG", chunk, offset);
 		case OP_RETURN:
-			return simpleInstruction("OP_RETURN", offset);
+			return endBlockInstruction("OP_RETURN", chunk, offset);
+		case OP_RETURN_VALUE:
+			return endBlockInstruction("OP_RETURN_VALUE", chunk, offset);
 		default:
 			printf("Unknown opcode %d\n", instruction);
 			return offset + 1;

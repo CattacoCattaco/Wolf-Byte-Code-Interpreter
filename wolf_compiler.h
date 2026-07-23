@@ -15,6 +15,7 @@ typedef enum {
     AST_IDENTIFIER,
     AST_TYPE,
     AST_STATEMENT_TOKEN,
+    AST_RETURN,
     AST_UNARY,
     AST_BINARY,
     AST_TERNARY,
@@ -80,6 +81,33 @@ struct TypeNode: ASTNode {
 
     void print() {
         printf(token.asString());
+    }
+};
+
+struct ReturnNode: ASTNode {
+    ASTNode* returnValue;
+
+    ReturnNode(Token newToken, Type* newReturnType, ASTNode* newReturnValue) {
+        nodeType = AST_RETURN;
+        token = newToken;
+        returnType = newReturnType;
+        returnValue = newReturnValue;
+    }
+
+    ASTNode* duplicate() {
+        return new ReturnNode(
+            token,
+            returnType,
+            returnValue->duplicate()
+        );
+    }
+
+    void print() {
+        printf("return");
+        if(returnValue != nullptr) {
+            printf(" ");
+            returnValue->print();
+        }
     }
 };
 

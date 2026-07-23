@@ -215,6 +215,6 @@ int fib(int a):
     
     return fib(a - 1) + fib(a - 2)
 
-print(fib(1))
+print(fib(5))
 
 print(x)

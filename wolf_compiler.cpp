@@ -44,6 +44,10 @@ ASTNode* statementTokenNode(Token statementToken) {
     return new TokenNode(AST_STATEMENT_TOKEN, statementToken, &typeVoid);
 }
 
+ASTNode* returnNode(Token opToken, ASTNode* returnValue) {
+    return new ReturnNode(opToken, &typeVoid, returnValue);
+}
+
 ASTNode* unaryNode(Token opToken, ASTNode* operand) {
     return new UnaryNode(opToken, &typeVoid, operand);
 }
@@ -186,6 +190,7 @@ static void consume(TokenType type, const char* errorMessage) {
 
 static void emitReturn() {
     currentChunk->writeByte(OP_RETURN, parser.previous.line);
+    currentChunk->writeByte(0, parser.previous.line);
 }
 
 static void emitByte(uint8_t byte, int line) {
@@ -647,10 +652,10 @@ static ASTNode* statement() {
             Token returnToken = parser.previous;
 
             if(parser.current.type == TOKEN_NEW_LINE) {
-                return statementTokenNode(returnToken);
+                return returnNode(returnToken, nullptr);
             }
             else {
-                return unaryNode(returnToken, expression());
+                return returnNode(returnToken, expression());
             }
         }
         default: {
@@ -1102,15 +1107,41 @@ static Type* typeCheckType(ASTNode* expression) {
 }
 
 static Type* typeCheckStatementToken(ASTNode* expression, Type* funcType) {
-    if(expression->token.type == TOKEN_RETURN && funcType != &typeVoid) {
-        if(funcType == &typeError) {
-            errorAt(&expression->token, "Cannot return outside of function");
-        }
-        else {
-            errorAt(&expression->token, "Cannot return void in non-void function");
-        }
+    return &typeVoid;
+}
 
-        return &typeError;
+static Type* typeCheckReturn(ASTNode* expression, StringDeduplicator& stringDeduplicator,
+        vector<VarType>& varTypes, uint8_t depth, vector<Callable*>& funcSignatures, Type* funcType) {
+    ReturnNode* returnNode = (ReturnNode*) expression;
+
+    if(returnNode->returnValue == nullptr) {
+        if(funcType != &typeVoid) {
+            if(funcType == &typeError) {
+                errorAt(&expression->token, "Cannot return outside of function");
+            }
+            else {
+                errorAt(&expression->token, "Cannot return void in non-void function");
+            }
+
+            return &typeError;
+        }
+    }
+    else {
+        Type* returnType = typeCheckStatement(returnNode->returnValue, stringDeduplicator, varTypes,
+                depth, funcSignatures, funcType);
+        
+        if(returnType == &typeError) return returnType;
+        
+        if(!returnType->couldBeInstanceOf(funcType)) {
+            if(funcType == &typeError) {
+                errorAt(&expression->token, "Cannot return outside of function");
+            }
+            else {
+                errorAt(&expression->token, "Cannot return value of different type from function");
+            }
+
+            return &typeError;
+        }
     }
 
     return &typeVoid;
@@ -1186,20 +1217,6 @@ static Type* typeCheckUnary(ASTNode* expression, StringDeduplicator& stringDedup
             }
 
             printf("Returning type void\n");
-            return &typeVoid;
-        }
-        case TOKEN_RETURN: {
-            if(!insideType->couldBeInstanceOf(funcType)) {
-                if(funcType == &typeError) {
-                    errorAt(&expression->token, "Cannot return outside of function");
-                }
-                else {
-                    errorAt(&expression->token, "Cannot return value of different type from function");
-                }
-
-                return &typeError;
-            }
-
             return &typeVoid;
         }
         case TOKEN_POP: {
@@ -1985,6 +2002,11 @@ static Type* typeCheckStatement(ASTNode* expression, StringDeduplicator& stringD
             expression->returnType = typeCheckStatementToken(expression, funcType);
             return expression->returnType;
         }
+        case AST_RETURN: {
+            expression->returnType = typeCheckReturn(expression, stringDeduplicator,
+                    varTypes, depth, funcSignatures, funcType);
+            return expression->returnType;
+        }
         case AST_UNARY: {
             expression->returnType = typeCheckUnary(expression, stringDeduplicator,
                     varTypes, depth, funcSignatures, funcType);
@@ -2168,11 +2190,24 @@ static void compileStatementToken(ASTNode* expression, StringDeduplicator& strin
             emitByte(0, expression->token.line);
             break;
         }
-        case TOKEN_RETURN: {
-            emitByte(OP_RETURN, expression->token.line);
-            break;
-        }
     }
+}
+
+static void compileReturn(ASTNode* expression, StringDeduplicator& stringDeduplicator,
+        vector<VarType>& varTypes, uint8_t depth, uint32_t innerLoopStart, uint8_t innerLoopDepth,
+        vector<uint32_t>& breakAddresses, vector<Callable*>& funcSignatures, bool inFunc) {
+    ReturnNode* returnNode = (ReturnNode*) expression;
+
+    if(returnNode->returnValue != nullptr) {
+        compileStatement(returnNode->returnValue, stringDeduplicator, varTypes, depth, innerLoopStart,
+                innerLoopDepth, breakAddresses, funcSignatures, inFunc);
+        emitByte(OP_RETURN_VALUE, expression->token.line);
+    }
+    else {
+        emitByte(OP_RETURN, expression->token.line);
+    }
+
+    emitByte(depth, expression->token.line);
 }
 
 static void compileUnary(ASTNode* expression, StringDeduplicator& stringDeduplicator,
@@ -2216,10 +2251,6 @@ static void compileUnary(ASTNode* expression, StringDeduplicator& stringDeduplic
         }
         case TOKEN_PRINT: {
             emitByte(OP_PRINT, unary->token.line);
-            return;
-        }
-        case TOKEN_RETURN: {
-            emitByte(OP_RETURN, unary->token.line);
             return;
         }
         case TOKEN_POP: {
@@ -2610,7 +2641,7 @@ static void compileFunc(ASTNode* expression, StringDeduplicator& stringDeduplica
 
     printf("Found func signature\n");
 
-    depth = 1;
+    depth = 0;
 
     vector<VarType> insideVarTypes = {};
 
@@ -2643,25 +2674,27 @@ static void compileFunc(ASTNode* expression, StringDeduplicator& stringDeduplica
         }
         case TAG_BOOL: {
             emitConstant(newBoolValue(false), func->token.line);
-            emitByte(OP_RETURN, func->token.line);
+            emitByte(OP_RETURN_VALUE, func->token.line);
             break;
         }
         case TAG_CHAR: {
             emitConstant(newCharValue(0), func->token.line);
-            emitByte(OP_RETURN, func->token.line);
+            emitByte(OP_RETURN_VALUE, func->token.line);
             break;
         }
         case TAG_INT: {
             emitConstant(newIntValue(0), func->token.line);
-            emitByte(OP_RETURN, func->token.line);
+            emitByte(OP_RETURN_VALUE, func->token.line);
             break;
         }
         case TAG_FLOAT: {
             emitConstant(newFloatValue(0.0f), func->token.line);
-            emitByte(OP_RETURN, func->token.line);
+            emitByte(OP_RETURN_VALUE, func->token.line);
             break;
         }
     }
+
+    emitByte(0, func->token.line);
 
     currentChunk = oldChunk;
 }
@@ -2986,6 +3019,14 @@ static void compileStatement(ASTNode* expression, StringDeduplicator& stringDedu
             compileStatementToken(expression, stringDeduplicator, varTypes, depth, innerLoopStart,
                     innerLoopDepth, breakAddresses);
             break;
+        }
+        case AST_RETURN: {
+            printf("Compiling return\n");
+            compileReturn(expression, stringDeduplicator, varTypes, depth, innerLoopStart,
+                    innerLoopDepth, breakAddresses, funcSignatures, inFunc);
+            printf("Deleting return\n");
+            delete (ReturnNode*) expression;
+            return;
         }
         case AST_UNARY: {
             printf("Compiling unary\n");

@@ -66,6 +66,7 @@ typedef enum {
     OP_DETAG_AS,
     OP_TAG,
     OP_RETURN,
+    OP_RETURN_VALUE,
 } OpCode;
 
 struct LineNumber {
