@@ -53,6 +53,7 @@ typedef enum {
     OP_GREATER_TAGGED,
     OP_REREFERENCE_STRING,
     OP_PRINT,
+    OP_DUPLICATE,
     OP_POP,
     OP_SET,
     OP_ADD_FUNC_STACK_OFFSET,

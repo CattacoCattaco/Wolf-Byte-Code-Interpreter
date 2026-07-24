@@ -19,6 +19,7 @@ typedef enum {
     AST_UNARY,
     AST_BINARY,
     AST_TERNARY,
+    AST_SHORT_CIRCUIT,
     AST_CALL,
     AST_BLOCK,
     AST_FUNC,
@@ -160,20 +161,13 @@ struct BinaryNode: ASTNode {
     }
 
     void print() {
-        if(token.type == TOKEN_IF) {
-            printf("if ");
-            left->print();
-            right->print();
-        }
-        else {
-            printf("(");
-            left->print();
-            printf(" ");
-            printf(token.asString());
-            printf(" ");
-            right->print();
-            printf(")");
-        }
+        printf("(");
+        left->print();
+        printf(" ");
+        printf(token.asString());
+        printf(" ");
+        right->print();
+        printf(")");
     }
 };
 
@@ -215,6 +209,38 @@ struct TernaryNode: ASTNode {
                 break;
             }
         }
+    }
+};
+
+struct ShortCircuitNode: ASTNode {
+    ASTNode* left;
+    ASTNode* right;
+
+    ShortCircuitNode(Token newToken, Type* newReturnType, ASTNode* newLeft, ASTNode* newRight) {
+        nodeType = AST_SHORT_CIRCUIT;
+        token = newToken;
+        returnType = newReturnType;
+        left = newLeft;
+        right = newRight;
+    }
+
+    ASTNode* duplicate() {
+        return new ShortCircuitNode(
+            token,
+            returnType,
+            left->duplicate(),
+            right->duplicate()
+        );
+    }
+
+    void print() {
+        printf("(");
+        left->print();
+        printf(" ");
+        printf(token.asString());
+        printf(" ");
+        right->print();
+        printf(")");
     }
 };
 

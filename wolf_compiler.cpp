@@ -60,6 +60,10 @@ ASTNode* ternaryNode(Token opToken, ASTNode* operand1, ASTNode* operand2, ASTNod
     return new TernaryNode(opToken, &typeVoid, operand1, operand2, operand3);
 }
 
+ASTNode* shortCircuitNode(Token opToken, ASTNode* left, ASTNode* right) {
+    return new ShortCircuitNode(opToken, &typeVoid, left, right);
+}
+
 ASTNode* callNode(Token opToken, ASTNode* callable, vector<ASTNode*> args) {
     return new CallNode(opToken, &typeVoid, callable, args);
 }
@@ -498,19 +502,11 @@ static ASTNode* binary(ASTNode* left) {
 static ASTNode* shortCircuit(ASTNode* left) {
     Token opToken = parser.previous;
 
-    ASTNode* condition = left->duplicate();
-
-    if(opToken.type == TOKEN_AND) {
-        Token notToken = opToken;
-        notToken.type = TOKEN_NOT;
-        condition = unaryNode(notToken, condition);
-    }
-
     ParseRule* rule = getRule(opToken.type);
 
     ASTNode* right = parsePrecedence((Precedence)(rule->precedence + 1));
 
-    return ifNode(opToken, condition, left, right);
+    return shortCircuitNode(opToken, left, right);
 }
 
 static ASTNode* ternary(ASTNode* trueResult) {
@@ -1752,6 +1748,40 @@ static Type* typeCheckTernary(ASTNode* expression, StringDeduplicator& stringDed
     return &typeError;
 }
 
+static Type* typeCheckShortCircuit(ASTNode* expression, StringDeduplicator& stringDeduplicator,
+        vector<VarType>& varTypes, uint8_t depth, vector<Callable*>& funcSignatures, Type* funcType) {
+    ShortCircuitNode* shortCircuit = (ShortCircuitNode*) expression;
+
+    Type* leftType = typeCheckStatement(shortCircuit->left, stringDeduplicator, varTypes, depth,
+            funcSignatures, funcType);
+    Type* rightType = typeCheckStatement(shortCircuit->right, stringDeduplicator, varTypes, depth,
+            funcSignatures, funcType);
+    
+    if (leftType == &typeError) return leftType;
+    if (rightType == &typeError) return rightType;
+
+    Type* returnType = leftType->lca(rightType);
+
+    if(leftType != returnType) {
+        Token fakeAs = Token();
+        fakeAs.type = TOKEN_AS;
+        fakeAs.line = shortCircuit->left->token.line;
+        shortCircuit->left = binaryNode(fakeAs, shortCircuit->left, 
+                typeNode(returnType, fakeAs));
+        shortCircuit->left->returnType = returnType;
+    }
+    if(rightType != returnType) {
+        Token fakeAs = Token();
+        fakeAs.type = TOKEN_AS;
+        fakeAs.line = shortCircuit->right->token.line;
+        shortCircuit->right = binaryNode(fakeAs, shortCircuit->right, 
+                typeNode(returnType, fakeAs));
+        shortCircuit->right->returnType = returnType;
+    }
+
+    return returnType;
+}
+
 static Type* typeCheckCall(ASTNode* expression, StringDeduplicator& stringDeduplicator,
         vector<VarType>& varTypes, uint8_t depth, vector<Callable*>& funcSignatures, Type* funcType) {
     CallNode* call = (CallNode*) expression;
@@ -2019,6 +2049,11 @@ static Type* typeCheckStatement(ASTNode* expression, StringDeduplicator& stringD
         }
         case AST_TERNARY: {
             expression->returnType = typeCheckTernary(expression, stringDeduplicator,
+                    varTypes, depth, funcSignatures, funcType);
+            return expression->returnType;
+        }
+        case AST_SHORT_CIRCUIT: {
+            expression->returnType = typeCheckShortCircuit(expression, stringDeduplicator,
                     varTypes, depth, funcSignatures, funcType);
             return expression->returnType;
         }
@@ -2562,6 +2597,81 @@ static void compileTernary(ASTNode* expression, StringDeduplicator& stringDedupl
     }
 }
 
+static void compileShortCircuit(ASTNode* expression, StringDeduplicator& stringDeduplicator,
+        vector<VarType>& varTypes, uint8_t depth, uint32_t innerLoopStart, uint8_t innerLoopDepth,
+        vector<uint32_t>& breakAddresses, vector<Callable*>& funcSignatures, bool inFunc) {
+    ShortCircuitNode* shortCircuit = (ShortCircuitNode*) expression;
+
+    Type* returnType = shortCircuit->returnType;
+    Type* leftType = shortCircuit->left->returnType;
+    bool isAnd = shortCircuit->token.type == TOKEN_AND;
+
+    compileStatement(shortCircuit->left, stringDeduplicator, varTypes, depth, innerLoopStart,
+            innerLoopDepth, breakAddresses, funcSignatures, inFunc);
+    
+    emitByte(OP_DUPLICATE, shortCircuit->token.line);
+
+    if(leftType != &typeBool) {
+        if(leftType == &typeAny || leftType == &typeNumber) {
+            emitByte(OP_DETAG_AS, shortCircuit->token.line);
+            emitByte(TAG_BOOL, shortCircuit->token.line);
+        }
+        else {
+            emitByte(OP_CONVERT_STATIC, shortCircuit->token.line);
+            emitByte(getTypeTag(leftType), shortCircuit->token.line);
+            emitByte(TAG_BOOL, shortCircuit->token.line);
+        }
+    }
+
+    uint32_t shortCircuitAddressStart;
+
+    emitByte(OP_GOTO_COND, shortCircuit->token.line);
+    if(isAnd) {
+        uint32_t trueBlockStart = currentChunk->code.size() + 8;
+        vector<uint8_t> trueBlockStartBytes = getIntBytes(trueBlockStart, 4);
+
+        shortCircuitAddressStart = trueBlockStart - 4;
+
+        emitByte(trueBlockStartBytes[0], shortCircuit->token.line);
+        emitByte(trueBlockStartBytes[1], shortCircuit->token.line);
+        emitByte(trueBlockStartBytes[2], shortCircuit->token.line);
+        emitByte(trueBlockStartBytes[3], shortCircuit->token.line);
+
+        emitByte(0, shortCircuit->token.line);
+        emitByte(0, shortCircuit->token.line);
+        emitByte(0, shortCircuit->token.line);
+        emitByte(0, shortCircuit->token.line);
+    }
+    else {
+        uint32_t falseBlockStart = currentChunk->code.size() + 8;
+        vector<uint8_t> falseBlockStartBytes = getIntBytes(falseBlockStart, 4);
+        
+        shortCircuitAddressStart = falseBlockStart - 8;
+
+        emitByte(0, shortCircuit->token.line);
+        emitByte(0, shortCircuit->token.line);
+        emitByte(0, shortCircuit->token.line);
+        emitByte(0, shortCircuit->token.line);
+
+        emitByte(falseBlockStartBytes[0], shortCircuit->token.line);
+        emitByte(falseBlockStartBytes[1], shortCircuit->token.line);
+        emitByte(falseBlockStartBytes[2], shortCircuit->token.line);
+        emitByte(falseBlockStartBytes[3], shortCircuit->token.line);
+    }
+
+    emitByte(OP_POP, shortCircuit->token.line);
+    compileStatement(shortCircuit->right, stringDeduplicator, varTypes, depth, innerLoopStart,
+            innerLoopDepth, breakAddresses, funcSignatures, inFunc);
+    
+    uint32_t shortCircuitAddress = currentChunk->code.size();
+    vector<uint8_t> shortCircuitAddressBytes = getIntBytes(shortCircuitAddress, 4);
+
+    currentChunk->code[shortCircuitAddressStart] = shortCircuitAddressBytes[0];
+    currentChunk->code[shortCircuitAddressStart + 1] = shortCircuitAddressBytes[1];
+    currentChunk->code[shortCircuitAddressStart + 2] = shortCircuitAddressBytes[2];
+    currentChunk->code[shortCircuitAddressStart + 3] = shortCircuitAddressBytes[3];
+}
+
 static void compileCall(ASTNode* expression, StringDeduplicator& stringDeduplicator,
         vector<VarType>& varTypes, uint8_t depth, uint32_t innerLoopStart, uint8_t innerLoopDepth,
         vector<uint32_t>& breakAddresses, vector<Callable*>& funcSignatures, bool inFunc) {
@@ -3049,6 +3159,14 @@ static void compileStatement(ASTNode* expression, StringDeduplicator& stringDedu
                     innerLoopDepth, breakAddresses, funcSignatures, inFunc);
             printf("Deleting ternary\n");
             delete (TernaryNode*) expression;
+            return;
+        }
+        case AST_SHORT_CIRCUIT: {
+            compileShortCircuit(expression, stringDeduplicator, varTypes, depth, innerLoopStart,
+                    innerLoopDepth, breakAddresses, funcSignatures, inFunc);
+            printf("Deleting short circuit\n");
+            printf("Node type: %d\n", expression->nodeType);
+            delete (ShortCircuitNode*) expression;
             return;
         }
         case AST_CALL: {

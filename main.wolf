@@ -1,73 +1,73 @@
 
-print("Hello World!" + "\nHello Joe!")
+# print("Hello World!" + "\nHello Joe!")
 
-print(((1 + 2 * 5 - (9 / (6 >> 1)) ** (6 & 10 | 5 ^ (2 << 1))) * (2.0 if true and (not false or (true xor not true)) else 5)) + ((-~(1 if true else 2.0) ** 3 * 2 - 4 + 3) & 37 ^ 3 | (7 >> 2 << 6)))
+# print(((1 + 2 * 5 - (9 / (6 >> 1)) ** (6 & 10 | 5 ^ (2 << 1))) * (2.0 if true and (not false or (true xor not true)) else 5)) + ((-~(1 if true else 2.0) ** 3 * 2 - 4 + 3) & 37 ^ 3 | (7 >> 2 << 6)))
 
-print(1.5 * 2.3)
+# print(1.5 * 2.3)
 
-print(0)
+# print(0)
 
-print(-1)
+# print(-1)
 
-print(-2.5)
+# print(-2.5)
 
-5 + 3
+# 5 + 3
 
-print(x)
-print(y)
+# print(x)
+# print(y)
 
-y += x *= 7
+# y += x *= 7
 
-print(x)
-print(y)
+# print(x)
+# print(y)
 
-x **= 2
-y /= 3.5
+# x **= 2
+# y /= 3.5
 
-print(x)
-print(y)
+# print(x)
+# print(y)
 
-x -= 5
+# x -= 5
 
-print(x)
+# print(x)
 
-x >>= 2
+# x >>= 2
 
-print(x)
+# print(x)
 
-x ^= 1
+# x ^= 1
 
-print(x)
+# print(x)
 
-x >>= 4
+# x >>= 4
 
-print(x)
+# print(x)
 
-x &= 25
+# x &= 25
 
-print(x)
+# print(x)
 
-x |= 3
+# x |= 3
 
-print(x)
+# print(x)
 
-print(b)
+# print(b)
 
-b &&= true
+# b &&= true
 
-print(b)
+# print(b)
 
-b ||= 1 + 2
+# b ||= 1 + 2
 
-print(b)
+# print(b)
 
-b ^^= false
+# b ^^= false
 
-print(b)
+# print(b)
 
-print(bob == "Joe")
+# print(bob == "Joe")
 
-print(bob == "Bob")
+# print(bob == "Bob")
 
 int x = 5
 
@@ -77,89 +77,89 @@ bool b
 
 string bob = "Bob"
 
-if true:
-    float x = 2.7
+# if true:
+    # float x = 2.7
 
-    x += 3
+    # x += 3
 
-    print(x)
+    # print(x)
 
-    if true:
-        bool x = true
+    # if true:
+        # bool x = true
 
-        print(x)
+        # print(x)
 
-        string x = bob
+        # string x = bob
 
-        print(x)
-    end
+        # print(x)
+    # end
     
-    x *= 2
+    # x *= 2
 
-    print(x)
-end
+    # print(x)
+# end
 
-if true: print("Hi")
+# if true: print("Hi")
 
-if x < 18: print("x is less than 18")
-elif x == 18: print("x is exactly equal to 18")
-else: print("x is greater than 18")
+# if x < 18: print("x is less than 18")
+# elif x == 18: print("x is exactly equal to 18")
+# else: print("x is greater than 18")
 
-if 1 < 5:
-    int i = 0
+# if 1 < 5:
+    # int i = 0
 
-    while i < 5:
-        print(i)
+    # while i < 5:
+        # print(i)
 
-        i++
-    end
+        # i++
+    # end
 
-    while i >= 0:
-        print(i)
+    # while i >= 0:
+        # print(i)
 
-        i--
-    end
-end
+        # i--
+    # end
+# end
 
-int n = 0
+# int n = 0
 
-while n < 4:
-    int x = 2
+# while n < 4:
+    # int x = 2
 
-    print(x)
+    # print(x)
 
-    n++
+    # n++
 
-    if n > 3:
-        int y = n
-        continue
+    # if n > 3:
+        # int y = n
+        # continue
     
-    print("Hi")
+    # print("Hi")
     
-    print(n)
-end
+    # print(n)
+# end
 
-n = 0
+# n = 0
 
-while true:
-    n++
+# while true:
+    # n++
 
-    if n > 3:
-        int y = n
-        break
+    # if n > 3:
+        # int y = n
+        # break
     
-    print("Hi")
+    # print("Hi")
     
-    print(n)
-end
+    # print(n)
+# end
 
-for int i in range(5):
-    print(i)
-end
+# for int i in range(5):
+    # print(i)
+# end
 
-for int i in range(1, 6, 2):
-    print(i)
-end
+# for int i in range(1, 6, 2):
+    # print(i)
+# end
 
 bool sayHello = true
 
@@ -216,5 +216,12 @@ int fib(int a):
     return fib(a - 1) + fib(a - 2)
 
 print(fib(5))
+
+int consequencesVar = 0
+
+int funcWithConsequences():
+    return consequencesVar += 1
+
+print(funcWithConsequences() or funcWithConsequences())
 
 print(x)

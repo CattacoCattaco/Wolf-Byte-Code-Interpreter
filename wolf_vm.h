@@ -1833,6 +1833,10 @@ struct VM {
 
                     break;
                 }
+                case OP_DUPLICATE: {
+                    stack.push_back(stack.back());
+                    break;
+                }
                 case OP_POP: {
                     stack.pop_back();
                     break;
