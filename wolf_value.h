@@ -111,6 +111,7 @@ struct Type {
 };
 
 extern Type typeVoid;
+extern Type typeConst;
 extern Type typeAny;
 extern Type typeError;
 extern Type typeNullable;

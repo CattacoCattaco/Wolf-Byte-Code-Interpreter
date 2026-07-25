@@ -215,7 +215,7 @@ int fib(int a):
     
     return fib(a - 1) + fib(a - 2)
 
-print(fib(5))
+print(fib(0))
 
 int consequencesVar = 0
 
@@ -223,5 +223,9 @@ int funcWithConsequences():
     return consequencesVar += 1
 
 print(funcWithConsequences() or funcWithConsequences())
+
+const int constant = 5
+
+print(constant)
 
 print(x)

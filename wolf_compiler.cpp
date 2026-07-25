@@ -56,16 +56,27 @@ ASTNode* binaryNode(Token opToken, ASTNode* left, ASTNode* right) {
     return new BinaryNode(opToken, &typeVoid, left, right);
 }
 
-ASTNode* ternaryNode(Token opToken, ASTNode* operand1, ASTNode* operand2, ASTNode* operand3) {
-    return new TernaryNode(opToken, &typeVoid, operand1, operand2, operand3);
-}
-
 ASTNode* shortCircuitNode(Token opToken, ASTNode* left, ASTNode* right) {
     return new ShortCircuitNode(opToken, &typeVoid, left, right);
 }
 
 ASTNode* callNode(Token opToken, ASTNode* callable, vector<ASTNode*> args) {
     return new CallNode(opToken, &typeVoid, callable, args);
+}
+
+ASTNode* varDecNode(Token opToken, ASTNode* varTypeNode, ASTNode* nameNode, ASTNode* initializerNode,
+        bool isConst) {
+    if(isConst) {
+        Token constToken = varTypeNode->token;
+        constToken.type = TOKEN_CONST;
+
+        ASTNode* constTypeNode = typeNode(constToken, {varTypeNode});
+
+        return new VarDecNode(opToken, &typeVoid, constTypeNode, nameNode, initializerNode);
+    }
+    else {
+        return new VarDecNode(opToken, &typeVoid, varTypeNode, nameNode, initializerNode);
+    }
 }
 
 ASTNode* blockNode(Token colonToken, vector<ASTNode*> statements, uint8_t depth) {
@@ -130,6 +141,7 @@ struct Parser {
         typeStringMatcher = StringMatcher<Type>();
 
         typeStringMatcher.addString("any", &typeAny);
+        typeStringMatcher.addString("const", &typeConst);
         typeStringMatcher.addString("void", &typeVoid);
         typeStringMatcher.addString("error", &typeError);
         typeStringMatcher.addString("nullable", &typeNullable);
@@ -577,6 +589,7 @@ ParseRule rules[] = {
     [TOKEN_FALSE] = {literal, nullptr, PREC_PRIMARY},
     [TOKEN_NULL] = {},
     [TOKEN_IS] = {},
+    [TOKEN_CONST] = {},
     [TOKEN_PRINT] = {},
     [TOKEN_RETURN] = {},
     [TOKEN_SUPER] = {},
@@ -731,7 +744,7 @@ static ASTNode* block(StringDeduplicator& stringDeduplicator, uint8_t depth) {
     }
 }
 
-static ASTNode* varOrFuncDeclaration(StringDeduplicator& stringDeduplicator, uint8_t depth) {
+static ASTNode* varOrFuncDeclaration(StringDeduplicator& stringDeduplicator, uint8_t depth, bool isConst) {
     Token decToken = Token();
     decToken.type = TOKEN_VAR_DEC;
     decToken.length = 0;
@@ -749,9 +762,13 @@ static ASTNode* varOrFuncDeclaration(StringDeduplicator& stringDeduplicator, uin
         advance();
 
         ASTNode* initializerNode = expression();
-        return ternaryNode(decToken, typeNode, nameNode, initializerNode);
+        return varDecNode(decToken, typeNode, nameNode, initializerNode, isConst);
     }
     else if(parser.current.type == TOKEN_LEFT_PAREN) {
+        if(isConst) {
+            errorAtCurrent("Cannot use const keyword when defining a function");
+        }
+
         if(depth > 0) {
             errorAtCurrent("Cannot define function within block");
         }
@@ -795,6 +812,10 @@ static ASTNode* varOrFuncDeclaration(StringDeduplicator& stringDeduplicator, uin
         return funcNode(parenToken, typeNode, paramTypeNodes, paramNameNodes, nameNode, blockNode);
     }
     else {
+        if(isConst) {
+            errorAtCurrent("Constants must be initialized");
+        }
+        
         ASTNode* initializerNode;
 
         Token literalToken = Token();
@@ -830,7 +851,7 @@ static ASTNode* varOrFuncDeclaration(StringDeduplicator& stringDeduplicator, uin
         }
 
         initializerNode = literalNode(literalToken);
-        return ternaryNode(decToken, typeNode, nameNode, initializerNode);
+        return varDecNode(decToken, typeNode, nameNode, initializerNode, isConst);
     }
 }
 
@@ -908,11 +929,15 @@ static ASTNode* forStatement(StringDeduplicator& stringDeduplicator, uint8_t dep
 static ASTNode* declaration(StringDeduplicator& stringDeduplicator, uint8_t depth) {
     if(parser.current.type == TOKEN_IDENTIFIER) {
         if(parser.future.type == TOKEN_IDENTIFIER || parser.future.type == TOKEN_LEFT_BRACE) {
-            return varOrFuncDeclaration(stringDeduplicator, depth);
+            return varOrFuncDeclaration(stringDeduplicator, depth, false);
         }
         else {
             return statement();
         }
+    }
+    else if(parser.current.type == TOKEN_CONST) {
+        advance();
+        return varOrFuncDeclaration(stringDeduplicator, depth, true);
     }
     else if(parser.current.type == TOKEN_IF) {
         return ifStatement(stringDeduplicator, depth);
@@ -1219,6 +1244,10 @@ static Type* typeCheckUnary(ASTNode* expression, StringDeduplicator& stringDedup
             return &typeVoid;
         }
         case TOKEN_VAR_GET: {
+            if(insideType->isInstanceOf(&typeConst)) {
+                return insideType->typeParams[0];
+            }
+
             return insideType;
         }
     }
@@ -1643,6 +1672,9 @@ static Type* typeCheckBinary(ASTNode* expression, StringDeduplicator& stringDedu
             return rightType;
         }
         case TOKEN_EQUAL: {
+            if(leftType->isInstanceOf(&typeConst)) {
+                errorAt(&binary->token, "Can't assign value to constant");
+            }
             printf("Left type: %d, Right type: %d\n", binary->left->nodeType, binary->right->nodeType);
             uint8_t leftTag = getTypeTag(leftType);
             uint8_t rightTag = getTypeTag(rightType);
@@ -1674,77 +1706,6 @@ static Type* typeCheckBinary(ASTNode* expression, StringDeduplicator& stringDedu
     }
 
     errorAt(&binary->token, "Unexpected binary expression. (Compiler malfunction!)");
-    return &typeError;
-}
-
-static Type* typeCheckTernary(ASTNode* expression, StringDeduplicator& stringDeduplicator,
-        vector<VarType>& varTypes, uint8_t depth, vector<Callable*>& funcSignatures, Type* funcType) {
-    TernaryNode* ternary = (TernaryNode*) expression;
-
-    Type* firstType = typeCheckStatement(ternary->operand1, stringDeduplicator, varTypes, depth, 
-            funcSignatures, funcType);
-    
-    if(ternary->token.type == TOKEN_VAR_DEC && depth > 0) {
-        printf("Var type: %s\n", firstType->name);
-        char* originalName = ternary->operand2->token.asString();
-        printf("Original Name: %s\n", originalName);
-        Value nameString = getString(originalName, stringDeduplicator);
-
-        VarType varTypeEntry = {
-            .nameString = nameString,
-            .type = firstType,
-            .depth = depth,
-        };
-
-        printf("Var type: %s\n", varTypeEntry.type->name);
-        printf("Var name: %s\n", getString(nameString));
-        printf("Var depth: %d\n", varTypeEntry.depth);
-
-        varTypes.push_back(varTypeEntry);
-    }
-
-    Type* secondType = typeCheckStatement(ternary->operand2, stringDeduplicator, varTypes, depth,
-            funcSignatures, funcType);
-    Type* thirdType = typeCheckStatement(ternary->operand3, stringDeduplicator, varTypes, depth,
-            funcSignatures, funcType);
-
-    if (firstType == &typeError) return &typeError;
-    if (secondType == &typeError) return &typeError;
-    if (thirdType == &typeError) return &typeError;
-
-    switch(ternary->token.type) {
-        case TOKEN_VAR_DEC: {
-            printf("Checking Var Dec types\n");
-            uint8_t thirdTag = getTypeTag(thirdType);
-            uint8_t firstTag = getTypeTag(firstType);
-            printf("Tags: %d and %d\n", firstTag, thirdTag);
-
-            if(canConvertImplicit(thirdTag, firstTag)) {
-                if(firstTag != thirdTag) {
-                    Token fakeAs = Token();
-                    fakeAs.type = TOKEN_AS;
-                    fakeAs.line = ternary->operand3->token.line;
-                    ternary->operand3 = binaryNode(fakeAs, ternary->operand3, 
-                            typeNode(thirdType, fakeAs));
-                    ternary->operand3->returnType = thirdType;
-                }
-
-                return firstType;
-            }
-            else {
-                char* errorMessage;
-                strcpy(errorMessage, "Cannot implicitly convert value of type ");
-                strcat(errorMessage, thirdType->name);
-                strcat(errorMessage, " to type ");
-                strcat(errorMessage, firstType->name);
-                strcat(errorMessage, ".");
-                errorAt(&ternary->token, errorMessage);
-
-                return &typeError;
-            }
-        }
-    }
-
     return &typeError;
 }
 
@@ -1830,6 +1791,73 @@ static Type* typeCheckCall(ASTNode* expression, StringDeduplicator& stringDedupl
     }
 
     return callableType->typeParams[0];
+}
+
+static Type* typeCheckVarDec(ASTNode* expression, StringDeduplicator& stringDeduplicator,
+        vector<VarType>& varTypes, uint8_t depth, vector<Callable*>& funcSignatures, Type* funcType) {
+    VarDecNode* varDec = (VarDecNode*) expression;
+
+    Type* firstType = typeCheckStatement(varDec->typeNode, stringDeduplicator, varTypes, depth, 
+            funcSignatures, funcType);
+    
+    if(depth > 0) {
+        printf("Var type: %s\n", firstType->name);
+        char* originalName = varDec->nameNode->token.asString();
+        printf("Original Name: %s\n", originalName);
+        Value nameString = getString(originalName, stringDeduplicator);
+
+        VarType varTypeEntry = {
+            .nameString = nameString,
+            .type = firstType,
+            .depth = depth,
+        };
+
+        printf("Var type: %s\n", varTypeEntry.type->name);
+        printf("Var name: %s\n", getString(nameString));
+        printf("Var depth: %d\n", varTypeEntry.depth);
+
+        varTypes.push_back(varTypeEntry);
+    }
+
+    Type* secondType = typeCheckStatement(varDec->nameNode, stringDeduplicator, varTypes, depth,
+            funcSignatures, funcType);
+    Type* thirdType = typeCheckStatement(varDec->initializerNode, stringDeduplicator, varTypes, depth,
+            funcSignatures, funcType);
+
+    if (firstType == &typeError) return &typeError;
+    if (secondType == &typeError) return &typeError;
+    if (thirdType == &typeError) return &typeError;
+
+    printf("Checking Var Dec types\n");
+    uint8_t thirdTag = getTypeTag(thirdType);
+    uint8_t firstTag = getTypeTag(firstType);
+    printf("Tags: %d and %d\n", firstTag, thirdTag);
+
+    if(canConvertImplicit(thirdTag, firstTag)) {
+        if(firstTag != thirdTag) {
+            Token fakeAs = Token();
+            fakeAs.type = TOKEN_AS;
+            fakeAs.line = varDec->initializerNode->token.line;
+            varDec->initializerNode = binaryNode(fakeAs, varDec->initializerNode, 
+                    typeNode(thirdType, fakeAs));
+            varDec->initializerNode->returnType = thirdType;
+        }
+
+        return firstType;
+    }
+    else {
+        char* errorMessage;
+        strcpy(errorMessage, "Cannot implicitly convert value of type ");
+        strcat(errorMessage, thirdType->name);
+        strcat(errorMessage, " to type ");
+        strcat(errorMessage, firstType->name);
+        strcat(errorMessage, ".");
+        errorAt(&varDec->token, errorMessage);
+
+        return &typeError;
+    }
+
+    return &typeError;
 }
 
 static Type* typeCheckBlock(ASTNode* expression, StringDeduplicator& stringDeduplicator,
@@ -2047,11 +2075,6 @@ static Type* typeCheckStatement(ASTNode* expression, StringDeduplicator& stringD
                     varTypes, depth, funcSignatures, funcType);
             return expression->returnType;
         }
-        case AST_TERNARY: {
-            expression->returnType = typeCheckTernary(expression, stringDeduplicator,
-                    varTypes, depth, funcSignatures, funcType);
-            return expression->returnType;
-        }
         case AST_SHORT_CIRCUIT: {
             expression->returnType = typeCheckShortCircuit(expression, stringDeduplicator,
                     varTypes, depth, funcSignatures, funcType);
@@ -2059,6 +2082,11 @@ static Type* typeCheckStatement(ASTNode* expression, StringDeduplicator& stringD
         }
         case AST_CALL: {
             expression->returnType = typeCheckCall(expression, stringDeduplicator,
+                    varTypes, depth, funcSignatures, funcType);
+            return expression->returnType;
+        }
+        case AST_VAR_DEC: {
+            expression->returnType = typeCheckVarDec(expression, stringDeduplicator,
                     varTypes, depth, funcSignatures, funcType);
             return expression->returnType;
         }
@@ -2297,6 +2325,10 @@ static void compileUnary(ASTNode* expression, StringDeduplicator& stringDeduplic
             return;
         }
         case TOKEN_VAR_GET: {
+            if(inputType->isInstanceOf(&typeConst)) {
+                inputType = inputType->typeParams[0];
+            }
+            
             if(inputType->inPlace || inputType->isInstanceOf(&typeCallable)) {
                 emitByte(OP_GET_IN_PLACE, unary->token.line);
             }
@@ -2554,49 +2586,6 @@ static void compileBinary(ASTNode* expression, StringDeduplicator& stringDedupli
     printf("No definition of operator found\n");
 }
 
-static void compileTernary(ASTNode* expression, StringDeduplicator& stringDeduplicator,
-        vector<VarType>& varTypes, uint8_t depth, uint32_t innerLoopStart, uint8_t innerLoopDepth,
-        vector<uint32_t>& breakAddresses, vector<Callable*>& funcSignatures, bool inFunc) {
-    TernaryNode* ternary = (TernaryNode*) expression;
-
-    switch(ternary->token.type) {
-        case TOKEN_VAR_DEC: {
-            Value nameString = getString(ternary->operand2->token.asString(), stringDeduplicator);
-
-            if(depth > 0) {
-                printf("Var type: %s\n", ternary->operand1->returnType->name);
-                char* originalName = ternary->operand2->token.asString();
-                printf("Original Name: %s\n", originalName);
-
-                VarType varTypeEntry = {
-                    .nameString = nameString,
-                    .type = ternary->operand1->returnType,
-                    .depth = depth,
-                };
-
-                printf("Var type: %s\n", varTypeEntry.type->name);
-                printf("Var name: %s\n", getString(nameString));
-                printf("Var depth: %d\n", varTypeEntry.depth);
-
-                varTypes.push_back(varTypeEntry);
-            }
-
-            int64_t typeAndDepth = static_cast<int64_t>(depth) << 8;
-            typeAndDepth |= static_cast<int64_t>(getTypeTag(ternary->operand1->returnType));
-
-            emitConstant(Value(typeAndDepth), ternary->token.line);
-            emitConstant(nameString, ternary->token.line);
-            emitByte(OP_REREFERENCE_STRING, ternary->token.line);
-            compileStatement(ternary->operand3, stringDeduplicator, varTypes, depth,
-                    innerLoopStart, innerLoopDepth, breakAddresses, funcSignatures, inFunc);
-
-            delete ternary->operand1;
-            delete ternary->operand2;
-            break;
-        }
-    }
-}
-
 static void compileShortCircuit(ASTNode* expression, StringDeduplicator& stringDeduplicator,
         vector<VarType>& varTypes, uint8_t depth, uint32_t innerLoopStart, uint8_t innerLoopDepth,
         vector<uint32_t>& breakAddresses, vector<Callable*>& funcSignatures, bool inFunc) {
@@ -2698,6 +2687,49 @@ static void compileCall(ASTNode* expression, StringDeduplicator& stringDeduplica
             breakAddresses, funcSignatures, inFunc);
     
     emitByte(OP_CALL, call->token.line);
+}
+
+static void compileVarDec(ASTNode* expression, StringDeduplicator& stringDeduplicator,
+        vector<VarType>& varTypes, uint8_t depth, uint32_t innerLoopStart, uint8_t innerLoopDepth,
+        vector<uint32_t>& breakAddresses, vector<Callable*>& funcSignatures, bool inFunc) {
+    VarDecNode* varDec = (VarDecNode*) expression;
+
+    switch(varDec->token.type) {
+        case TOKEN_VAR_DEC: {
+            Value nameString = getString(varDec->nameNode->token.asString(), stringDeduplicator);
+
+            if(depth > 0) {
+                printf("Var type: %s\n", varDec->typeNode->returnType->name);
+                char* originalName = varDec->nameNode->token.asString();
+                printf("Original Name: %s\n", originalName);
+
+                VarType varTypeEntry = {
+                    .nameString = nameString,
+                    .type = varDec->typeNode->returnType,
+                    .depth = depth,
+                };
+
+                printf("Var type: %s\n", varTypeEntry.type->name);
+                printf("Var name: %s\n", getString(nameString));
+                printf("Var depth: %d\n", varTypeEntry.depth);
+
+                varTypes.push_back(varTypeEntry);
+            }
+
+            int64_t typeAndDepth = static_cast<int64_t>(depth) << 8;
+            typeAndDepth |= static_cast<int64_t>(getTypeTag(varDec->typeNode->returnType));
+
+            emitConstant(Value(typeAndDepth), varDec->token.line);
+            emitConstant(nameString, varDec->token.line);
+            emitByte(OP_REREFERENCE_STRING, varDec->token.line);
+            compileStatement(varDec->initializerNode, stringDeduplicator, varTypes, depth,
+                    innerLoopStart, innerLoopDepth, breakAddresses, funcSignatures, inFunc);
+
+            delete varDec->nameNode;
+            delete (TypeNode*) varDec->typeNode;
+            break;
+        }
+    }
 }
 
 static void compileBlock(ASTNode* expression, StringDeduplicator& stringDeduplicator,
@@ -3154,13 +3186,6 @@ static void compileStatement(ASTNode* expression, StringDeduplicator& stringDedu
             delete (BinaryNode*) expression;
             return;
         }
-        case AST_TERNARY: {
-            compileTernary(expression, stringDeduplicator, varTypes, depth, innerLoopStart,
-                    innerLoopDepth, breakAddresses, funcSignatures, inFunc);
-            printf("Deleting ternary\n");
-            delete (TernaryNode*) expression;
-            return;
-        }
         case AST_SHORT_CIRCUIT: {
             compileShortCircuit(expression, stringDeduplicator, varTypes, depth, innerLoopStart,
                     innerLoopDepth, breakAddresses, funcSignatures, inFunc);
@@ -3174,6 +3199,13 @@ static void compileStatement(ASTNode* expression, StringDeduplicator& stringDedu
                     innerLoopDepth, breakAddresses, funcSignatures, inFunc);
             printf("Deleting call\n");
             delete (CallNode*) expression;
+            return;
+        }
+        case AST_VAR_DEC: {
+            compileVarDec(expression, stringDeduplicator, varTypes, depth, innerLoopStart,
+                    innerLoopDepth, breakAddresses, funcSignatures, inFunc);
+            printf("Deleting var dec\n");
+            delete (VarDecNode*) expression;
             return;
         }
         case AST_BLOCK: {
@@ -3262,14 +3294,14 @@ bool compile(const char* source, Chunk* chunk, StringDeduplicator& stringDedupli
 
             funcSignatures.push_back(funcSignature);
         }
-        else if(statementsList[i]->nodeType == AST_TERNARY) {
-            TernaryNode* ternary = (TernaryNode*) statementsList[i];
+        else if(statementsList[i]->nodeType == AST_VAR_DEC) {
+            VarDecNode* varDec = (VarDecNode*) statementsList[i];
 
-            Type* firstType = typeCheckStatement(ternary->operand1, stringDeduplicator,
+            Type* firstType = typeCheckStatement(varDec->typeNode, stringDeduplicator,
                     varTypes, 0, funcSignatures, &typeError);
 
             printf("Var type: %s\n", firstType->name);
-            char* originalName = ternary->operand2->token.asString();
+            char* originalName = varDec->nameNode->token.asString();
             printf("Original Name: %s\n", originalName);
             Value nameString = getString(originalName, stringDeduplicator);
 

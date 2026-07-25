@@ -13,6 +13,13 @@ Type typeVoid = {
     .getSizeFn = getTaggedValueSize,
 };
 
+Type typeConst = {
+    .name = "const",
+    .inherits = nullptr,
+    .getSizeFn = getTaggedValueSize,
+    .typeParamCount = 1
+};
+
 Type typeAny = {
     .name = "any",
     .inherits = nullptr,
@@ -120,6 +127,10 @@ uint32_t getFloatSize(Value value) {
 }
 
 uint8_t getTypeTag(Type* type) {
+    if(type->isInstanceOf(&typeConst)) {
+        type = type->typeParams[0];
+    }
+    
     if(type == &typeError) return TAG_ERROR;
     if(type == &typeVoid) return TAG_VOID;
     if(type == &typeAny) return TAG_ANY;

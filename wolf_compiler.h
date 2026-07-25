@@ -18,9 +18,9 @@ typedef enum {
     AST_RETURN,
     AST_UNARY,
     AST_BINARY,
-    AST_TERNARY,
     AST_SHORT_CIRCUIT,
     AST_CALL,
+    AST_VAR_DEC,
     AST_BLOCK,
     AST_FUNC,
     AST_IF,
@@ -171,47 +171,6 @@ struct BinaryNode: ASTNode {
     }
 };
 
-struct TernaryNode: ASTNode {
-    ASTNode* operand1;
-    ASTNode* operand2;
-    ASTNode* operand3;
-
-    TernaryNode(Token newToken, Type* newReturnType, ASTNode* newOperand1, ASTNode* newOperand2,
-                ASTNode* newOperand3) {
-        nodeType = AST_TERNARY;
-        token = newToken;
-        returnType = newReturnType;
-        operand1 = newOperand1;
-        operand2 = newOperand2;
-        operand3 = newOperand3;
-    }
-
-    ASTNode* duplicate() {
-        return new TernaryNode(
-            token,
-            returnType,
-            operand1->duplicate(),
-            operand2->duplicate(),
-            operand3->duplicate()
-        );
-    }
-
-    void print() {
-        switch(token.type) {
-            case TOKEN_VAR_DEC: {
-                printf("(");
-                operand1->print();
-                printf(" ");
-                operand2->print();
-                printf(" = ");
-                operand3->print();
-                printf(")");
-                break;
-            }
-        }
-    }
-};
-
 struct ShortCircuitNode: ASTNode {
     ASTNode* left;
     ASTNode* right;
@@ -283,6 +242,40 @@ struct CallNode: ASTNode {
             }
         }
         printf(") )");
+    }
+};
+
+struct VarDecNode: ASTNode {
+    ASTNode* typeNode;
+    ASTNode* nameNode;
+    ASTNode* initializerNode;
+
+    VarDecNode(Token newToken, Type* newReturnType, ASTNode* newTypeNode, ASTNode* newNameNode,
+                ASTNode* newInitializerNode) {
+        nodeType = AST_VAR_DEC;
+        token = newToken;
+        returnType = newReturnType;
+        typeNode = newTypeNode;
+        nameNode = newNameNode;
+        initializerNode = newInitializerNode;
+    }
+
+    ASTNode* duplicate() {
+        return new VarDecNode(
+            token,
+            returnType,
+            typeNode->duplicate(),
+            nameNode->duplicate(),
+            initializerNode->duplicate()
+        );
+    }
+
+    void print() {
+        typeNode->print();
+        printf(" ");
+        nameNode->print();
+        printf(" = ");
+        initializerNode->print();
     }
 };
 
@@ -526,7 +519,6 @@ ASTNode* typeNode(Token identifierToken);
 ASTNode* typeNode(Type* type, Token fakeToken);
 ASTNode* unaryNode(Token opToken, ASTNode* operand);
 ASTNode* binaryNode(Token opToken, ASTNode* left, ASTNode* right);
-ASTNode* ternaryNode(Token opToken, ASTNode* operand1, ASTNode* operand2, ASTNode* operand3);
 ASTNode* blockNode(Token colonToken, vector<ASTNode*> statements, uint8_t depth);
 ASTNode* ifNode(Token opToken, ASTNode* condition, ASTNode* trueBlock, ASTNode* falseBlock);
 ASTNode* whileNode(Token whileToken, ASTNode* condition, ASTNode* block);

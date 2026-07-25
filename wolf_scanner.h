@@ -35,6 +35,7 @@ typedef enum {
     TOKEN_TRUE, TOKEN_FALSE,
     TOKEN_NULL,
     TOKEN_IS,
+    TOKEN_CONST,
     TOKEN_PRINT,
     TOKEN_RETURN,
     TOKEN_SUPER,
@@ -221,6 +222,7 @@ struct Token {
             case TOKEN_FALSE: return new char[6]{'f', 'a', 'l', 's', 'e', '\0'};
             case TOKEN_NULL: return new char[5]{'n', 'u', 'l', 'l', '\0'};
             case TOKEN_IS: return new char[3]{'i', 's', '\0'};
+            case TOKEN_CONST: return new char[6]{'c', 'o', 'n', 's', 't', '\0'};
             case TOKEN_PRINT: return new char[6]{'p', 'r', 'i', 'n', 't', '\0'};
             case TOKEN_RETURN: return new char[7]{'r', 'e', 't', 'u', 'r', 'n', '\0'};
             case TOKEN_SUPER: return new char[6]{'s', 'u', 'p', 'e', 'r', '\0'};

@@ -10,6 +10,7 @@ TokenType tokenAnd = TOKEN_AND;
 TokenType tokenBreak = TOKEN_BREAK;
 TokenType tokenClass = TOKEN_CLASS;
 TokenType tokenContinue = TOKEN_CONTINUE;
+TokenType tokenConst = TOKEN_CONST;
 TokenType tokenElif = TOKEN_ELIF;
 TokenType tokenElse = TOKEN_ELSE;
 TokenType tokenEnd = TOKEN_END;
@@ -39,6 +40,7 @@ void Scanner::initializeIdentifierMatcher() {
     identifierMatcher.addString("break", &tokenBreak);
     identifierMatcher.addString("class", &tokenClass);
     identifierMatcher.addString("continue", &tokenContinue);
+    identifierMatcher.addString("const", &tokenConst);
     identifierMatcher.addString("elif", &tokenElif);
     identifierMatcher.addString("else", &tokenElse);
     identifierMatcher.addString("end", &tokenEnd);
