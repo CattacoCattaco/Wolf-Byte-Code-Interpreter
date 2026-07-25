@@ -4,6 +4,8 @@
 #include "wolf_chunk.h"
 #include "wolf_scanner.h"
 
+extern vector<NativeCallable> nativeCallables;
+
 struct VarType {
     Value nameString;
     Type* type;

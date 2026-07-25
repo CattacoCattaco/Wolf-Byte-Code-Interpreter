@@ -15,6 +15,27 @@ InterpretResult run(const char* source) {
     vm.chunk = new Chunk();
     vm.stringDeduplicator = StringDeduplicator();
 
+    nativeCallables = {
+        NativeCallable(
+            &typeFloat,
+            {&typeFloat},
+            createString("cos", vm.stringDeduplicator).bytes,
+            native_cos
+        ),
+        NativeCallable(
+            &typeFloat,
+            {&typeFloat},
+            createString("sin", vm.stringDeduplicator).bytes,
+            native_sin
+        ),
+        NativeCallable(
+            &typeFloat,
+            {&typeFloat},
+            createString("tan", vm.stringDeduplicator).bytes,
+            native_tan
+        )
+    };
+
     bool compileSuccess = compile(source, vm.chunk, vm.stringDeduplicator);
 
     if(!compileSuccess) {
@@ -90,3 +111,20 @@ InterpretResult run(const char* source) {
     vm.free();
     return result;
 }
+
+void native_cos(VM* vm) {
+    float result = cos(getFloat(vm->stack[vm->stack.size() - 1]));
+    vm->stack[vm->stack.size() - 1] = Value(result);
+}
+
+void native_sin(VM* vm) {
+    float result = sin(getFloat(vm->stack[vm->stack.size() - 1]));
+    vm->stack[vm->stack.size() - 1] = Value(result);
+}
+
+void native_tan(VM* vm) {
+    float result = tan(getFloat(vm->stack[vm->stack.size() - 1]));
+    vm->stack[vm->stack.size() - 1] = Value(result);
+}
+
+vector<NativeCallable> nativeCallables;

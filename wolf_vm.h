@@ -1886,22 +1886,30 @@ struct VM {
                     printf("Running callable %s\n", getString(Value(callable->nameBytes)));
                     stack.pop_back();
 
-                    size_t oldIndex = index;
-                    Chunk* oldChunk = chunk;
-                    uint32_t oldFuncStackOffset = funcStackOffset;
+                    if(callable->callableType == WOLF_CALLABLE) {
+                        WolfCallable* wolfCallable = (WolfCallable*) callable;
 
-                    int64_t paramCount = getInt(stack.back());
-                    stack.pop_back();
+                        size_t oldIndex = index;
+                        Chunk* oldChunk = chunk;
+                        uint32_t oldFuncStackOffset = funcStackOffset;
 
-                    chunk = callable->chunk;
-                    index = 0;
-                    funcStackOffset = stack.size() - 3 * paramCount;
+                        int64_t paramCount = getInt(stack.back());
+                        stack.pop_back();
 
-                    run();
+                        chunk = wolfCallable->chunk;
+                        index = 0;
+                        funcStackOffset = stack.size() - 3 * paramCount;
 
-                    chunk = oldChunk;
-                    index = oldIndex;
-                    funcStackOffset = oldFuncStackOffset;
+                        run();
+
+                        chunk = oldChunk;
+                        index = oldIndex;
+                        funcStackOffset = oldFuncStackOffset;
+                    }
+                    else {
+                        NativeCallable* nativeCallable = (NativeCallable*) callable;
+                        nativeCallable->definition(this);
+                    }
 
                     break;
                 }
@@ -2010,5 +2018,9 @@ struct VM {
 
 VM& getVM();
 InterpretResult run(const char* source);
+
+void native_cos(VM* vm);
+void native_sin(VM* vm);
+void native_tan(VM* vm);
 
 #endif

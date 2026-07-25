@@ -99,7 +99,7 @@ uint32_t getNullableSize(Value value) {
 }
 
 uint32_t getCallableSize(Value value) {
-    return sizeof(Callable);
+    return sizeof(WolfCallable);
 }
 
 uint32_t getBoolSize(Value value) {
@@ -130,7 +130,7 @@ uint8_t getTypeTag(Type* type) {
     if(type->isInstanceOf(&typeConst)) {
         type = type->typeParams[0];
     }
-    
+
     if(type == &typeError) return TAG_ERROR;
     if(type == &typeVoid) return TAG_VOID;
     if(type == &typeAny) return TAG_ANY;

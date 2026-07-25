@@ -228,4 +228,10 @@ const int constant = 5
 
 print(constant)
 
+print(cos(3.14))
+
+print(sin(3.14))
+
+print(tan(3.14))
+
 print(x)

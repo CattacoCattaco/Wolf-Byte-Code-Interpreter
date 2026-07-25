@@ -24,18 +24,45 @@ typedef enum {
 
 struct Chunk;
 struct Type;
+struct VM;
+
+typedef enum {
+    WOLF_CALLABLE,
+    NATIVE_CALLABLE
+} CallableType;
 
 struct Callable {
     Type* returnType;
     vector<Type*> paramTypes;
-    Chunk* chunk;
     uint8_t* nameBytes;
+    CallableType callableType;
+};
 
-    Callable(Type* newReturnType, vector<Type*> newParamTypes, Chunk* newChunk, uint8_t* newNameBytes) {
+struct WolfCallable: Callable {
+    Chunk* chunk;
+
+    WolfCallable(Type* newReturnType, vector<Type*> newParamTypes, uint8_t* newNameBytes,
+            Chunk* newChunk) {
         returnType = newReturnType;
         paramTypes = newParamTypes;
-        chunk = newChunk;
         nameBytes = newNameBytes;
+        callableType = WOLF_CALLABLE;
+        chunk = newChunk;
+    }
+};
+
+typedef void (*NativeCallableDef)(VM*);
+
+struct NativeCallable: Callable {
+    NativeCallableDef definition;
+
+    NativeCallable(Type* newReturnType, vector<Type*> newParamTypes, uint8_t* newNameBytes,
+            NativeCallableDef newDefinition) {
+        returnType = newReturnType;
+        paramTypes = newParamTypes;
+        nameBytes = newNameBytes;
+        callableType = NATIVE_CALLABLE;
+        definition = newDefinition;
     }
 };
 
