@@ -20,37 +20,37 @@ InterpretResult run(const char* source) {
             &typeFloat,
             {&typeFloat},
             createString("cos", vm.stringDeduplicator).bytes,
-            native_cos
+            nativeCos
         ),
         NativeCallable(
             &typeFloat,
             {&typeFloat},
             createString("sin", vm.stringDeduplicator).bytes,
-            native_sin
+            nativeSin
         ),
         NativeCallable(
             &typeFloat,
             {&typeFloat},
             createString("tan", vm.stringDeduplicator).bytes,
-            native_tan
+            nativeTan
         ),
         NativeCallable(
             &typeFloat,
             {&typeFloat},
             createString("arccos", vm.stringDeduplicator).bytes,
-            native_arccos
+            nativeArccos
         ),
         NativeCallable(
             &typeFloat,
             {&typeFloat},
             createString("arcsin", vm.stringDeduplicator).bytes,
-            native_arcsin
+            nativeArcsin
         ),
         NativeCallable(
             &typeFloat,
             {&typeFloat},
             createString("arctan", vm.stringDeduplicator).bytes,
-            native_arctan
+            nativeArctan
         )
     };
 
@@ -133,32 +133,32 @@ InterpretResult run(const char* source) {
     return result;
 }
 
-void native_cos(VM* vm) {
+void nativeCos(VM* vm) {
     float result = cos(getFloat(vm->stack[vm->stack.size() - 1]));
     vm->stack[vm->stack.size() - 1] = Value(result);
 }
 
-void native_sin(VM* vm) {
+void nativeSin(VM* vm) {
     float result = sin(getFloat(vm->stack[vm->stack.size() - 1]));
     vm->stack[vm->stack.size() - 1] = Value(result);
 }
 
-void native_tan(VM* vm) {
+void nativeTan(VM* vm) {
     float result = tan(getFloat(vm->stack[vm->stack.size() - 1]));
     vm->stack[vm->stack.size() - 1] = Value(result);
 }
 
-void native_arccos(VM* vm) {
+void nativeArccos(VM* vm) {
     float result = acos(getFloat(vm->stack[vm->stack.size() - 1]));
     vm->stack[vm->stack.size() - 1] = Value(result);
 }
 
-void native_arcsin(VM* vm) {
+void nativeArcsin(VM* vm) {
     float result = asin(getFloat(vm->stack[vm->stack.size() - 1]));
     vm->stack[vm->stack.size() - 1] = Value(result);
 }
 
-void native_arctan(VM* vm) {
+void nativeArctan(VM* vm) {
     float result = atan(getFloat(vm->stack[vm->stack.size() - 1]));
     vm->stack[vm->stack.size() - 1] = Value(result);
 }
