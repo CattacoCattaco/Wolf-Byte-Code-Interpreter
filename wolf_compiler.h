@@ -376,8 +376,10 @@ struct FuncNode: ASTNode {
 
     void print() {
         returnTypeNode->print();
-        printf(" ");
-        nameNode->print();
+        if(nameNode != nullptr) {
+            printf(" ");
+            nameNode->print();
+        }
         printf("(");
         for(int i = 0; i < paramNameNodes.size(); i++) {
             paramNameNodes[i]->print();

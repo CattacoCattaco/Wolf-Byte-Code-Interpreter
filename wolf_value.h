@@ -10,6 +10,7 @@ extern uint8_t emptyByte;
 
 typedef enum {
     TAG_NONE,
+    TAG_CALLABLE,
     TAG_NULLABLE,
     TAG_BOOL,
     TAG_STRING,
@@ -40,14 +41,16 @@ struct Callable {
 
 struct WolfCallable: Callable {
     Chunk* chunk;
+    vector<int64_t> frozenVars;
 
     WolfCallable(Type* newReturnType, vector<Type*> newParamTypes, uint8_t* newNameBytes,
-            Chunk* newChunk) {
+            Chunk* newChunk, vector<int64_t> newFrozenVars) {
         returnType = newReturnType;
         paramTypes = newParamTypes;
         nameBytes = newNameBytes;
         callableType = WOLF_CALLABLE;
         chunk = newChunk;
+        frozenVars = newFrozenVars;
     }
 };
 

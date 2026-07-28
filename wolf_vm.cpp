@@ -100,6 +100,9 @@ InterpretResult run(const char* source) {
             vm.stringDeduplicator.removeReference(detagValue(value), 1);
             delete[] value.bytes;
         }
+        else if(type->isInstanceOf(&typeCallable)) {
+            
+        }
         else if(!type->inPlace) {
             delete[] value.bytes;
         }

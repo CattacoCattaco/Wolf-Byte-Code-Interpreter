@@ -55,6 +55,8 @@ typedef enum {
     OP_PRINT,
     OP_DUPLICATE,
     OP_POP,
+    OP_DUPLICATE_LAMBDA,
+    OP_FREEZE_TO_LAMBDA,
     OP_SET,
     OP_ADD_FUNC_STACK_OFFSET,
     OP_GET_IN_PLACE,

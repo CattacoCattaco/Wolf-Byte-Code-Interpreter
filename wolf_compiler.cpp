@@ -118,8 +118,8 @@ typedef enum {
     PREC_PRIMARY, // literals and grouping
 } Precedence;
 
-typedef ASTNode* (*PrefixParseFn)();
-typedef ASTNode* (*InfixParseFn)(ASTNode*);
+typedef ASTNode* (*PrefixParseFn)(StringDeduplicator&);
+typedef ASTNode* (*InfixParseFn)(ASTNode*, StringDeduplicator&);
 
 struct ParseRule {
     PrefixParseFn prefix = nullptr;
@@ -333,15 +333,15 @@ static bool matchesFuncSignature(Token identifierToken, vector<WolfCallable*> fu
     return false;
 }
 
-static ASTNode* expression();
+static ASTNode* expression(StringDeduplicator& stringDeduplicator);
 static ParseRule* getRule(TokenType tokenType);
-static ASTNode* parsePrecedence(Precedence precedence);
+static ASTNode* parsePrecedence(Precedence precedence, StringDeduplicator& stringDeduplicator);
 
-static ASTNode* literal() {
+static ASTNode* literal(StringDeduplicator& stringDeduplicator) {
     return literalNode(parser.previous);
 }
 
-static ASTNode* identifier() {
+static ASTNode* identifier(StringDeduplicator& stringDeduplicator) {
     Token getToken = Token();
     getToken.type = TOKEN_VAR_GET;
     getToken.line = parser.previous.line;
@@ -373,19 +373,19 @@ static ASTNode* type(const char* errorMessage) {
     return typeNode(typeToken, parameterNodes);
 }
 
-static ASTNode* grouping() {
-    ASTNode* grouped = expression();
+static ASTNode* grouping(StringDeduplicator& stringDeduplicator) {
+    ASTNode* grouped = expression(stringDeduplicator);
     consume(TOKEN_RIGHT_PAREN, "(Unclosed parentheses) Expected closing ')' after expression");
     return grouped;
 }
 
-static ASTNode* call(ASTNode* left) {
+static ASTNode* call(ASTNode* left, StringDeduplicator& stringDeduplicator) {
     Token parenToken = parser.previous;
 
     vector<ASTNode*> args = {};
 
     while(parser.current.type != TOKEN_RIGHT_PAREN) {
-        args.push_back(expression());
+        args.push_back(expression(stringDeduplicator));
 
         if(parser.current.type == TOKEN_COMMA) {
             advance();
@@ -400,15 +400,15 @@ static ASTNode* call(ASTNode* left) {
     return callNode(parenToken, left, args);
 }
 
-static ASTNode* unaryPrefix() {
+static ASTNode* unaryPrefix(StringDeduplicator& stringDeduplicator) {
     Token opToken = parser.previous;
 
-    ASTNode* operand = parsePrecedence(PREC_UNARY);
+    ASTNode* operand = parsePrecedence(PREC_UNARY, stringDeduplicator);
 
     return unaryNode(opToken, operand);
 }
 
-static ASTNode* postfix(ASTNode* left) {
+static ASTNode* postfix(ASTNode* left, StringDeduplicator& stringDeduplicator) {
     Token opToken = parser.previous;
 
     if(left->nodeType != AST_UNARY) {
@@ -458,7 +458,7 @@ static ASTNode* postfix(ASTNode* left) {
     return nullptr;
 }
 
-static ASTNode* conversion(ASTNode* left) {
+static ASTNode* conversion(ASTNode* left, StringDeduplicator& stringDeduplicator) {
     Token asToken = parser.previous;
 
     ASTNode* right = type("Expected type after as.");
@@ -466,7 +466,7 @@ static ASTNode* conversion(ASTNode* left) {
     return binaryNode(asToken, left, right);
 }
 
-static ASTNode* assignment(ASTNode* left) {
+static ASTNode* assignment(ASTNode* left, StringDeduplicator& stringDeduplicator) {
     Token opToken = parser.previous;
 
     if(left->nodeType != AST_UNARY) {
@@ -482,7 +482,7 @@ static ASTNode* assignment(ASTNode* left) {
         return nullptr;
     }
 
-    ASTNode* right = parsePrecedence(PREC_ASSIGNMENT);
+    ASTNode* right = parsePrecedence(PREC_ASSIGNMENT, stringDeduplicator);
 
     if(opToken.type != TOKEN_EQUAL) {
         Token nonassignmentToken = getNonassignmentToken(opToken);
@@ -508,35 +508,77 @@ static ASTNode* assignment(ASTNode* left) {
     return binaryNode(opToken, newLeft, right);
 }
 
-static ASTNode* binary(ASTNode* left) {
+static ASTNode* binary(ASTNode* left, StringDeduplicator& stringDeduplicator) {
     Token opToken = parser.previous;
     ParseRule* rule = getRule(opToken.type);
 
-    ASTNode* right = parsePrecedence((Precedence)(rule->precedence + 1));
+    ASTNode* right = parsePrecedence((Precedence)(rule->precedence + 1), stringDeduplicator);
 
     return binaryNode(opToken, left, right);
 }
 
-static ASTNode* shortCircuit(ASTNode* left) {
+static ASTNode* shortCircuit(ASTNode* left, StringDeduplicator& stringDeduplicator) {
     Token opToken = parser.previous;
 
     ParseRule* rule = getRule(opToken.type);
 
-    ASTNode* right = parsePrecedence((Precedence)(rule->precedence + 1));
+    ASTNode* right = parsePrecedence((Precedence)(rule->precedence + 1), stringDeduplicator);
 
     return shortCircuitNode(opToken, left, right);
 }
 
-static ASTNode* ternary(ASTNode* trueResult) {
+static ASTNode* ternary(ASTNode* trueResult, StringDeduplicator& stringDeduplicator) {
     Token ifToken = parser.previous;
 
-    ASTNode* condition = parsePrecedence(PREC_TERNARY);
+    ASTNode* condition = parsePrecedence(PREC_TERNARY, stringDeduplicator);
 
     consume(TOKEN_ELSE, "Expected else token for ternary operator");
 
-    ASTNode* falseResult = parsePrecedence(PREC_TERNARY);
+    ASTNode* falseResult = parsePrecedence(PREC_TERNARY, stringDeduplicator);
 
     return ifNode(ifToken, condition, trueResult, falseResult);
+}
+
+static ASTNode* block(StringDeduplicator& stringDeduplicator, uint8_t depth);
+
+static ASTNode* lambda(StringDeduplicator& stringDeduplicator) {
+    Token lambdaToken = parser.previous;
+
+    ASTNode* typeNode = type("Expected lambda return type");
+
+    consume(TOKEN_LEFT_PAREN, "Expected lambda parameters");
+
+    vector<ASTNode*> paramTypeNodes = {};
+    vector<ASTNode*> paramNameNodes = {};
+
+    while(parser.current.type != TOKEN_RIGHT_PAREN) {
+        ASTNode* paramTypeNode = type("Expected parameter type");
+
+        if(paramTypeNode == nullptr) {
+            return nullptr;
+        }
+
+        paramTypeNodes.push_back(paramTypeNode);
+
+        ASTNode* paramNameNode = identifierNode(parser.current);
+
+        consume(TOKEN_IDENTIFIER, "Expected parameter name");
+
+        paramNameNodes.push_back(paramNameNode);
+
+        if(parser.current.type == TOKEN_COMMA) {
+            advance();
+        }
+        else {
+            break;
+        }
+    }
+
+    consume(TOKEN_RIGHT_PAREN, "Expected closing parenthases after lambda arguments");
+
+    ASTNode* blockNode = block(stringDeduplicator, 1);
+
+    return funcNode(lambdaToken, typeNode, paramTypeNodes, paramNameNodes, nullptr, blockNode);
 }
 
 ParseRule rules[] = {
@@ -611,6 +653,7 @@ ParseRule rules[] = {
     [TOKEN_WHILE] = {},
     [TOKEN_IN] = {},
     [TOKEN_RANGE] = {},
+    [TOKEN_LAMBDA] = {lambda, nullptr, PREC_UNARY},
     [TOKEN_CLASS] = {},
     [TOKEN_STRUCT] = {},
     [TOKEN_POP] = {},
@@ -624,7 +667,7 @@ static ParseRule* getRule(TokenType tokenType) {
     return &rules[tokenType];
 }
 
-static ASTNode* parsePrecedence(Precedence precedence) {
+static ASTNode* parsePrecedence(Precedence precedence, StringDeduplicator& stringDeduplicator) {
     advance();
     PrefixParseFn prefixRule = getRule(parser.previous.type)->prefix;
     if(prefixRule == nullptr) {
@@ -632,28 +675,28 @@ static ASTNode* parsePrecedence(Precedence precedence) {
         return nullptr;
     }
 
-    ASTNode* left = prefixRule();
+    ASTNode* left = prefixRule(stringDeduplicator);
 
     while(precedence <= getRule(parser.current.type)->precedence) {
         advance();
         InfixParseFn infixRule = getRule(parser.previous.type)->infix;
-        left = infixRule(left);
+        left = infixRule(left, stringDeduplicator);
     }
 
     return left;
 }
 
-static ASTNode* expression() {
-    return parsePrecedence(PREC_ASSIGNMENT);
+static ASTNode* expression(StringDeduplicator& stringDeduplicator) {
+    return parsePrecedence(PREC_ASSIGNMENT, stringDeduplicator);
 }
 
-static ASTNode* statement() {
+static ASTNode* statement(StringDeduplicator& stringDeduplicator) {
     switch(parser.current.type) {
         case TOKEN_PRINT: {
             Token printToken = parser.current;
             advance();
             consume(TOKEN_LEFT_PAREN, "Expected token '(' after print instruction");
-            ASTNode* printStatement = unaryNode(printToken, expression());
+            ASTNode* printStatement = unaryNode(printToken, expression(stringDeduplicator));
             consume(TOKEN_RIGHT_PAREN, "Expected token ')' after print instruction");
             return printStatement;
         }
@@ -670,7 +713,7 @@ static ASTNode* statement() {
                 return returnNode(returnToken, nullptr);
             }
             else {
-                return returnNode(returnToken, expression());
+                return returnNode(returnToken, expression(stringDeduplicator));
             }
         }
         default: {
@@ -679,7 +722,7 @@ static ASTNode* statement() {
             popToken.length = 0;
             popToken.line = parser.current.line;
             popToken.type = TOKEN_POP;
-            ASTNode* expressionStatement = unaryNode(popToken, expression());
+            ASTNode* expressionStatement = unaryNode(popToken, expression(stringDeduplicator));
             return expressionStatement;
         }
     }
@@ -744,7 +787,7 @@ static ASTNode* block(StringDeduplicator& stringDeduplicator, uint8_t depth) {
         return blockNode(colonToken, statements, depth);
     }
     else {
-        statements.push_back(statement());
+        statements.push_back(statement(stringDeduplicator));
 
         return blockNode(colonToken, statements, depth);
     }
@@ -767,7 +810,7 @@ static ASTNode* varOrFuncDeclaration(StringDeduplicator& stringDeduplicator, uin
     if(parser.current.type == TOKEN_EQUAL) {
         advance();
 
-        ASTNode* initializerNode = expression();
+        ASTNode* initializerNode = expression(stringDeduplicator);
         return varDecNode(decToken, typeNode, nameNode, initializerNode, isConst);
     }
     else if(parser.current.type == TOKEN_LEFT_PAREN) {
@@ -865,7 +908,7 @@ static ASTNode* ifStatement(StringDeduplicator& stringDeduplicator, uint8_t dept
     Token ifToken = parser.current;
     advance();
 
-    ASTNode* condition = expression();
+    ASTNode* condition = expression(stringDeduplicator);
 
     ASTNode* successBlock = block(stringDeduplicator, depth);
 
@@ -891,7 +934,7 @@ static ASTNode* whileStatement(StringDeduplicator& stringDeduplicator, uint8_t d
     Token whileToken = parser.current;
     advance();
 
-    ASTNode* condition = expression();
+    ASTNode* condition = expression(stringDeduplicator);
 
     ASTNode* codeBlock = block(stringDeduplicator, depth);
 
@@ -912,14 +955,14 @@ static ASTNode* forStatement(StringDeduplicator& stringDeduplicator, uint8_t dep
     if(parser.current.type == TOKEN_RANGE) {
         advance();
         consume(TOKEN_LEFT_PAREN, "Expected left paren '(' after range");
-        vector<ASTNode*> rangeArgs = {expression()};
+        vector<ASTNode*> rangeArgs = {expression(stringDeduplicator)};
         if(parser.current.type == TOKEN_COMMA) {
             advance();
-            rangeArgs.push_back(expression());
+            rangeArgs.push_back(expression(stringDeduplicator));
 
             if(parser.current.type == TOKEN_COMMA) {
                 advance();
-                rangeArgs.push_back(expression());
+                rangeArgs.push_back(expression(stringDeduplicator));
             }
         }
         consume(TOKEN_RIGHT_PAREN, "Expected right paren ')' after range arguments");
@@ -938,7 +981,7 @@ static ASTNode* declaration(StringDeduplicator& stringDeduplicator, uint8_t dept
             return varOrFuncDeclaration(stringDeduplicator, depth, false);
         }
         else {
-            return statement();
+            return statement(stringDeduplicator);
         }
     }
     else if(parser.current.type == TOKEN_CONST) {
@@ -955,7 +998,7 @@ static ASTNode* declaration(StringDeduplicator& stringDeduplicator, uint8_t dept
         return whileStatement(stringDeduplicator, depth);
     }
     else {
-        return statement();
+        return statement(stringDeduplicator);
     }
 }
 
@@ -1905,16 +1948,37 @@ static Type* typeCheckFunc(ASTNode* expression, StringDeduplicator& stringDedupl
         vector<VarType>& varTypes, uint8_t depth, vector<WolfCallable*>& funcSignatures) {
     FuncNode* func = (FuncNode*) expression;
 
-    Value funcName = getString(func->nameNode->token.asString(), stringDeduplicator);
+    Value funcName;
 
     WolfCallable* funcSignature;
 
-    for(int i = 0; i < funcSignatures.size(); i++) {
-        funcSignature = funcSignatures[i];
-        
-        if(funcSignature->nameBytes == funcName.bytes) {
-            break;
+    if(func->nameNode != nullptr) {
+        funcName = getString(func->nameNode->token.asString(), stringDeduplicator);
+
+        for(int i = 0; i < funcSignatures.size(); i++) {
+            funcSignature = funcSignatures[i];
+            
+            if(funcSignature->nameBytes == funcName.bytes) {
+                break;
+            }
         }
+    }
+    else {
+        funcName.bytes = nullptr;
+
+        vector<Type*> paramTypes = {};
+
+        for(int i = 0; i < func->paramTypeNodes.size(); i++) {
+            paramTypes.push_back(typeCheckType(func->paramTypeNodes[i]));
+        }
+
+        funcSignature = new WolfCallable(
+            typeCheckType(func->returnTypeNode),
+            paramTypes,
+            nullptr,
+            new Chunk(),
+            {}
+        );
     }
 
     depth = 1;
@@ -1924,6 +1988,16 @@ static Type* typeCheckFunc(ASTNode* expression, StringDeduplicator& stringDedupl
     for(int i = 0; i < varTypes.size(); i++) {
         if(varTypes[i].depth == 0) {
             insideVarTypes.push_back(varTypes[i]);
+        }
+        else {
+            if(!varTypes[i].type->isInstanceOf(&typeConst)) {
+                VarType varType = varTypes[i];
+                varType.type = createOrGetVariation(&typeConst, {varTypes[i].type});
+                insideVarTypes.push_back(varType);
+            }
+            else {
+                insideVarTypes.push_back(varTypes[i]);
+            }
         }
     }
 
@@ -1943,7 +2017,19 @@ static Type* typeCheckFunc(ASTNode* expression, StringDeduplicator& stringDedupl
     typeCheckStatement(func->block, stringDeduplicator, insideVarTypes, depth, funcSignatures,
             funcSignature->returnType);
 
-    return &typeVoid;
+    if(func->nameNode != nullptr) return &typeVoid;
+
+    vector<Type*> typeParams = {};
+
+    typeParams.push_back(funcSignature->returnType);
+
+    for(int i = 0; i < funcSignature->paramTypes.size(); i++) {
+        typeParams.push_back(funcSignature->paramTypes[i]);
+    }
+
+    delete funcSignature;
+
+    return createOrGetVariation(&typeCallable, typeParams);
 }
 
 static Type* typeCheckIf(ASTNode* expression, StringDeduplicator& stringDeduplicator,
@@ -2789,28 +2875,52 @@ static void compileBlock(ASTNode* expression, StringDeduplicator& stringDeduplic
 
 static void compileFunc(ASTNode* expression, StringDeduplicator& stringDeduplicator,
         vector<VarType>& varTypes, uint8_t depth, uint32_t innerLoopStart, uint8_t innerLoopDepth,
-        vector<uint32_t>& breakAddresses, vector<WolfCallable*>& funcSignatures) {
+        vector<uint32_t>& breakAddresses, vector<WolfCallable*>& funcSignatures, bool inFunc) {
     FuncNode* func = (FuncNode*) expression;
 
     Chunk* oldChunk = currentChunk;
 
-    Value funcName = getString(func->nameNode->token.asString(), stringDeduplicator);
-
-    printf("Found func name\n");
-
+    Value funcName;
     WolfCallable* funcSignature;
 
-    for(int i = 0; i < funcSignatures.size(); i++) {
-        funcSignature = funcSignatures[i];
+    bool isLambda = false;
+    
+    if(func->nameNode != nullptr) {
+        funcName = getString(func->nameNode->token.asString(), stringDeduplicator);
+        printf("Found func name\n");
 
-        if(funcSignature->nameBytes == funcName.bytes) {
-            currentChunk = funcSignature->chunk;
-            printf("Found match\n");
-            break;
+        for(int i = 0; i < funcSignatures.size(); i++) {
+            funcSignature = funcSignatures[i];
+
+            if(funcSignature->nameBytes == funcName.bytes) {
+                printf("Found match\n");
+                break;
+            }
         }
+
+        printf("Found func signature\n");
+    }
+    else {
+        isLambda = true;
+
+        funcName.bytes = nullptr;
+
+        vector<Type*> paramTypes = {};
+
+        for(int i = 0; i < func->paramTypeNodes.size(); i++) {
+            paramTypes.push_back(typeCheckType(func->paramTypeNodes[i]));
+        }
+
+        funcSignature = new WolfCallable(
+            typeCheckType(func->returnTypeNode),
+            paramTypes,
+            nullptr,
+            new Chunk(),
+            {}
+        );
     }
 
-    printf("Found func signature\n");
+    currentChunk = funcSignature->chunk;
 
     depth = 0;
 
@@ -2820,9 +2930,6 @@ static void compileFunc(ASTNode* expression, StringDeduplicator& stringDeduplica
         if(varTypes[i].depth == 0) {
             insideVarTypes.push_back(varTypes[i]);
         }
-        else {
-            break;
-        }
     }
 
     for(int i = 0; i < func->paramTypeNodes.size(); i++) {
@@ -2831,6 +2938,22 @@ static void compileFunc(ASTNode* expression, StringDeduplicator& stringDeduplica
             typeCheckType(func->paramTypeNodes[i]),
             1
         });
+    }
+
+    for(int i = 0; i < varTypes.size(); i++) {
+        if(varTypes[i].depth > 0) {
+            if(!varTypes[i].type->isInstanceOf(&typeConst)) {
+                VarType varType = varTypes[i];
+                varType.type = createOrGetVariation(&typeConst, {varTypes[i].type});
+                varType.depth = 1;
+                insideVarTypes.push_back(varType);
+            }
+            else {
+                VarType varType = varTypes[i];
+                varType.depth = 1;
+                insideVarTypes.push_back(varType);
+            }
+        }
     }
 
     vector<uint32_t> newBreakAddresses = {};
@@ -2868,6 +2991,47 @@ static void compileFunc(ASTNode* expression, StringDeduplicator& stringDeduplica
     emitByte(0, func->token.line);
 
     currentChunk = oldChunk;
+
+    if(isLambda) {
+        emitConstant(Value(funcSignature), func->token.line);
+        emitByte(OP_DUPLICATE_LAMBDA, func->token.line);
+
+        for(int i = 0; i < varTypes.size(); i++) {
+            if(varTypes[i].depth > 0) {
+                int varStackPosition = i * 3 + 2;
+                if(inFunc) {
+                    for(int i = 0; i < varTypes.size(); i++) {
+                        if(varTypes[i].depth == 0) {
+                            varStackPosition -= 3;
+                        }
+                        else {
+                            break;
+                        }
+                    }
+                }
+
+                emitConstant(newIntValue(varStackPosition - 2), func->token.line);
+                if(inFunc) {
+                    emitByte(OP_ADD_FUNC_STACK_OFFSET, func->token.line);
+                }
+                emitByte(OP_GET_IN_PLACE, func->token.line);
+
+                emitConstant(newIntValue(varStackPosition - 1), func->token.line);
+                if(inFunc) {
+                    emitByte(OP_ADD_FUNC_STACK_OFFSET, func->token.line);
+                }
+                emitByte(OP_GET_IN_PLACE, func->token.line);
+
+                emitConstant(newIntValue(varStackPosition), func->token.line);
+                if(inFunc) {
+                    emitByte(OP_ADD_FUNC_STACK_OFFSET, func->token.line);
+                }
+                emitByte(OP_GET_IN_PLACE, func->token.line);
+
+                emitByte(OP_FREEZE_TO_LAMBDA, func->token.line);
+            }
+        }
+    }
 }
 
 static void compileIf(ASTNode* expression, StringDeduplicator& stringDeduplicator,
@@ -3246,7 +3410,7 @@ static void compileStatement(ASTNode* expression, StringDeduplicator& stringDedu
         }
         case AST_FUNC: {
             compileFunc(expression, stringDeduplicator, varTypes, depth, innerLoopStart,
-                    innerLoopDepth, breakAddresses, funcSignatures);
+                    innerLoopDepth, breakAddresses, funcSignatures, inFunc);
             printf("Deleting func\n");
             delete (FuncNode*) expression;
             return;
@@ -3315,7 +3479,8 @@ bool compile(const char* source, Chunk* chunk, StringDeduplicator& stringDedupli
                 typeCheckType(func->returnTypeNode),
                 paramTypes,
                 getString(func->nameNode->token.asString(), stringDeduplicator).bytes,
-                new Chunk()
+                new Chunk(),
+                {}
             );
 
             printf("Function name: %s\n", func->nameNode->token.asString());

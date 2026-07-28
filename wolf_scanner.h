@@ -46,6 +46,7 @@ typedef enum {
     TOKEN_SWITCH,
     TOKEN_FOR, TOKEN_WHILE,
     TOKEN_IN, TOKEN_RANGE,
+    TOKEN_LAMBDA,
     TOKEN_CLASS, TOKEN_STRUCT,
     // Internal only tokens
     TOKEN_POP,
@@ -236,6 +237,7 @@ struct Token {
             case TOKEN_SWITCH: return new char[7]{'s', 'w', 'i', 't', 'c', 'h', '\0'};
             case TOKEN_FOR: return new char[4]{'f', 'o', 'r', '\0'};
             case TOKEN_WHILE: return new char[6]{'w', 'h', 'i', 'l', 'e', '\0'};
+            case TOKEN_LAMBDA: return new char[7]{'l', 'a', 'm', 'b', 'd', 'a', '\0'};
             case TOKEN_CLASS: return new char[6]{'c', 'l', 'a', 's', 's', '\0'};
             case TOKEN_STRUCT: return new char[7]{'s', 't', 'r', 'u', 'c', 't', '\0'};
             case TOKEN_POP: return new char[4]{'p', 'o', 'p', '\0'};

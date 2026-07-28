@@ -1883,7 +1883,12 @@ struct VM {
                 }
                 case OP_CALL: {
                     Callable* callable = stack[stackStartSize - 1].callable;
-                    printf("Running callable %s\n", getString(Value(callable->nameBytes)));
+                    if(callable->nameBytes != nullptr) {
+                        printf("Running callable %s\n", getString(Value(callable->nameBytes)));
+                    }
+                    else {
+                        printf("Running lambda\n");
+                    }
                     stack.pop_back();
 
                     if(callable->callableType == WOLF_CALLABLE) {
@@ -1900,6 +1905,11 @@ struct VM {
                         index = 0;
                         funcStackOffset = stack.size() - 3 * paramCount;
 
+                        for(int i = 0; i < wolfCallable->frozenVars.size(); i++) {
+                            printf("Putting frozen var on the stack\n");
+                            stack.push_back(Value(wolfCallable->frozenVars[i]));
+                        }
+
                         run();
 
                         chunk = oldChunk;
@@ -1910,6 +1920,51 @@ struct VM {
                         NativeCallable* nativeCallable = (NativeCallable*) callable;
                         nativeCallable->definition(this);
                     }
+
+                    break;
+                }
+                case OP_DUPLICATE_LAMBDA: {
+                    Value lambda = stack.back();
+
+                    printf("Got lambda\n");
+
+                    WolfCallable* callable = (WolfCallable*) lambda.callable;
+                    WolfCallable* duplicateCallable = new WolfCallable(
+                        callable->returnType,
+                        callable->paramTypes,
+                        callable->nameBytes,
+                        callable->chunk,
+                        callable->frozenVars
+                    );
+
+                    printf("Duplicated callable\n");
+
+                    stack[stack.size() - 1].callable = duplicateCallable;
+
+                    break;
+                }
+                case OP_FREEZE_TO_LAMBDA: {
+                    Value varValue = stack.back();
+                    stack.pop_back();
+                    Value varName = stack.back();
+                    stack.pop_back();
+                    Value varTypeAndDepth = stack.back();
+                    stack.pop_back();
+                    Value lambda = stack.back();
+
+                    varTypeAndDepth.i = (varTypeAndDepth.i & 255) | (1 << 8);
+
+                    WolfCallable* callable = (WolfCallable*) lambda.callable;
+
+                    printf("Chunk size: %d\n", callable->chunk->code.size());
+
+                    printf("Frozen var count: %d\n", callable->frozenVars.size());
+
+                    callable->frozenVars.push_back(varTypeAndDepth.i);
+                    callable->frozenVars.push_back(varName.i);
+                    callable->frozenVars.push_back(varValue.i);
+
+                    stack[stack.size() - 1] = lambda;
 
                     break;
                 }

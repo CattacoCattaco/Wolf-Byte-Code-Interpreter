@@ -133,6 +133,7 @@ uint8_t getTypeTag(Type* type) {
 
     if(type == &typeError) return TAG_ERROR;
     if(type == &typeVoid) return TAG_VOID;
+    if(type->isInstanceOf(&typeCallable)) return TAG_CALLABLE;
     if(type == &typeAny) return TAG_ANY;
     if(type == &typeNullable) return TAG_NULLABLE;
     if(type == &typeBool) return TAG_BOOL;
@@ -174,6 +175,7 @@ Type* getTagType(uint8_t tag) {
     switch(tag) {
         case TAG_ERROR: return &typeError;
         case TAG_VOID: return &typeVoid;
+        case TAG_CALLABLE: return &typeCallable;
         case TAG_ANY: return &typeAny;
         case TAG_NULLABLE: return &typeNullable;
         case TAG_BOOL: return &typeBool;

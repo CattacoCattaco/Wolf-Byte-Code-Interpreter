@@ -228,10 +228,25 @@ const int constant = 5
 
 print(constant)
 
-print(cos(3.14))
+const float pi = 3.14159
 
-print(sin(3.14))
+print(cos(pi))
 
-print(tan(3.14))
+print(sin(pi))
+
+print(tan(pi / 4))
+
+Callable{int, int} squareFunc = lambda int(int x):
+    return x * x
+
+print(squareFunc(4))
+print((lambda int(int x):
+    return x + 3)(3))
+
+Callable{int, int} getAddX(int x):
+    return lambda int(int y):
+        return y + x
+
+print(getAddX(1)(1))
 
 print(x)
