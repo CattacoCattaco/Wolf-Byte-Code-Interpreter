@@ -2077,5 +2077,8 @@ InterpretResult run(const char* source);
 void native_cos(VM* vm);
 void native_sin(VM* vm);
 void native_tan(VM* vm);
+void native_arccos(VM* vm);
+void native_arcsin(VM* vm);
+void native_arctan(VM* vm);
 
 #endif
