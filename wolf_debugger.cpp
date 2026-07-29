@@ -179,16 +179,28 @@ int disassembleInstruction(Chunk* chunk, int offset) {
 			return simpleInstruction("OP_GREATER_FLOAT", offset);
 		case OP_GREATER_TAGGED:
 			return simpleInstruction("OP_GREATER_TAGGED", offset);
+		case OP_REREFERENCE_STRING:
+			return simpleInstruction("OP_REREFERENCE_STRING", offset);
 		case OP_PRINT:
 			return simpleInstruction("OP_PRINT", offset);
+		case OP_DUPLICATE:
+			return simpleInstruction("OP_DUPLICATE", offset);
 		case OP_POP:
 			return simpleInstruction("OP_POP", offset);
+		case OP_DUPLICATE_LAMBDA:
+			return simpleInstruction("OP_DUPLICATE_LAMBDA", offset);
+		case OP_FREEZE_TO_LAMBDA:
+			return simpleInstruction("OP_DUPLICATE_LAMBDA", offset);
     	case OP_SET:
 			return simpleInstruction("OP_SET", offset);
+    	case OP_ADD_FUNC_STACK_OFFSET:
+			return simpleInstruction("OP_ADD_FUNC_STACK_OFFSET", offset);
     	case OP_GET_IN_PLACE:
 			return simpleInstruction("OP_GET_IN_PLACE", offset);
     	case OP_GET_STRING:
 			return simpleInstruction("OP_GET_STRING", offset);
+    	case OP_CALL:
+			return simpleInstruction("OP_CALL", offset);
     	case OP_END_BLOCK:
 			return endBlockInstruction("OP_END_BLOCK", chunk, offset);
     	case OP_GOTO_COND:
