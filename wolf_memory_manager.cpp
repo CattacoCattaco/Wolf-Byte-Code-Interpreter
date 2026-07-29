@@ -4,6 +4,12 @@
 #include "wolf_memory_manager.h"
 
 void* reallocate(void* pointer, size_t oldSize, size_t newSize) {
+	if (newSize > oldSize) {
+		#ifdef DEBUG_STRESS_GC
+			collectGarbage();
+		#endif
+	}
+	
 	if (newSize == 0) {
 		delete[] ((uint8_t*)pointer);
 		return nullptr;
@@ -15,6 +21,16 @@ void* reallocate(void* pointer, size_t oldSize, size_t newSize) {
 	}
 	delete[] ((uint8_t*)pointer);
 	return (void*)result;
+}
+
+void collectGarbage() {
+	#ifdef DEBUG_LOG_GC
+		printf("Starting garbage collection\n");
+	#endif
+
+	#ifdef DEBUG_LOG_GC
+		printf("Done with garbage collection\n");
+	#endif
 }
 
 void checkHeap() {

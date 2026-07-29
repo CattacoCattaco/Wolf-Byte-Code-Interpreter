@@ -3,6 +3,11 @@
 
 #include "wolf_common.h"
 
+#ifdef DEBUG_LOG_GC
+#include <stdio.h>
+#include "wolf_debugger.h"
+#endif
+
 #define GROW_CAPACITY(capacity, min_size) \
     (capacity < min_size ? min_size : capacity << 1)
 
@@ -17,6 +22,7 @@
     reallocate(pointer, sizeof(type) * (oldCount), 0)
 
 void* reallocate(void* pointer, size_t oldSize, size_t newSize);
+void collectGarbage();
 void checkHeap();
 
 #endif
