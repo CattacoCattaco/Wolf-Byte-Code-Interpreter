@@ -29,6 +29,7 @@ struct VM;
 
 struct Object {
     Type* type;
+    bool marked = false;
 };
 
 struct TaggedValue {

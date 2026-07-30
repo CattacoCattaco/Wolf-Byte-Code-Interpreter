@@ -1,7 +1,12 @@
 #include <stdlib.h>
 #include <stdio.h>
 
+#include "wolf_vm.h"
 #include "wolf_memory_manager.h"
+
+vector<Object*> objects;
+vector<uint64_t> objectStackAddresses;
+vector<Object*> greyObjects = {};
 
 void* reallocate(void* pointer, size_t oldSize, size_t newSize) {
 	if (newSize > oldSize) {
@@ -23,10 +28,60 @@ void* reallocate(void* pointer, size_t oldSize, size_t newSize) {
 	return (void*)result;
 }
 
+void markObject(Object* object) {
+	if(object == nullptr || object->marked) {
+		return;
+	}
+
+	#ifdef DEBUG_LOG_GC
+		printf("Marked object\n");
+	#endif
+
+	object->marked = true;
+
+	greyObjects.push_back(object);
+}
+
+void markRoots() {
+	for(int i = 0; i < objectStackAddresses.size(); i++) {
+		markObject(getVM().stack[objectStackAddresses[i]].object);
+	}
+}
+
+void markObectReferences(Object* object) {
+	switch(getTypeTag(object->type)) {
+		case TAG_NUMBER:
+		case TAG_STRING: {
+			break;
+		}
+		case TAG_ANY: {
+			TaggedValue* taggedValue = (TaggedValue*) object;
+			if(!taggedValue->tagType->inPlace) {
+				markObject(taggedValue->value.object);
+			}
+			break;
+		}
+		case TAG_CALLABLE: {
+			Callable* callable = (Callable*) object;
+			markObject(callable->name);
+		}
+	}
+}
+
+void traceReferences() {
+	while(!greyObjects.empty()) {
+		Object* object = greyObjects.back();
+		greyObjects.pop_back();
+	}
+}
+
 void collectGarbage() {
 	#ifdef DEBUG_LOG_GC
 		printf("Starting garbage collection\n");
 	#endif
+
+	markRoots();
+	traceReferences();
 
 	#ifdef DEBUG_LOG_GC
 		printf("Done with garbage collection\n");
