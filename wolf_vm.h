@@ -98,12 +98,8 @@ struct VM {
             if(type == &typeString) {
                 stringDeduplicator.removeReference(value, 0);
             }
-            else if(type == &typeAny && value.bytes[0] == TAG_STRING) {
-                stringDeduplicator.removeReference(detagValue(value), 0);
-                delete[] value.bytes;
-            }
-            else if(!type->inPlace) {
-                delete[] value.bytes;
+            else if(type == &typeAny && ((TaggedValue*) value.object)->tagType == &typeString) {
+                stringDeduplicator.removeReference(detagValue(value), 1);
             }
 
             stringDeduplicator.removeReference(identifier, 0);
@@ -184,7 +180,9 @@ struct VM {
                 case OP_BIT_NOT_TAGGED: {
                     Value a = stack[stackStartSize - 1];
 
-                    uint8_t typeTag = a.bytes[0];
+                    TaggedValue* taggedValueA = (TaggedValue*) a.object;
+
+                    uint8_t typeTag = getTypeTag(taggedValueA->tagType);
                     Value detagged = detagValue(a);
                     switch(typeTag) {
                         case TAG_CHAR: {
@@ -222,7 +220,9 @@ struct VM {
                 case OP_NEGATE_TAGGED: {
                     Value a = stack[stackStartSize - 1];
 
-                    uint8_t typeTag = a.bytes[0];
+                    TaggedValue* taggedValueA = (TaggedValue*) a.object;
+
+                    uint8_t typeTag = getTypeTag(taggedValueA->tagType);
                     Value detagged = detagValue(a);
                     switch(typeTag) {
                         case TAG_CHAR: {
@@ -286,12 +286,14 @@ struct VM {
                 }
                 case OP_ADD_TAGGED: {
                     Value b = stack[stackStartSize - 1];
-                    stack.pop_back();
-                    uint8_t bTypeTag = b.bytes[0];
+                    TaggedValue* taggedValueB = (TaggedValue*) b.object;
+                    uint8_t bTypeTag = getTypeTag(taggedValueB->tagType);
                     Value bDetagged = detagValue(b);
+                    stack.pop_back();
 
                     Value a = stack[stackStartSize - 2];
-                    uint8_t aTypeTag = a.bytes[0];
+                    TaggedValue* taggedValueA = (TaggedValue*) a.object;
+                    uint8_t aTypeTag = getTypeTag(taggedValueA->tagType);
                     Value aDetagged = detagValue(a);
 
                     Value result;
@@ -442,12 +444,14 @@ struct VM {
                 }
                 case OP_SUBTRACT_TAGGED: {
                     Value b = stack[stackStartSize - 1];
-                    stack.pop_back();
-                    uint8_t bTypeTag = b.bytes[0];
+                    TaggedValue* taggedValueB = (TaggedValue*) b.object;
+                    uint8_t bTypeTag = getTypeTag(taggedValueB->tagType);
                     Value bDetagged = detagValue(b);
+                    stack.pop_back();
 
                     Value a = stack[stackStartSize - 2];
-                    uint8_t aTypeTag = a.bytes[0];
+                    TaggedValue* taggedValueA = (TaggedValue*) a.object;
+                    uint8_t aTypeTag = getTypeTag(taggedValueA->tagType);
                     Value aDetagged = detagValue(a);
 
                     Value result;
@@ -578,12 +582,14 @@ struct VM {
                 }
                 case OP_MULTIPLY_TAGGED: {
                     Value b = stack[stackStartSize - 1];
-                    stack.pop_back();
-                    uint8_t bTypeTag = b.bytes[0];
+                    TaggedValue* taggedValueB = (TaggedValue*) b.object;
+                    uint8_t bTypeTag = getTypeTag(taggedValueB->tagType);
                     Value bDetagged = detagValue(b);
+                    stack.pop_back();
 
                     Value a = stack[stackStartSize - 2];
-                    uint8_t aTypeTag = a.bytes[0];
+                    TaggedValue* taggedValueA = (TaggedValue*) a.object;
+                    uint8_t aTypeTag = getTypeTag(taggedValueA->tagType);
                     Value aDetagged = detagValue(a);
 
                     Value result;
@@ -714,12 +720,14 @@ struct VM {
                 }
                 case OP_DIVIDE_TAGGED: {
                     Value b = stack[stackStartSize - 1];
-                    stack.pop_back();
-                    uint8_t bTypeTag = b.bytes[0];
+                    TaggedValue* taggedValueB = (TaggedValue*) b.object;
+                    uint8_t bTypeTag = getTypeTag(taggedValueB->tagType);
                     Value bDetagged = detagValue(b);
+                    stack.pop_back();
 
                     Value a = stack[stackStartSize - 2];
-                    uint8_t aTypeTag = a.bytes[0];
+                    TaggedValue* taggedValueA = (TaggedValue*) a.object;
+                    uint8_t aTypeTag = getTypeTag(taggedValueA->tagType);
                     Value aDetagged = detagValue(a);
 
                     Value result;
@@ -850,12 +858,14 @@ struct VM {
                 }
                 case OP_EXPONENTIATE_TAGGED: {
                     Value b = stack[stackStartSize - 1];
-                    stack.pop_back();
-                    uint8_t bTypeTag = b.bytes[0];
+                    TaggedValue* taggedValueB = (TaggedValue*) b.object;
+                    uint8_t bTypeTag = getTypeTag(taggedValueB->tagType);
                     Value bDetagged = detagValue(b);
+                    stack.pop_back();
 
                     Value a = stack[stackStartSize - 2];
-                    uint8_t aTypeTag = a.bytes[0];
+                    TaggedValue* taggedValueA = (TaggedValue*) a.object;
+                    uint8_t aTypeTag = getTypeTag(taggedValueA->tagType);
                     Value aDetagged = detagValue(a);
 
                     Value result;
@@ -992,7 +1002,7 @@ struct VM {
                     stack.pop_back();
                     Value a = stack[stackStartSize - 2];
 
-                    stack[stackStartSize - 2] = newBoolValue(a.bytes == b.bytes);
+                    stack[stackStartSize - 2] = newBoolValue(a.object == b.object);
 
                     stringDeduplicator.removeReference(a, 0);
                     stringDeduplicator.removeReference(b, 0);
@@ -1001,12 +1011,14 @@ struct VM {
                 }
                 case OP_EQUAL_TAGGED: {
                     Value b = stack[stackStartSize - 1];
-                    stack.pop_back();
-                    uint8_t bTypeTag = b.bytes[0];
+                    TaggedValue* taggedValueB = (TaggedValue*) b.object;
+                    uint8_t bTypeTag = getTypeTag(taggedValueB->tagType);
                     Value bDetagged = detagValue(b);
+                    stack.pop_back();
 
                     Value a = stack[stackStartSize - 2];
-                    uint8_t aTypeTag = a.bytes[0];
+                    TaggedValue* taggedValueA = (TaggedValue*) a.object;
+                    uint8_t aTypeTag = getTypeTag(taggedValueA->tagType);
                     Value aDetagged = detagValue(a);
 
                     bool result;
@@ -1016,7 +1028,7 @@ struct VM {
                             stringDeduplicator.removeReference(aDetagged, 0);
 
                             if(bTypeTag == TAG_STRING) {
-                                result = a.bytes == b.bytes;
+                                result = a.object == b.object;
                                 stringDeduplicator.removeReference(bDetagged, 0);
                             }
                             else {
@@ -1132,12 +1144,14 @@ struct VM {
                 }
                 case OP_LESS_TAGGED: {
                     Value b = stack[stackStartSize - 1];
-                    stack.pop_back();
-                    uint8_t bTypeTag = b.bytes[0];
+                    TaggedValue* taggedValueB = (TaggedValue*) b.object;
+                    uint8_t bTypeTag = getTypeTag(taggedValueB->tagType);
                     Value bDetagged = detagValue(b);
+                    stack.pop_back();
 
                     Value a = stack[stackStartSize - 2];
-                    uint8_t aTypeTag = a.bytes[0];
+                    TaggedValue* taggedValueA = (TaggedValue*) a.object;
+                    uint8_t aTypeTag = getTypeTag(taggedValueA->tagType);
                     Value aDetagged = detagValue(a);
 
                     bool result;
@@ -1262,12 +1276,14 @@ struct VM {
                 }
                 case OP_GREATER_TAGGED: {
                     Value b = stack[stackStartSize - 1];
-                    stack.pop_back();
-                    uint8_t bTypeTag = b.bytes[0];
+                    TaggedValue* taggedValueB = (TaggedValue*) b.object;
+                    uint8_t bTypeTag = getTypeTag(taggedValueB->tagType);
                     Value bDetagged = detagValue(b);
+                    stack.pop_back();
 
                     Value a = stack[stackStartSize - 2];
-                    uint8_t aTypeTag = a.bytes[0];
+                    TaggedValue* taggedValueA = (TaggedValue*) a.object;
+                    uint8_t aTypeTag = getTypeTag(taggedValueA->tagType);
                     Value aDetagged = detagValue(a);
 
                     bool result;
@@ -1385,12 +1401,14 @@ struct VM {
                 }
                 case OP_AND_TAGGED: {
                     Value b = stack[stackStartSize - 1];
-                    stack.pop_back();
-                    uint8_t bTypeTag = b.bytes[0];
+                    TaggedValue* taggedValueB = (TaggedValue*) b.object;
+                    uint8_t bTypeTag = getTypeTag(taggedValueB->tagType);
                     Value bDetagged = detagValue(b);
+                    stack.pop_back();
 
                     Value a = stack[stackStartSize - 2];
-                    uint8_t aTypeTag = a.bytes[0];
+                    TaggedValue* taggedValueA = (TaggedValue*) a.object;
+                    uint8_t aTypeTag = getTypeTag(taggedValueA->tagType);
                     Value aDetagged = detagValue(a);
 
                     Value result;
@@ -1473,12 +1491,14 @@ struct VM {
                 }
                 case OP_OR_TAGGED: {
                     Value b = stack[stackStartSize - 1];
-                    stack.pop_back();
-                    uint8_t bTypeTag = b.bytes[0];
+                    TaggedValue* taggedValueB = (TaggedValue*) b.object;
+                    uint8_t bTypeTag = getTypeTag(taggedValueB->tagType);
                     Value bDetagged = detagValue(b);
+                    stack.pop_back();
 
                     Value a = stack[stackStartSize - 2];
-                    uint8_t aTypeTag = a.bytes[0];
+                    TaggedValue* taggedValueA = (TaggedValue*) a.object;
+                    uint8_t aTypeTag = getTypeTag(taggedValueA->tagType);
                     Value aDetagged = detagValue(a);
 
                     Value result;
@@ -1561,12 +1581,14 @@ struct VM {
                 }
                 case OP_XOR_TAGGED: {
                     Value b = stack[stackStartSize - 1];
-                    stack.pop_back();
-                    uint8_t bTypeTag = b.bytes[0];
+                    TaggedValue* taggedValueB = (TaggedValue*) b.object;
+                    uint8_t bTypeTag = getTypeTag(taggedValueB->tagType);
                     Value bDetagged = detagValue(b);
+                    stack.pop_back();
 
                     Value a = stack[stackStartSize - 2];
-                    uint8_t aTypeTag = a.bytes[0];
+                    TaggedValue* taggedValueA = (TaggedValue*) a.object;
+                    uint8_t aTypeTag = getTypeTag(taggedValueA->tagType);
                     Value aDetagged = detagValue(a);
 
                     Value result;
@@ -1649,12 +1671,14 @@ struct VM {
                 }
                 case OP_LEFT_SHIFT_TAGGED: {
                     Value b = stack[stackStartSize - 1];
-                    stack.pop_back();
-                    uint8_t bTypeTag = b.bytes[0];
+                    TaggedValue* taggedValueB = (TaggedValue*) b.object;
+                    uint8_t bTypeTag = getTypeTag(taggedValueB->tagType);
                     Value bDetagged = detagValue(b);
+                    stack.pop_back();
 
                     Value a = stack[stackStartSize - 2];
-                    uint8_t aTypeTag = a.bytes[0];
+                    TaggedValue* taggedValueA = (TaggedValue*) a.object;
+                    uint8_t aTypeTag = getTypeTag(taggedValueA->tagType);
                     Value aDetagged = detagValue(a);
 
                     Value result;
@@ -1737,12 +1761,14 @@ struct VM {
                 }
                 case OP_RIGHT_SHIFT_TAGGED: {
                     Value b = stack[stackStartSize - 1];
-                    stack.pop_back();
-                    uint8_t bTypeTag = b.bytes[0];
+                    TaggedValue* taggedValueB = (TaggedValue*) b.object;
+                    uint8_t bTypeTag = getTypeTag(taggedValueB->tagType);
                     Value bDetagged = detagValue(b);
+                    stack.pop_back();
 
                     Value a = stack[stackStartSize - 2];
-                    uint8_t aTypeTag = a.bytes[0];
+                    TaggedValue* taggedValueA = (TaggedValue*) a.object;
+                    uint8_t aTypeTag = getTypeTag(taggedValueA->tagType);
                     Value aDetagged = detagValue(a);
 
                     Value result;
@@ -1882,9 +1908,9 @@ struct VM {
                     break;
                 }
                 case OP_CALL: {
-                    Callable* callable = stack[stackStartSize - 1].callable;
-                    if(callable->nameBytes != nullptr) {
-                        printf("Running callable %s\n", getString(Value(callable->nameBytes)));
+                    Callable* callable = (Callable*) stack[stackStartSize - 1].object;
+                    if(callable->name != nullptr) {
+                        printf("Running callable %s\n", getString(Value(callable->name)));
                     }
                     else {
                         printf("Running lambda\n");
@@ -1928,18 +1954,18 @@ struct VM {
 
                     printf("Got lambda\n");
 
-                    WolfCallable* callable = (WolfCallable*) lambda.callable;
+                    WolfCallable* callable = (WolfCallable*) lambda.object;
                     WolfCallable* duplicateCallable = new WolfCallable(
                         callable->returnType,
                         callable->paramTypes,
-                        callable->nameBytes,
+                        callable->name,
                         callable->chunk,
                         callable->frozenVars
                     );
 
                     printf("Duplicated callable\n");
 
-                    stack[stack.size() - 1].callable = duplicateCallable;
+                    stack[stack.size() - 1].object = duplicateCallable;
 
                     break;
                 }
@@ -1954,7 +1980,7 @@ struct VM {
 
                     varTypeAndDepth.i = (varTypeAndDepth.i & 255) | (1 << 8);
 
-                    WolfCallable* callable = (WolfCallable*) lambda.callable;
+                    WolfCallable* callable = (WolfCallable*) lambda.object;
 
                     printf("Chunk size: %d\n", callable->chunk->code.size());
 
@@ -2025,7 +2051,7 @@ struct VM {
                 case OP_DETAG_AS: {
                     uint8_t newTag = readByte();
 
-                    uint8_t oldTag = stack[stackStartSize - 1].bytes[0];
+                    uint8_t oldTag = ((TaggedValue*) stack[stackStartSize - 1].object)->tagType;
                     Value detagged = detagValue(stack[stackStartSize - 1]);
 
                     printf("Detagged\n");

@@ -12,7 +12,7 @@ struct StringDeduplicator {
         strings.keyMatchFunc = stringsMatchByChars;
         strings.valueMatchFunc = [](int64_t a, int64_t b){return a == b;};
         strings.keyHashFunc = hashStringByChars;
-        strings.emptyKey.bytes = nullptr;
+        strings.emptyKey.object = nullptr;
         strings.emptyValue = 0;
         strings.tombstoneValue = -1;
     }
@@ -26,8 +26,8 @@ struct StringDeduplicator {
         DictionaryEntry<Value, int64_t>* entry = strings.findEntry(tempValue);
 
         if(stringsMatchByChars(entry->key, tempValue)) {
-            if(tempValue.bytes != entry->key.bytes) {
-                delete[] tempValue.bytes;
+            if(tempValue.object != entry->key.object) {
+                delete (String*) tempValue.object;
             }
             entry->value++;
             return entry->key;
@@ -47,7 +47,7 @@ struct StringDeduplicator {
     void removeReference(Value oldValue, int64_t removeAt) {
         DictionaryEntry<Value, int64_t>* entry = strings.findEntry(oldValue);
 
-        if(entry == nullptr || entry->key.bytes == nullptr) {
+        if(entry == nullptr || entry->key.object == nullptr) {
             return;
         }
 
@@ -55,8 +55,8 @@ struct StringDeduplicator {
 
         if(entry->value <= removeAt) {
             printf("Deleting string %s\n", getString(oldValue));
-            delete[] entry->key.bytes;
-            entry->key.bytes = nullptr;
+            delete (String*) entry->key.object;
+            entry->key.object = nullptr;
             entry->value = strings.tombstoneValue;
         }
     }
@@ -64,8 +64,8 @@ struct StringDeduplicator {
     void free() {
         for(int i = 0; i < strings.capacity; i++) {
             DictionaryEntry<Value, int64_t> entry = strings.entries[i];
-            if(entry.key.bytes != nullptr) {
-                delete[] entry.key.bytes;
+            if(entry.key.object != nullptr) {
+                delete (String*) entry.key.object;
             }
         }
 
@@ -80,7 +80,7 @@ struct StringDeduplicator {
 
         for(int i = 0; i < strings.capacity; i++) {
             DictionaryEntry<Value, int64_t> entry = strings.entries[i];
-            if(entry.key.bytes == nullptr) {
+            if(entry.key.object == nullptr) {
                 continue;
             }
 

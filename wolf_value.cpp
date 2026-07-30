@@ -10,120 +10,73 @@ uint8_t emptyByte = 0;
 Type typeVoid = {
     .name = "void",
     .inherits = nullptr,
-    .getSizeFn = getTaggedValueSize,
 };
 
 Type typeConst = {
     .name = "const",
     .inherits = nullptr,
-    .getSizeFn = getTaggedValueSize,
     .typeParamCount = 1
 };
 
 Type typeAny = {
     .name = "any",
     .inherits = nullptr,
-    .getSizeFn = getTaggedValueSize,
 };
 
 Type typeError = {
     .name = "error",
     .inherits = &typeAny,
-    .getSizeFn = getErrorSize,
 };
 
 Type typeNullable = {
     .name = "nullable",
     .inherits = &typeAny,
-    .getSizeFn = getNullableSize,
 };
 
 Type typeCallable = {
     .name = "Callable",
     .inherits = &typeNullable,
-    .getSizeFn = getCallableSize,
     .typeParamCount = -1,
 };
 
 Type typeBool = {
     .name = "bool",
     .inherits = &typeAny,
-    .getSizeFn = getBoolSize,
     .inPlace = true,
 };
 
 Type typeString = {
     .name = "string",
     .inherits = &typeAny,
-    .getSizeFn = getStringSize,
 };
 
 Type typeNumber = {
     .name = "num",
     .inherits = &typeAny,
-    .getSizeFn = getTaggedValueSize,
 };
 
 Type typeChar = {
     .name = "char",
     .inherits = &typeNumber,
-    .getSizeFn = getCharSize,
     .inPlace = true,
 };
 
 Type typeInt = {
     .name = "int",
     .inherits = &typeNumber,
-    .getSizeFn = getIntSize,
     .inPlace = true,
 };
 
 Type typeFloat = {
     .name = "float",
     .inherits = &typeNumber,
-    .getSizeFn = getFloatSize,
     .inPlace = true,
 };
 
-uint32_t getTaggedValueSize(Value value) {
-    uint8_t* bytes = getBytes(value);
-    return getTagType(bytes[0])->getSizeFn(detagValue(value));
-}
+uint32_t getStringLength(Value value) {
+    String* string = (String*) value.object;
 
-uint32_t getErrorSize(Value value) {
-    return 0;
-}
-
-uint32_t getNullableSize(Value value) {
-    return 0;
-}
-
-uint32_t getCallableSize(Value value) {
-    return sizeof(WolfCallable);
-}
-
-uint32_t getBoolSize(Value value) {
-    return 8;
-}
-
-uint32_t getStringSize(Value value) {
-    uint32_t length;
-
-    memcpy(&length, value.bytes, 4);
-
-    return length + 4;
-}
-
-uint32_t getCharSize(Value value) {
-    return 1;
-}
-
-uint32_t getIntSize(Value value) {
-    return 8;
-}
-
-uint32_t getFloatSize(Value value) {
-    return 4;
+    return string->length;
 }
 
 uint8_t getTypeTag(Type* type) {
@@ -147,28 +100,11 @@ uint8_t getTypeTag(Type* type) {
 }
 
 Value tagValue(Type* originalType, Value untagged) {
-    uint32_t untaggedSize = originalType->getSizeFn(untagged);
-    Value tagged;
-    uint8_t tag = getTypeTag(originalType);
-    
     if(originalType == &typeAny || originalType == &typeNumber) return untagged;
 
-    if(originalType->inPlace) {
-        tagged.bytes = new uint8_t[untaggedSize + 1];
-        memcpy(&tagged.bytes[1], &untagged.i, untaggedSize);
-    }
-    else if(originalType == &typeString) {
-        tagged.bytes = new uint8_t[sizeof(untagged.bytes)];
-        memcpy(&tagged.bytes[1], &untagged, sizeof(untagged.bytes));
-    }
-    else {
-        tagged.bytes = new uint8_t[untaggedSize + 1];
-        memcpy(&tagged.bytes[1], untagged.bytes, untaggedSize);
-    }
+    TaggedValue* taggedValue = new TaggedValue(originalType, untagged);
 
-    tagged.bytes[0] = tag;
-
-    return tagged;
+    return Value((Object*) taggedValue);
 }
 
 Type* getTagType(uint8_t tag) {
@@ -190,30 +126,13 @@ Type* getTagType(uint8_t tag) {
 }
 
 Value detagValue(Value tagged) {
-    Type* type = getTagType(tagged.bytes[0]);
-    Value untaggedTemp;
-    untaggedTemp.bytes = &tagged.bytes[1];
-    uint32_t untaggedSize = type->getSizeFn(untaggedTemp);
-    Value untagged;
+    TaggedValue* taggedValue = (TaggedValue*) tagged.object;
 
-    if(type->inPlace) {
-        memcpy(&untagged, &tagged.bytes[1], untaggedSize);
-    }
-    else if(type == &typeString) {
-         memcpy(&untagged, &tagged.bytes[1], sizeof(tagged.bytes));
-    }
-    else {
-        untagged.bytes = new uint8_t[untaggedSize];
-        memcpy(untagged.bytes, &tagged.bytes[1], untaggedSize);
-    }
-
-    return untagged;
+    return taggedValue->value;
 }
 
 Value newNullValue() {
-    Value value;
-    value.bytes = &emptyByte;
-    return value;
+    return Value(0LL);
 }
 
 Value newBoolValue(bool isTrue) {
@@ -225,11 +144,12 @@ Value newBoolValue(bool isTrue) {
 Value newStringValue(const char* characters) {
     uint32_t length = strlen(characters);
 
-    Value value;
-    value.bytes = new uint8_t[4 + length];
+    char* chars = new char[length];
+    for(int i = 0; i < length; i++) {
+        chars[i] = characters[i];
+    }
 
-    memcpy(value.bytes, &length, 4);
-    memcpy(&value.bytes[4], characters, length);
+    Value value = Value((Object*) new String(length, chars));
 
     return value;
 }
@@ -277,11 +197,14 @@ bool getBool(Value value) {
 }
 
 char* getString(Value value) {
-    uint32_t length;
-    memcpy(&length, value.bytes, 4);
+    String* string = (String*) value.object;
+
+    uint32_t length = string->length;
 
     char* result = new char[length + 1];
-    memcpy(result, &value.bytes[4], length);
+    for(int i = 0; i < length; i++) {
+        result[i] = string->chars[i];
+    }
     result[length] = '\0';
 
     return result;
@@ -297,10 +220,6 @@ int64_t getInt(Value value) {
 
 float getFloat(Value value) {
     return value.f;
-}
-
-uint8_t* getBytes(Value value) {
-    return value.bytes;
 }
 
 void printBool(Value value) {
@@ -320,8 +239,8 @@ void printFloat(Value value) {
 }
 
 bool stringsMatchByChars(Value a, Value b) {
-    if(a.bytes == nullptr || b.bytes == nullptr) {
-        return a.bytes == nullptr && b.bytes == nullptr;
+    if(a.object == nullptr || b.object == nullptr) {
+        return a.object == nullptr && b.object == nullptr;
     }
     
     char* aValue = getString(a);
@@ -335,11 +254,12 @@ bool stringsMatchByChars(Value a, Value b) {
     return match;
 }
 
-uint32_t hashStringByChars(Value string) {
-    uint32_t length;
-    memcpy(&length, string.bytes, 4);
+uint32_t hashStringByChars(Value stringValue) {
+    String* string = (String*) stringValue.object;
 
-    return hash<uint8_t>(&string.bytes[4], length);
+    uint32_t length = string->length;
+
+    return hash<char>(string->chars, length);
 }
 
 Type* getSurperiorNumberType(Type* a, Type* b) {
@@ -388,7 +308,6 @@ Type* createOrGetVariation(Type* generic, vector<Type*> typeParams) {
     Type* variation = new Type();
     variation->inherits = generic;
     variation->inPlace = false;
-    variation->getSizeFn = generic->getSizeFn;
     variation->typeParamCount = typeParams.size();
     variation->typeParams = typeParams;
 

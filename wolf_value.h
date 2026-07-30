@@ -27,15 +27,44 @@ struct Chunk;
 struct Type;
 struct VM;
 
+struct Object {
+    Type* type;
+};
+
+struct TaggedValue {
+    Type* tagType;
+    Value value;
+
+    TaggedValue(Type* newTagType, Value newValue) {
+        tagType = newTagType;
+        value = newValue;
+    }
+};
+
+struct String: Object {
+    int64_t length;
+    char* chars;
+
+    String() {
+        length = 0;
+        chars = nullptr;
+    }
+
+    String(int64_t newLength, char* newChars) {
+        length = newLength;
+        chars = newChars;
+    }
+};
+
 typedef enum {
     WOLF_CALLABLE,
     NATIVE_CALLABLE
 } CallableType;
 
-struct Callable {
+struct Callable: Object {
     Type* returnType;
     vector<Type*> paramTypes;
-    uint8_t* nameBytes;
+    String* name;
     CallableType callableType;
 };
 
@@ -43,14 +72,20 @@ struct WolfCallable: Callable {
     Chunk* chunk;
     vector<int64_t> frozenVars;
 
-    WolfCallable(Type* newReturnType, vector<Type*> newParamTypes, uint8_t* newNameBytes,
+    WolfCallable(Type* newReturnType, vector<Type*> newParamTypes, String* newName,
             Chunk* newChunk, vector<int64_t> newFrozenVars) {
         returnType = newReturnType;
         paramTypes = newParamTypes;
-        nameBytes = newNameBytes;
+        name = newName;
         callableType = WOLF_CALLABLE;
         chunk = newChunk;
         frozenVars = newFrozenVars;
+
+        vector<Type*> typeParams = {returnType};
+        for(int i = 0; i < paramTypes.size(); i++) {
+            typeParams.push_back(paramTypes[i]);
+        }
+        type = createOrGetVariation(&typeCallable, typeParams);
     }
 };
 
@@ -59,13 +94,19 @@ typedef void (*NativeCallableDef)(VM*);
 struct NativeCallable: Callable {
     NativeCallableDef definition;
 
-    NativeCallable(Type* newReturnType, vector<Type*> newParamTypes, uint8_t* newNameBytes,
+    NativeCallable(Type* newReturnType, vector<Type*> newParamTypes, String* newName,
             NativeCallableDef newDefinition) {
         returnType = newReturnType;
         paramTypes = newParamTypes;
-        nameBytes = newNameBytes;
+        name = newName;
         callableType = NATIVE_CALLABLE;
         definition = newDefinition;
+
+        vector<Type*> typeParams = {returnType};
+        for(int i = 0; i < paramTypes.size(); i++) {
+            typeParams.push_back(paramTypes[i]);
+        }
+        type = createOrGetVariation(&typeCallable, typeParams);
     }
 };
 
@@ -73,8 +114,7 @@ union Value {
     char c;
     int64_t i;
     float f;
-    uint8_t* bytes;
-    Callable* callable;
+    Object* object;
 
     Value() {
         i = 0;
@@ -92,21 +132,14 @@ union Value {
         f = newF;
     }
 
-    Value(uint8_t* newBytes) {
-        bytes = newBytes;
-    }
-
-    Value(Callable* newCallable) {
-        callable = newCallable;
+    Value(Object* newObject) {
+        object = newObject;
     }
 };
-
-typedef uint32_t (*GetSizeFn)(Value);
 
 struct Type {
     const char* name = "";
     Type* inherits = nullptr;
-    GetSizeFn getSizeFn = nullptr;
     bool inPlace = false;
     int8_t typeParamCount = 0;
     vector<Type*> typeParams = {};

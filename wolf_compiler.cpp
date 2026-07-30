@@ -319,13 +319,13 @@ static bool matchesFuncSignature(Token identifierToken, vector<WolfCallable*> fu
     Value identifierName = getString(identifierToken.asString(), stringDeduplicator);
 
     for(int i = funcSignatures.size() - 1; i >= 0; i--) {
-        if(funcSignatures[i]->nameBytes == identifierName.bytes) {
+        if(funcSignatures[i]->name == (String*) identifierName.object) {
             return true;
         }
     }
 
     for(int i = nativeCallables.size() - 1; i >= 0; i--) {
-        if(nativeCallables[i].nameBytes == identifierName.bytes) {
+        if(nativeCallables[i].name == (String*) identifierName.object) {
             return true;
         }
     }
@@ -1078,7 +1078,7 @@ static Type* typeCheckLiteral(ASTNode* expression) {
             char* string = expression->token.asString();
             Value numValue = newNumberValueAsNum(string);
             delete[] string;
-            Type* tagType = getTagType(numValue.bytes[0]);
+            Type* tagType = ((TaggedValue*) numValue.object)->tagType;
             return tagType;
         }
     }
@@ -1094,7 +1094,7 @@ static Type* typeCheckIdentifier(ASTNode* expression, StringDeduplicator& string
     Type* type = &typeVoid;
 
     for(int i = varTypes.size() - 1; i >= 0; i--) {
-        if(varTypes[i].nameString.bytes == identifierName.bytes) {
+        if(varTypes[i].nameString.object == identifierName.object) {
             type = varTypes[i].type;
             printf("Found type: %s\n", type->name);
             break;
@@ -1103,7 +1103,7 @@ static Type* typeCheckIdentifier(ASTNode* expression, StringDeduplicator& string
 
     if(type == &typeVoid) {
         for(int i = funcSignatures.size() - 1; i >= 0; i--) {
-            if(funcSignatures[i]->nameBytes == identifierName.bytes) {
+            if(funcSignatures[i]->name == identifierName.object) {
                 vector<Type*> typeParamTypes = {};
                 typeParamTypes.push_back(funcSignatures[i]->returnType);
 
@@ -1118,7 +1118,7 @@ static Type* typeCheckIdentifier(ASTNode* expression, StringDeduplicator& string
 
     if(type == &typeVoid) {
         for(int i = nativeCallables.size() - 1; i >= 0; i--) {
-            if(nativeCallables[i].nameBytes == identifierName.bytes) {
+            if(nativeCallables[i].name == identifierName.object) {
                 vector<Type*> typeParamTypes = {};
                 typeParamTypes.push_back(nativeCallables[i].returnType);
 
@@ -1958,13 +1958,13 @@ static Type* typeCheckFunc(ASTNode* expression, StringDeduplicator& stringDedupl
         for(int i = 0; i < funcSignatures.size(); i++) {
             funcSignature = funcSignatures[i];
             
-            if(funcSignature->nameBytes == funcName.bytes) {
+            if(funcSignature->name == funcName.object) {
                 break;
             }
         }
     }
     else {
-        funcName.bytes = nullptr;
+        funcName.object = nullptr;
 
         vector<Type*> paramTypes = {};
 
@@ -2282,7 +2282,7 @@ static void compileIdentifier(ASTNode* expression, StringDeduplicator& stringDed
     int64_t varStackPosition = -1;
 
     for(int i = varTypes.size() - 1; i >= 0; i--) {
-        if(varTypes[i].nameString.bytes == nameString.bytes) {
+        if(varTypes[i].nameString.object == nameString.object) {
             varDepth = varTypes[i].depth;
             varStackPosition = i * 3 + 2;
             break;
@@ -2291,7 +2291,7 @@ static void compileIdentifier(ASTNode* expression, StringDeduplicator& stringDed
 
     if(varStackPosition == -1) {
         for(int i = funcSignatures.size() - 1; i >= 0; i--) {
-            if(funcSignatures[i]->nameBytes == nameString.bytes) {
+            if(funcSignatures[i]->name == nameString.object) {
                 emitConstant(Value(funcSignatures[i]), expression->token.line);
                 printf("Found func with matching signature!\n");
                 return;
@@ -2299,7 +2299,7 @@ static void compileIdentifier(ASTNode* expression, StringDeduplicator& stringDed
         }
         
         for(int i = nativeCallables.size() - 1; i >= 0; i--) {
-            if(nativeCallables[i].nameBytes == nameString.bytes) {
+            if(nativeCallables[i].name == nameString.object) {
                 emitConstant(Value(&nativeCallables[i]), expression->token.line);
                 printf("Found func with matching signature!\n");
                 return;
@@ -2892,7 +2892,7 @@ static void compileFunc(ASTNode* expression, StringDeduplicator& stringDeduplica
         for(int i = 0; i < funcSignatures.size(); i++) {
             funcSignature = funcSignatures[i];
 
-            if(funcSignature->nameBytes == funcName.bytes) {
+            if(funcSignature->name == funcName.object) {
                 printf("Found match\n");
                 break;
             }
@@ -2903,7 +2903,7 @@ static void compileFunc(ASTNode* expression, StringDeduplicator& stringDeduplica
     else {
         isLambda = true;
 
-        funcName.bytes = nullptr;
+        funcName.object = nullptr;
 
         vector<Type*> paramTypes = {};
 
@@ -3478,13 +3478,13 @@ bool compile(const char* source, Chunk* chunk, StringDeduplicator& stringDedupli
             WolfCallable* funcSignature = new WolfCallable(
                 typeCheckType(func->returnTypeNode),
                 paramTypes,
-                getString(func->nameNode->token.asString(), stringDeduplicator).bytes,
+                (String*) getString(func->nameNode->token.asString(), stringDeduplicator).object,
                 new Chunk(),
                 {}
             );
 
             printf("Function name: %s\n", func->nameNode->token.asString());
-            printf("Function name bytes: %d\n", funcSignature->nameBytes);
+            printf("Function name bytes: %d\n", funcSignature->name);
 
             funcSignatures.push_back(funcSignature);
         }
@@ -3541,7 +3541,7 @@ bool compile(const char* source, Chunk* chunk, StringDeduplicator& stringDedupli
         for(int i = 0; i < stringDeduplicator.strings.capacity; i++) {
             DictionaryEntry<Value, int64_t>* entry = &stringDeduplicator.strings.entries[i];
 
-            if(entry->key.bytes != nullptr) {
+            if(entry->key.object != nullptr) {
                 entry->value = 1;
             }
         }

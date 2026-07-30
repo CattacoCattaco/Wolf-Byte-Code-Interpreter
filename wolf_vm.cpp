@@ -19,37 +19,37 @@ InterpretResult run(const char* source) {
         NativeCallable(
             &typeFloat,
             {&typeFloat},
-            createString("cos", vm.stringDeduplicator).bytes,
+            (String*) createString("cos", vm.stringDeduplicator).object,
             nativeCos
         ),
         NativeCallable(
             &typeFloat,
             {&typeFloat},
-            createString("sin", vm.stringDeduplicator).bytes,
+            (String*) createString("sin", vm.stringDeduplicator).object,
             nativeSin
         ),
         NativeCallable(
             &typeFloat,
             {&typeFloat},
-            createString("tan", vm.stringDeduplicator).bytes,
+            (String*) createString("tan", vm.stringDeduplicator).object,
             nativeTan
         ),
         NativeCallable(
             &typeFloat,
             {&typeFloat},
-            createString("arccos", vm.stringDeduplicator).bytes,
+            (String*) createString("arccos", vm.stringDeduplicator).object,
             nativeArccos
         ),
         NativeCallable(
             &typeFloat,
             {&typeFloat},
-            createString("arcsin", vm.stringDeduplicator).bytes,
+            (String*) createString("arcsin", vm.stringDeduplicator).object,
             nativeArcsin
         ),
         NativeCallable(
             &typeFloat,
             {&typeFloat},
-            createString("arctan", vm.stringDeduplicator).bytes,
+            (String*) createString("arctan", vm.stringDeduplicator).object,
             nativeArctan
         )
     };
@@ -114,15 +114,8 @@ InterpretResult run(const char* source) {
         if(type == &typeString) {
             vm.stringDeduplicator.removeReference(value, 1);
         }
-        else if(type == &typeAny && value.bytes[0] == TAG_STRING) {
+        else if(type == &typeAny && ((TaggedValue*) value.object)->tagType == &typeString) {
             vm.stringDeduplicator.removeReference(detagValue(value), 1);
-            delete[] value.bytes;
-        }
-        else if(type->isInstanceOf(&typeCallable)) {
-            
-        }
-        else if(!type->inPlace) {
-            delete[] value.bytes;
         }
 
         vm.stringDeduplicator.removeReference(identifier, 1);
