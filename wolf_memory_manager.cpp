@@ -4,7 +4,8 @@
 #include "wolf_vm.h"
 #include "wolf_memory_manager.h"
 
-vector<Object*> objects;
+Object* firstObject;
+Object* lastObject;
 vector<uint64_t> objectStackAddresses;
 vector<Object*> greyObjects = {};
 
@@ -26,6 +27,35 @@ void* reallocate(void* pointer, size_t oldSize, size_t newSize) {
 	}
 	delete[] ((uint8_t*)pointer);
 	return (void*)result;
+}
+
+void registerObject(Object* object) {
+	lastObject->next = object;
+	lastObject = object;
+}
+
+void freeObject(Object* object) {
+	switch(getTypeTag(object->type)) {
+		case TAG_STRING: {
+			delete (String*) object;
+			break;
+		}
+		case TAG_ANY:
+		case TAG_NUMBER: {
+			delete (TaggedValue*) object;
+			break;
+		}
+		case TAG_CALLABLE: {
+			Callable* callable = (Callable*) object;
+			if(callable->callableType != WOLF_CALLABLE) {
+				delete (WolfCallable*) object;
+			}
+			else {
+				delete (NativeCallable*) object;
+			}
+			break;
+		}
+	}
 }
 
 void markObject(Object* object) {
@@ -75,6 +105,32 @@ void traceReferences() {
 	}
 }
 
+void deleteUnmarked() {
+	Object* object = firstObject;
+	Object* previous = nullptr;
+
+	while(object != nullptr) {
+		if(object->marked) {
+			previous = object;
+			object = object->next;
+		}
+		else {
+			Object* unreached = object;
+			object = object->next;
+
+			freeObject(unreached);
+			if(previous == nullptr) {
+				firstObject = object;
+			}
+			else {
+				previous->next = object;
+			}
+		}
+	}
+
+	lastObject = previous;
+}
+
 void collectGarbage() {
 	#ifdef DEBUG_LOG_GC
 		printf("Starting garbage collection\n");
@@ -82,6 +138,7 @@ void collectGarbage() {
 
 	markRoots();
 	traceReferences();
+	deleteUnmarked();
 
 	#ifdef DEBUG_LOG_GC
 		printf("Done with garbage collection\n");
