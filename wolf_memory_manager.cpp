@@ -121,6 +121,22 @@ void traceReferences() {
 	}
 }
 
+void handleWeakReferences() {
+	StringDeduplicator& stringDeduplicator = getVM().stringDeduplicator;
+
+	for(int i = 0; i < stringDeduplicator.strings.capacity; i++) {
+		Object* string = stringDeduplicator.strings.entries[i].key.object;
+		if(string == nullptr) {
+			continue;
+		}
+
+		if(!string->marked) {
+			stringDeduplicator.strings.entries[i].key = nullptr;
+			stringDeduplicator.strings.entries[i].value = stringDeduplicator.strings.tombstoneValue;
+		}
+	}
+}
+
 void deleteUnmarked() {
 	Object* object = firstObject;
 	Object* previous = nullptr;
@@ -155,6 +171,7 @@ void collectGarbage() {
 
 	markRoots();
 	traceReferences();
+	handleWeakReferences();
 	deleteUnmarked();
 
 	#ifdef DEBUG_LOG_GC
