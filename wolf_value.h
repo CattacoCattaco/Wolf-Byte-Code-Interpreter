@@ -73,15 +73,17 @@ struct Callable: Object {
 struct WolfCallable: Callable {
     Chunk* chunk;
     vector<int64_t> frozenVars;
+    vector<uint64_t> frozenObjectAddresses;
 
     WolfCallable(Type* newReturnType, vector<Type*> newParamTypes, String* newName,
-            Chunk* newChunk, vector<int64_t> newFrozenVars) {
+            Chunk* newChunk, vector<int64_t> newFrozenVars, vector<uint64_t> newFrozenObjectAddresses) {
         returnType = newReturnType;
         paramTypes = newParamTypes;
         name = newName;
         callableType = WOLF_CALLABLE;
         chunk = newChunk;
         frozenVars = newFrozenVars;
+        frozenObjectAddresses = newFrozenObjectAddresses;
 
         vector<Type*> typeParams = {returnType};
         for(int i = 0; i < paramTypes.size(); i++) {

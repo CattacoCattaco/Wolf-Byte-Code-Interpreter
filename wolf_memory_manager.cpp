@@ -103,8 +103,12 @@ void markObectReferences(Object* object) {
 			Callable* callable = (Callable*) object;
 			markObject(callable->name);
 			if(callable->callableType == WOLF_CALLABLE) {
-				WolfCallable* wolf_callable = (WolfCallable*) callable;
-				markChunk(wolf_callable->chunk);
+				WolfCallable* wolfCallable = (WolfCallable*) callable;
+				markChunk(wolfCallable->chunk);
+				for(int i = 0; i < wolfCallable->frozenObjectAddresses.size(); i++) {
+					uint64_t address = wolfCallable->frozenObjectAddresses[i];
+					markObject(Value(wolfCallable->frozenVars[address]).object);
+				}
 			}
 		}
 	}

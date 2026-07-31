@@ -1960,7 +1960,8 @@ struct VM {
                         callable->paramTypes,
                         callable->name,
                         callable->chunk,
-                        callable->frozenVars
+                        callable->frozenVars,
+                        callable->frozenObjectAddresses
                     );
 
                     printf("Duplicated callable\n");
@@ -1978,6 +1979,8 @@ struct VM {
                     stack.pop_back();
                     Value lambda = stack.back();
 
+                    Type* varType = getTagType(varTypeAndDepth.i & 255);
+
                     varTypeAndDepth.i = (varTypeAndDepth.i & 255) | (1 << 8);
 
                     WolfCallable* callable = (WolfCallable*) lambda.object;
@@ -1989,6 +1992,13 @@ struct VM {
                     callable->frozenVars.push_back(varTypeAndDepth.i);
                     callable->frozenVars.push_back(varName.i);
                     callable->frozenVars.push_back(varValue.i);
+
+                    // Name is always an object
+                    callable->frozenObjectAddresses.push_back(callable->frozenVars.size() - 2);
+                    if(!varType->inPlace) {
+                        // Value is an object IFF it's type is an object type
+                        callable->frozenObjectAddresses.push_back(callable->frozenVars.size() - 1);
+                    }
 
                     stack[stack.size() - 1] = lambda;
 
@@ -2051,7 +2061,7 @@ struct VM {
                 case OP_DETAG_AS: {
                     uint8_t newTag = readByte();
 
-                    uint8_t oldTag = ((TaggedValue*) stack[stackStartSize - 1].object)->tagType;
+                    uint8_t oldTag = getTypeTag(((TaggedValue*) stack[stackStartSize - 1].object)->tagType);
                     Value detagged = detagValue(stack[stackStartSize - 1]);
 
                     printf("Detagged\n");
