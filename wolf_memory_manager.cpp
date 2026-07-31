@@ -111,6 +111,7 @@ void deleteUnmarked() {
 
 	while(object != nullptr) {
 		if(object->marked) {
+			object->marked = false;
 			previous = object;
 			object = object->next;
 		}
