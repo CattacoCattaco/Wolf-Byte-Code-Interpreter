@@ -72,10 +72,18 @@ void markObject(Object* object) {
 	greyObjects.push_back(object);
 }
 
+void markChunk(Chunk* chunk) {
+	for(int i = 0; i < chunk->objectConstantAddresses.size(); i++) {
+		markObject(chunk->constants[chunk->objectConstantAddresses[i]].object);
+	}
+}
+
 void markRoots() {
 	for(int i = 0; i < objectStackAddresses.size(); i++) {
 		markObject(getVM().stack[objectStackAddresses[i]].object);
 	}
+
+	markChunk(getVM().chunk);
 }
 
 void markObectReferences(Object* object) {
@@ -94,6 +102,10 @@ void markObectReferences(Object* object) {
 		case TAG_CALLABLE: {
 			Callable* callable = (Callable*) object;
 			markObject(callable->name);
+			if(callable->callableType == WOLF_CALLABLE) {
+				WolfCallable* wolf_callable = (WolfCallable*) callable;
+				markChunk(wolf_callable->chunk);
+			}
 		}
 	}
 }

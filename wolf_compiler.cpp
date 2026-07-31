@@ -213,8 +213,8 @@ static void emitByte(uint8_t byte, int line) {
     currentChunk->writeByte(byte, line);
 }
 
-static void emitConstant(Value value, int line) {
-    currentChunk->writeConstant(value, line);
+static void emitConstant(Value value, int line, bool isConstant) {
+    currentChunk->writeConstant(value, line, isConstant);
 }
 
 static void endCompile() {
@@ -2236,15 +2236,16 @@ static void compileLiteral(ASTNode* expression, StringDeduplicator& stringDedupl
         vector<VarType>& varTypes, uint8_t depth) {
     switch(expression->token.type) {
         case TOKEN_TRUE: {
-            emitConstant(newBoolValue(true), expression->token.line);
+            emitConstant(newBoolValue(true), expression->token.line, false);
             break;
         }
         case TOKEN_FALSE: {
-            emitConstant(newBoolValue(false), expression->token.line);
+            emitConstant(newBoolValue(false), expression->token.line, false);
             break;
         }
         case TOKEN_STRING: {
-            emitConstant(createString(expression->token.start, stringDeduplicator), expression->token.line);
+            emitConstant(createString(expression->token.start, stringDeduplicator), expression->token.line,
+                    true);
             emitByte(OP_REREFERENCE_STRING, expression->token.line);
             delete[] expression->token.start;
             break;
@@ -2252,22 +2253,22 @@ static void compileLiteral(ASTNode* expression, StringDeduplicator& stringDedupl
         case TOKEN_NUMBER: {
             if(expression->token.start == nullptr) {
                 if(expression->token.length == 0) {
-                    emitConstant(newIntValue(0), expression->token.line);
+                    emitConstant(newIntValue(0), expression->token.line, false);
                 }
                 else if(expression->token.length == 1) {
-                    emitConstant(newFloatValue(0.0f), expression->token.line);
+                    emitConstant(newFloatValue(0.0f), expression->token.line, false);
                 }
                 else if(expression->token.length == 2) {
-                    emitConstant(newIntValue(1), expression->token.line);
+                    emitConstant(newIntValue(1), expression->token.line, false);
                 }
                 else if(expression->token.length == 3) {
-                    emitConstant(newFloatValue(1.0f), expression->token.line);
+                    emitConstant(newFloatValue(1.0f), expression->token.line, false);
                 }
                 return;
             }
 
             char* string = expression->token.asString();
-            emitConstant(newNumberValue(string), expression->token.line);
+            emitConstant(newNumberValue(string), expression->token.line, false);
             delete[] string;
             break;
         }
@@ -2292,7 +2293,7 @@ static void compileIdentifier(ASTNode* expression, StringDeduplicator& stringDed
     if(varStackPosition == -1) {
         for(int i = funcSignatures.size() - 1; i >= 0; i--) {
             if(funcSignatures[i]->name == nameString.object) {
-                emitConstant(Value(funcSignatures[i]), expression->token.line);
+                emitConstant(Value(funcSignatures[i]), expression->token.line, false);
                 printf("Found func with matching signature!\n");
                 return;
             }
@@ -2300,7 +2301,7 @@ static void compileIdentifier(ASTNode* expression, StringDeduplicator& stringDed
         
         for(int i = nativeCallables.size() - 1; i >= 0; i--) {
             if(nativeCallables[i].name == nameString.object) {
-                emitConstant(Value(&nativeCallables[i]), expression->token.line);
+                emitConstant(Value(&nativeCallables[i]), expression->token.line, false);
                 printf("Found func with matching signature!\n");
                 return;
             }
@@ -2320,7 +2321,7 @@ static void compileIdentifier(ASTNode* expression, StringDeduplicator& stringDed
         }
     }
 
-    emitConstant(newIntValue(varStackPosition), expression->token.line);
+    emitConstant(newIntValue(varStackPosition), expression->token.line, false);
 
     if(inFunc && varDepth > 0) {
         emitByte(OP_ADD_FUNC_STACK_OFFSET, expression->token.line);
@@ -2789,14 +2790,14 @@ static void compileCall(ASTNode* expression, StringDeduplicator& stringDeduplica
 
         Value nameString = createString("functionParameter", stringDeduplicator);
 
-        emitConstant(Value(typeAndDepth), call->token.line);
-        emitConstant(nameString, call->token.line);
+        emitConstant(Value(typeAndDepth), call->token.line, false);
+        emitConstant(nameString, call->token.line, true);
         emitByte(OP_REREFERENCE_STRING, call->token.line);
         compileStatement(call->args[i], stringDeduplicator, varTypes, depth,
                 innerLoopStart, innerLoopDepth, breakAddresses, funcSignatures, inFunc);
     }
     
-    emitConstant(Value(static_cast<int64_t>(call->args.size())), call->token.line);
+    emitConstant(Value(static_cast<int64_t>(call->args.size())), call->token.line, false);
 
     compileStatement(call->callable, stringDeduplicator, varTypes, depth, innerLoopStart, innerLoopDepth,
             breakAddresses, funcSignatures, inFunc);
@@ -2834,8 +2835,8 @@ static void compileVarDec(ASTNode* expression, StringDeduplicator& stringDedupli
             int64_t typeAndDepth = static_cast<int64_t>(depth) << 8;
             typeAndDepth |= static_cast<int64_t>(getTypeTag(varDec->typeNode->returnType));
 
-            emitConstant(Value(typeAndDepth), varDec->token.line);
-            emitConstant(nameString, varDec->token.line);
+            emitConstant(Value(typeAndDepth), varDec->token.line, false);
+            emitConstant(nameString, varDec->token.line, true);
             emitByte(OP_REREFERENCE_STRING, varDec->token.line);
             compileStatement(varDec->initializerNode, stringDeduplicator, varTypes, depth,
                     innerLoopStart, innerLoopDepth, breakAddresses, funcSignatures, inFunc);
@@ -2967,22 +2968,22 @@ static void compileFunc(ASTNode* expression, StringDeduplicator& stringDeduplica
             break;
         }
         case TAG_BOOL: {
-            emitConstant(newBoolValue(false), func->token.line);
+            emitConstant(newBoolValue(false), func->token.line, false);
             emitByte(OP_RETURN_VALUE, func->token.line);
             break;
         }
         case TAG_CHAR: {
-            emitConstant(newCharValue(0), func->token.line);
+            emitConstant(newCharValue(0), func->token.line, false);
             emitByte(OP_RETURN_VALUE, func->token.line);
             break;
         }
         case TAG_INT: {
-            emitConstant(newIntValue(0), func->token.line);
+            emitConstant(newIntValue(0), func->token.line, false);
             emitByte(OP_RETURN_VALUE, func->token.line);
             break;
         }
         case TAG_FLOAT: {
-            emitConstant(newFloatValue(0.0f), func->token.line);
+            emitConstant(newFloatValue(0.0f), func->token.line, false);
             emitByte(OP_RETURN_VALUE, func->token.line);
             break;
         }
@@ -2993,7 +2994,7 @@ static void compileFunc(ASTNode* expression, StringDeduplicator& stringDeduplica
     currentChunk = oldChunk;
 
     if(isLambda) {
-        emitConstant(Value(funcSignature), func->token.line);
+        emitConstant(Value(funcSignature), func->token.line, true);
         emitByte(OP_DUPLICATE_LAMBDA, func->token.line);
 
         for(int i = 0; i < varTypes.size(); i++) {
@@ -3010,19 +3011,19 @@ static void compileFunc(ASTNode* expression, StringDeduplicator& stringDeduplica
                     }
                 }
 
-                emitConstant(newIntValue(varStackPosition - 2), func->token.line);
+                emitConstant(newIntValue(varStackPosition - 2), func->token.line, false);
                 if(inFunc) {
                     emitByte(OP_ADD_FUNC_STACK_OFFSET, func->token.line);
                 }
                 emitByte(OP_GET_IN_PLACE, func->token.line);
 
-                emitConstant(newIntValue(varStackPosition - 1), func->token.line);
+                emitConstant(newIntValue(varStackPosition - 1), func->token.line, false);
                 if(inFunc) {
                     emitByte(OP_ADD_FUNC_STACK_OFFSET, func->token.line);
                 }
                 emitByte(OP_GET_IN_PLACE, func->token.line);
 
-                emitConstant(newIntValue(varStackPosition), func->token.line);
+                emitConstant(newIntValue(varStackPosition), func->token.line, false);
                 if(inFunc) {
                     emitByte(OP_ADD_FUNC_STACK_OFFSET, func->token.line);
                 }
@@ -3245,8 +3246,8 @@ static void compileForInRange(ASTNode* expression, StringDeduplicator& stringDed
     int64_t typeAndDepth = static_cast<int64_t>(depth) << 8;
     typeAndDepth |= static_cast<int64_t>(getTypeTag(forInRange->varType->returnType));
 
-    emitConstant(Value(typeAndDepth), forInRange->token.line);
-    emitConstant(nameString, forInRange->token.line);
+    emitConstant(Value(typeAndDepth), forInRange->token.line, false);
+    emitConstant(nameString, forInRange->token.line, true);
     emitByte(OP_REREFERENCE_STRING, forInRange->token.line);
     compileStatement(start, stringDeduplicator, varTypes, depth, innerLoopStart, innerLoopDepth,
             breakAddresses, funcSignatures, inFunc);

@@ -81,6 +81,7 @@ struct Chunk {
     vector<uint8_t> code;
     vector<Value> constants;
     vector<LineNumber> lineNumbers;
+    vector<uint64_t> objectConstantAddresses;
 
     Chunk() {
         code = {};
@@ -88,10 +89,27 @@ struct Chunk {
         lineNumbers = {};
     }
 
-    void writeConstant(Value value, unsigned int lineNum) {
+    void writeConstant(Value value, unsigned int lineNum, bool isObject) {
         unsigned int address = getConstantAddress(value);
         if(address == -1) {
             address = appendConstant(value);
+
+            if(isObject) {
+                objectConstantAddresses.push_back(address);
+            }
+        }
+        else if(isObject) {
+            bool hasAddress = false;
+
+            for(int i = 0; i < objectConstantAddresses.size(); i++) {
+                if(objectConstantAddresses[i] == address) {
+                    hasAddress = true;
+                }
+            }
+
+            if(!hasAddress) {
+                objectConstantAddresses.push_back(address);
+            }
         }
 
         if(address <= 255) {

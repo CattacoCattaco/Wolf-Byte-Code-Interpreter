@@ -22,9 +22,21 @@
     reallocate(pointer, sizeof(type) * (oldCount), 0)
 
 void* reallocate(void* pointer, size_t oldSize, size_t newSize);
-void markObject();
+
+struct Object;
+struct Chunk;
+
+void registerObject(Object* object);
+void freeObject(Object* object);
+
+void markObject(Object* object);
+void markChunk(Chunk* chunk);
 void markRoots();
+void markObectReferences(Object* object);
+void traceReferences();
+void deleteUnmarked();
 void collectGarbage();
+
 void checkHeap();
 
 #endif
