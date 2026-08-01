@@ -30,7 +30,12 @@ void* reallocate(void* pointer, size_t oldSize, size_t newSize) {
 }
 
 void registerObject(Object* object) {
-	lastObject->next = object;
+	if(lastObject != nullptr) {
+		lastObject->next = object;
+	}
+	else {
+		firstObject = object;
+	}
 	lastObject = object;
 }
 
@@ -76,7 +81,7 @@ void markChunk(Chunk* chunk) {
 	if(chunk == nullptr) {
 		return;
 	}
-	
+
 	for(int i = 0; i < chunk->objectConstantAddresses.size(); i++) {
 		markObject(chunk->constants[chunk->objectConstantAddresses[i]].object);
 	}
