@@ -84,6 +84,10 @@ void markRoots() {
 	}
 
 	markChunk(getVM().chunk);
+
+	for(int i = 0; i < nativeCallables.size(); i++) {
+		markObject(&nativeCallables[i]);
+	}
 }
 
 void markObectReferences(Object* object) {
