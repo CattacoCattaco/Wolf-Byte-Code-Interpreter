@@ -87,6 +87,7 @@ struct Chunk {
         code = {};
         constants = {};
         lineNumbers = {};
+        objectConstantAddresses = {};
     }
 
     void writeConstant(Value value, unsigned int lineNum, bool isObject) {

@@ -73,6 +73,10 @@ void markObject(Object* object) {
 }
 
 void markChunk(Chunk* chunk) {
+	if(chunk == nullptr) {
+		return;
+	}
+	
 	for(int i = 0; i < chunk->objectConstantAddresses.size(); i++) {
 		markObject(chunk->constants[chunk->objectConstantAddresses[i]].object);
 	}
