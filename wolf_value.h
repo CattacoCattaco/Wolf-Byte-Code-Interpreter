@@ -33,6 +33,33 @@ struct Object {
     Object* next;
 };
 
+union Value {
+    char c;
+    int64_t i;
+    float f;
+    Object* object;
+
+    Value() {
+        i = 0;
+    }
+
+    Value(char newC) {
+        c = newC;
+    }
+
+    Value(int64_t newI) {
+        i = newI;
+    }
+
+    Value(float newF) {
+        f = newF;
+    }
+
+    Value(Object* newObject) {
+        object = newObject;
+    }
+};
+
 struct TaggedValue {
     Type* tagType;
     Value value;
@@ -75,22 +102,8 @@ struct WolfCallable: Callable {
     vector<int64_t> frozenVars;
     vector<uint64_t> frozenObjectAddresses;
 
-    WolfCallable(Type* newReturnType, vector<Type*> newParamTypes, String* newName,
-            Chunk* newChunk, vector<int64_t> newFrozenVars, vector<uint64_t> newFrozenObjectAddresses) {
-        returnType = newReturnType;
-        paramTypes = newParamTypes;
-        name = newName;
-        callableType = WOLF_CALLABLE;
-        chunk = newChunk;
-        frozenVars = newFrozenVars;
-        frozenObjectAddresses = newFrozenObjectAddresses;
-
-        vector<Type*> typeParams = {returnType};
-        for(int i = 0; i < paramTypes.size(); i++) {
-            typeParams.push_back(paramTypes[i]);
-        }
-        type = createOrGetVariation(&typeCallable, typeParams);
-    }
+    WolfCallable(Type* newReturnType, vector<Type*> newParamTypes, String* newName, Chunk* newChunk,
+            vector<int64_t> newFrozenVars, vector<uint64_t> newFrozenObjectAddresses);
 };
 
 typedef void (*NativeCallableDef)(VM*);
@@ -99,46 +112,7 @@ struct NativeCallable: Callable {
     NativeCallableDef definition;
 
     NativeCallable(Type* newReturnType, vector<Type*> newParamTypes, String* newName,
-            NativeCallableDef newDefinition) {
-        returnType = newReturnType;
-        paramTypes = newParamTypes;
-        name = newName;
-        callableType = NATIVE_CALLABLE;
-        definition = newDefinition;
-
-        vector<Type*> typeParams = {returnType};
-        for(int i = 0; i < paramTypes.size(); i++) {
-            typeParams.push_back(paramTypes[i]);
-        }
-        type = createOrGetVariation(&typeCallable, typeParams);
-    }
-};
-
-union Value {
-    char c;
-    int64_t i;
-    float f;
-    Object* object;
-
-    Value() {
-        i = 0;
-    }
-
-    Value(char newC) {
-        c = newC;
-    }
-
-    Value(int64_t newI) {
-        i = newI;
-    }
-
-    Value(float newF) {
-        f = newF;
-    }
-
-    Value(Object* newObject) {
-        object = newObject;
-    }
+            NativeCallableDef newDefinition);
 };
 
 struct Type {

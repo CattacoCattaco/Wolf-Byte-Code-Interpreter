@@ -1,12 +1,9 @@
 #ifndef wolf_memory_manager_h
 #define wolf_memory_manager_h
 
-#include "wolf_common.h"
-
-#ifdef DEBUG_LOG_GC
 #include <stdio.h>
-#include "wolf_debugger.h"
-#endif
+
+#include "wolf_common.h"
 
 #define GROW_CAPACITY(capacity, min_size) \
     (capacity < min_size ? min_size : capacity << 1)

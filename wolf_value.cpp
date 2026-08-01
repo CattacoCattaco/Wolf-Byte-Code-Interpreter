@@ -73,6 +73,38 @@ Type typeFloat = {
     .inPlace = true,
 };
 
+WolfCallable::WolfCallable(Type* newReturnType, vector<Type*> newParamTypes, String* newName, Chunk* newChunk,
+        vector<int64_t> newFrozenVars, vector<uint64_t> newFrozenObjectAddresses)  {
+    returnType = newReturnType;
+    paramTypes = newParamTypes;
+    name = newName;
+    callableType = WOLF_CALLABLE;
+    chunk = newChunk;
+    frozenVars = newFrozenVars;
+    frozenObjectAddresses = newFrozenObjectAddresses;
+
+    vector<Type*> typeParams = {returnType};
+    for(int i = 0; i < paramTypes.size(); i++) {
+        typeParams.push_back(paramTypes[i]);
+    }
+    type = createOrGetVariation(&typeCallable, typeParams);
+}
+
+NativeCallable::NativeCallable(Type* newReturnType, vector<Type*> newParamTypes, String* newName,
+        NativeCallableDef newDefinition) {
+    returnType = newReturnType;
+    paramTypes = newParamTypes;
+    name = newName;
+    callableType = NATIVE_CALLABLE;
+    definition = newDefinition;
+
+    vector<Type*> typeParams = {returnType};
+    for(int i = 0; i < paramTypes.size(); i++) {
+        typeParams.push_back(paramTypes[i]);
+    }
+    type = createOrGetVariation(&typeCallable, typeParams);
+}
+
 uint32_t getStringLength(Value value) {
     String* string = (String*) value.object;
 
