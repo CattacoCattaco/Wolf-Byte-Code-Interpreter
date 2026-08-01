@@ -1964,6 +1964,9 @@ struct VM {
                         callable->frozenObjectAddresses
                     );
 
+                    // TODO: THIS SHOULD BE MARKED
+                    registerObject(duplicateCallable);
+
                     printf("Duplicated callable\n");
 
                     stack[stack.size() - 1].object = duplicateCallable;

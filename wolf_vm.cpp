@@ -54,6 +54,11 @@ InterpretResult run(const char* source) {
         )
     };
 
+    for(int i = 0; i < nativeCallables.size(); i++) {
+        // TODO: THIS SHOULD BE MARKED
+        registerObject(&nativeCallables[i]);
+    }
+
     bool compileSuccess = compile(source, vm.chunk, vm.stringDeduplicator);
 
     if(!compileSuccess) {

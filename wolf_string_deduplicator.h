@@ -36,6 +36,9 @@ struct StringDeduplicator {
             entry->key = tempValue;
             entry->value = 1;
             strings.count++;
+
+            registerObject(tempValue.object);
+
             return tempValue;
         }
     }

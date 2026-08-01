@@ -1977,8 +1977,12 @@ static Type* typeCheckFunc(ASTNode* expression, StringDeduplicator& stringDedupl
             paramTypes,
             nullptr,
             new Chunk(),
+            {},
             {}
         );
+
+        // TODO: THIS SHOULD BE MARKED
+        registerObject(funcSignature);
     }
 
     depth = 1;
@@ -2917,8 +2921,12 @@ static void compileFunc(ASTNode* expression, StringDeduplicator& stringDeduplica
             paramTypes,
             nullptr,
             new Chunk(),
+            {},
             {}
         );
+
+        // TODO: THIS SHOULD BE MARKED
+        registerObject(funcSignature);
     }
 
     currentChunk = funcSignature->chunk;
@@ -3481,8 +3489,12 @@ bool compile(const char* source, Chunk* chunk, StringDeduplicator& stringDedupli
                 paramTypes,
                 (String*) getString(func->nameNode->token.asString(), stringDeduplicator).object,
                 new Chunk(),
+                {},
                 {}
             );
+
+            // TODO: THIS SHOULD BE MARKED
+            registerObject(funcSignature);
 
             printf("Function name: %s\n", func->nameNode->token.asString());
             printf("Function name bytes: %d\n", funcSignature->name);
