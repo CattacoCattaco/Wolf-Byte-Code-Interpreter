@@ -118,6 +118,12 @@ void markRoots() {
 }
 
 void markObectReferences(Object* object) {
+	#ifdef DEBUG_LOG_GC
+		printf("Tracing references of object ");
+		printObject(Value(object));
+		printf("\n");
+	#endif
+
 	switch(getTypeTag(object->type)) {
 		case TAG_NUMBER:
 		case TAG_STRING: {
@@ -131,6 +137,11 @@ void markObectReferences(Object* object) {
 			break;
 		}
 		case TAG_CALLABLE: {
+			#ifdef DEBUG_LOG_GC
+				printf("Object ");
+				printObject(Value(object));
+				printf(" is a callable.\n");
+			#endif
 			Callable* callable = (Callable*) object;
 			markObject(callable->name);
 			if(callable->callableType == WOLF_CALLABLE) {
@@ -148,6 +159,7 @@ void markObectReferences(Object* object) {
 void traceReferences() {
 	while(!greyObjects.empty()) {
 		Object* object = greyObjects.back();
+		markObectReferences(object);
 		greyObjects.pop_back();
 	}
 }
