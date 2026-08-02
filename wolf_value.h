@@ -71,11 +71,11 @@ struct TaggedValue {
 };
 
 struct String: Object {
-    int64_t length;
+    size_t length;
     char* chars;
 
     String();
-    String(int64_t newLength, char* newChars);
+    String(size_t newLength, char* newChars);
 };
 
 typedef enum {

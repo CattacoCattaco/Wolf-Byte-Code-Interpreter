@@ -79,7 +79,7 @@ String::String() {
     type = &typeString;
 }
 
-String::String(int64_t newLength, char* newChars) {
+String::String(size_t newLength, char* newChars) {
     length = newLength;
     chars = newChars;
     type = &typeString;
@@ -186,15 +186,15 @@ Value newBoolValue(bool isTrue) {
 }
 
 Value newStringValue(const char* characters) {
-    uint32_t length = strlen(characters);
+    size_t length = strlen(characters);
 
     char* chars = new char[length];
     for(int i = 0; i < length; i++) {
         chars[i] = characters[i];
     }
 
-    Value value = Value((Object*) new String(length, chars));
-
+    Value value;
+    value.object = new String(length, chars);
     return value;
 }
 
@@ -243,7 +243,7 @@ bool getBool(Value value) {
 char* getString(Value value) {
     String* string = (String*) value.object;
 
-    uint32_t length = string->length;
+    size_t length = string->length;
 
     char* result = new char[length + 1];
     for(int i = 0; i < length; i++) {
@@ -313,7 +313,7 @@ bool stringsMatchByChars(Value a, Value b) {
 uint32_t hashStringByChars(Value stringValue) {
     String* string = (String*) stringValue.object;
 
-    uint32_t length = string->length;
+    size_t length = string->length;
 
     return hash<char>(string->chars, length);
 }
