@@ -30,6 +30,12 @@ void* reallocate(void* pointer, size_t oldSize, size_t newSize) {
 }
 
 void registerObject(Object* object) {
+	#ifdef DEBUG_LOG_GC
+		printf("Registering object ");
+		printObject(Value(object));
+		printf("\n");
+	#endif
+
 	if(lastObject != nullptr) {
 		lastObject->next = object;
 	}

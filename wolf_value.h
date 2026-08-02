@@ -74,15 +74,8 @@ struct String: Object {
     int64_t length;
     char* chars;
 
-    String() {
-        length = 0;
-        chars = nullptr;
-    }
-
-    String(int64_t newLength, char* newChars) {
-        length = newLength;
-        chars = newChars;
-    }
+    String();
+    String(int64_t newLength, char* newChars);
 };
 
 typedef enum {

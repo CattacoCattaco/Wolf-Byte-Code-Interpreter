@@ -73,6 +73,18 @@ Type typeFloat = {
     .inPlace = true,
 };
 
+String::String() {
+    length = 0;
+    chars = nullptr;
+    type = &typeString;
+}
+
+String::String(int64_t newLength, char* newChars) {
+    length = newLength;
+    chars = newChars;
+    type = &typeString;
+}
+
 WolfCallable::WolfCallable(Type* newReturnType, vector<Type*> newParamTypes, String* newName, Chunk* newChunk,
         vector<int64_t> newFrozenVars, vector<uint64_t> newFrozenObjectAddresses)  {
     returnType = newReturnType;
