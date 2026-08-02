@@ -1981,8 +1981,7 @@ static Type* typeCheckFunc(ASTNode* expression, StringDeduplicator& stringDedupl
             {}
         );
 
-        // TODO: THIS SHOULD BE MARKED
-        registerObject(funcSignature);
+        //Don't register this object because we delete it ourselves
     }
 
     depth = 1;

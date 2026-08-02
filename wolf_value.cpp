@@ -113,7 +113,7 @@ uint32_t getStringLength(Value value) {
 
 uint8_t getTypeTag(Type* type) {
     if(type->isInstanceOf(&typeConst)) {
-        type = type->typeParams[0];
+        return getTypeTag(type->typeParams[0]);
     }
 
     if(type == &typeError) return TAG_ERROR;
@@ -268,6 +268,18 @@ void printInt(Value value) {
 
 void printFloat(Value value) {
     printf("%f", getFloat(value));
+}
+
+void printObject(Value value) {
+    if(value.object->type == &typeString) {
+        printf(getString(value));
+    }
+    else if(value.object->type->isInstanceOf(&typeCallable)) {
+        printf("<Callable '%s'>", getString(Value(((Callable*) value.object)->name)));
+    }
+    else if(value.object->type == &typeAny || value.object->type == &typeNumber) {
+        
+    }
 }
 
 bool stringsMatchByChars(Value a, Value b) {

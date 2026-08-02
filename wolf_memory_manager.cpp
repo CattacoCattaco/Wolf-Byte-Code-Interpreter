@@ -40,6 +40,16 @@ void registerObject(Object* object) {
 }
 
 void freeObject(Object* object) {
+	if(object == nullptr) {
+		return;
+	}
+
+	#ifdef DEBUG_LOG_GC
+		printf("Deleting object ");
+		printObject(Value(object));
+		printf("\n");
+	#endif
+
 	switch(getTypeTag(object->type)) {
 		case TAG_STRING: {
 			delete (String*) object;
@@ -69,7 +79,9 @@ void markObject(Object* object) {
 	}
 
 	#ifdef DEBUG_LOG_GC
-		printf("Marked object\n");
+		printf("Marked object ");
+		printObject(Value(object));
+		printf("\n");
 	#endif
 
 	object->marked = true;

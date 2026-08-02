@@ -30,7 +30,7 @@ struct VM;
 struct Object {
     Type* type;
     bool marked = false;
-    Object* next;
+    Object* next = nullptr;
 };
 
 union Value {
@@ -134,7 +134,8 @@ struct Type {
     bool isInstanceOf(Type* other) {
         if(other == this) return true;
 
-        if(!inherits) return false;
+        if(this == nullptr) return false;
+        if(inherits == nullptr) return false;
 
         return inherits->isInstanceOf(other);
     }
@@ -199,6 +200,7 @@ void printBool(Value value);
 void printChar(Value value);
 void printInt(Value value);
 void printFloat(Value value);
+void printObject(Value value);
 
 bool stringsMatchByChars(Value a, Value b);
 uint32_t hashStringByChars(Value string);
