@@ -241,6 +241,10 @@ bool getBool(Value value) {
 }
 
 char* getString(Value value) {
+    if(value.object == nullptr) {
+        return new char[1]{'\0'};
+    }
+
     String* string = (String*) value.object;
 
     size_t length = string->length;
