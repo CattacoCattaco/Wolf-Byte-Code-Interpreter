@@ -287,7 +287,9 @@ void printObject(Value value) {
         printf(getString(value));
     }
     else if(value.object->type->isInstanceOf(&typeCallable)) {
-        printf("<Callable '%s'>", getString(Value(((Callable*) value.object)->name)));
+        String* name = ((Callable*) value.object)->name;
+        if (name != nullptr) printf("<Callable '%s'>", getString(Value(name)));
+        else printf("<Callable (Lambda)>");
     }
     else if(value.object->type == &typeAny || value.object->type == &typeNumber) {
         
