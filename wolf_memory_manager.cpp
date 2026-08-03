@@ -115,6 +115,10 @@ void markRoots() {
 	for(int i = 0; i < nativeCallables.size(); i++) {
 		markObject(&nativeCallables[i]);
 	}
+
+	for(int i = 0; i < compilerObjects.size(); i++) {
+		markObject(compilerObjects[i]);
+	}
 }
 
 void markObectReferences(Object* object) {

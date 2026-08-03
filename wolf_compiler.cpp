@@ -13,6 +13,8 @@
 
 using std::vector;
 
+vector<Object*> compilerObjects = {};
+
 ASTNode* literalNode(Token valueToken) {
     return new TokenNode(AST_LITERAL, valueToken, &typeVoid);
 }
@@ -804,7 +806,7 @@ static ASTNode* varOrFuncDeclaration(StringDeduplicator& stringDeduplicator, uin
 
     consume(TOKEN_IDENTIFIER, "Expected variable or function name");
     Token name = parser.previous;
-    createString(name.asString(), stringDeduplicator);
+    compilerObjects.push_back(createString(name.asString(), stringDeduplicator).object);
     ASTNode* nameNode = identifierNode(name);
 
     if(parser.current.type == TOKEN_EQUAL) {
@@ -1981,6 +1983,8 @@ static Type* typeCheckFunc(ASTNode* expression, StringDeduplicator& stringDedupl
             {}
         );
 
+        compilerObjects.push_back(funcSignature);
+
         //Don't register this object because we delete it ourselves
     }
 
@@ -2008,8 +2012,11 @@ static Type* typeCheckFunc(ASTNode* expression, StringDeduplicator& stringDedupl
         char* nameString = func->paramNameNodes[i]->token.asString();
         printf("Name: %s\n", nameString);
 
+        Value nameValue = createString(nameString, stringDeduplicator);
+        compilerObjects.push_back(nameValue.object);
+
         insideVarTypes.push_back({
-            createString(nameString, stringDeduplicator),
+            nameValue,
             typeCheckType(func->paramTypeNodes[i]),
             1
         });
@@ -2247,8 +2254,9 @@ static void compileLiteral(ASTNode* expression, StringDeduplicator& stringDedupl
             break;
         }
         case TOKEN_STRING: {
-            emitConstant(createString(expression->token.start, stringDeduplicator), expression->token.line,
-                    true);
+            Value stringValue = createString(expression->token.start, stringDeduplicator);
+            compilerObjects.push_back(stringValue.object);
+            emitConstant(stringValue, expression->token.line, true);
             emitByte(OP_REREFERENCE_STRING, expression->token.line);
             delete[] expression->token.start;
             break;
@@ -2792,6 +2800,7 @@ static void compileCall(ASTNode* expression, StringDeduplicator& stringDeduplica
         typeAndDepth |= static_cast<int64_t>(getTypeTag(callableType->typeParams[i + 1]));
 
         Value nameString = createString("functionParameter", stringDeduplicator);
+        compilerObjects.push_back(nameString.object);
 
         emitConstant(Value(typeAndDepth), call->token.line, false);
         emitConstant(nameString, call->token.line, true);
@@ -2923,6 +2932,8 @@ static void compileFunc(ASTNode* expression, StringDeduplicator& stringDeduplica
             {},
             {}
         );
+
+        compilerObjects.push_back(funcSignature);
 
         // TODO: THIS SHOULD BE MARKED
         registerObject(funcSignature);
@@ -3455,6 +3466,8 @@ static void compileStatement(ASTNode* expression, StringDeduplicator& stringDedu
 }
 
 bool compile(const char* source, Chunk* chunk, StringDeduplicator& stringDeduplicator) {
+    compilerObjects = {};
+
     getScanner() = Scanner(source);
 
     parser = Parser();
@@ -3491,6 +3504,8 @@ bool compile(const char* source, Chunk* chunk, StringDeduplicator& stringDedupli
                 {},
                 {}
             );
+
+            compilerObjects.push_back(funcSignature);
 
             // TODO: THIS SHOULD BE MARKED
             registerObject(funcSignature);
@@ -3559,5 +3574,6 @@ bool compile(const char* source, Chunk* chunk, StringDeduplicator& stringDedupli
         }
     }
 
+    compilerObjects = {};
     return !parser.hadError;
 }
