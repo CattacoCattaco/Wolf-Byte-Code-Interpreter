@@ -51,7 +51,7 @@ typedef enum {
     OP_GREATER_INT,
     OP_GREATER_FLOAT,
     OP_GREATER_TAGGED,
-    OP_REREFERENCE_STRING,
+    OP_MARK_OBJECT_STACK_SLOT,
     OP_PRINT,
     OP_DUPLICATE,
     OP_POP,
@@ -60,7 +60,7 @@ typedef enum {
     OP_SET,
     OP_ADD_FUNC_STACK_OFFSET,
     OP_GET_IN_PLACE,
-    OP_GET_STRING,
+    OP_GET_OBJECT,
     OP_CALL,
     OP_END_BLOCK,
     OP_GOTO_COND,
@@ -125,6 +125,10 @@ struct Chunk {
             writeByte(byte_0, lineNum);
             writeByte(byte_1, lineNum);
             writeByte(byte_2, lineNum);
+        }
+        
+        if(isObject) {
+            writeByte(OP_MARK_OBJECT_STACK_SLOT, lineNum);
         }
     }
 

@@ -60,11 +60,6 @@ struct VM {
             Value identifier = stack[stackSize - 2];
             uint8_t typeTag = getCurrentVarTypeTag(stackSize);
 
-            stack.pop_back();
-            stack.pop_back();
-            stack.pop_back();
-            stackSize -= 3;
-
             char* name = getString(identifier);
             Type* type = getTagType(typeTag);
 
@@ -102,7 +97,17 @@ struct VM {
                 stringDeduplicator.removeReference(detagValue(value), 1);
             }
 
-            stringDeduplicator.removeReference(identifier, 0);
+            stack.pop_back();
+            if(getTopObjectStackAddress() == stack.size() - 1) {
+                popObjectStackAddress();
+            }
+            stack.pop_back();
+            if(getTopObjectStackAddress() == stack.size() - 1) {
+                popObjectStackAddress();
+            }
+            stack.pop_back();
+            stackSize -= 3;
+
             delete[] name;
         }
         printf("\n");
@@ -1842,9 +1847,8 @@ struct VM {
                     stack[stackStartSize - 2] = result;
                     break;
                 }
-                case OP_REREFERENCE_STRING: {
-                    stringDeduplicator.printRefCounts();
-                    stringDeduplicator.addReference(stack[stackStartSize - 1]);
+                case OP_MARK_OBJECT_STACK_SLOT: {
+                    addObjectStackAddress(stack.size() - 1);
                     break;
                 }
                 case OP_PRINT: {
@@ -1865,6 +1869,9 @@ struct VM {
                 }
                 case OP_POP: {
                     stack.pop_back();
+                    if(stack.size() == getTopObjectStackAddress()) {
+                        popObjectStackAddress();
+                    }
                     break;
                 }
                 case OP_SET: {
@@ -1894,16 +1901,12 @@ struct VM {
 
                     break;
                 }
-                case OP_GET_STRING: {
-                    int stackStartSize = stack.size();
-
+                case OP_GET_OBJECT: {
                     Value varPos = stack[stackStartSize - 1];
                     
-                    stack[stackStartSize - 1] = stack[getInt(varPos)];
+                    stack[stackStartSize - 1] = stack[varPos.i];
 
-                    int64_t& refCount = stringDeduplicator.getRefCount(stack[stackStartSize - 1]);
-
-                    refCount += 1;
+                    addObjectStackAddress(stackStartSize - 1);
 
                     break;
                 }
@@ -1993,7 +1996,11 @@ struct VM {
                     printf("Frozen var count: %d\n", callable->frozenVars.size());
 
                     callable->frozenVars.push_back(varTypeAndDepth.i);
+                    callable->frozenObjectAddresses.push_back(callable->frozenVars.size());
                     callable->frozenVars.push_back(varName.i);
+                    if(!varType->inPlace) {
+                        callable->frozenObjectAddresses.push_back(callable->frozenVars.size());;
+                    }
                     callable->frozenVars.push_back(varValue.i);
 
                     // Name is always an object

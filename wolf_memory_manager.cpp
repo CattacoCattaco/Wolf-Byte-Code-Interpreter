@@ -29,6 +29,18 @@ void* reallocate(void* pointer, size_t oldSize, size_t newSize) {
 	return (void*)result;
 }
 
+void addObjectStackAddress(uint64_t address) {
+	objectStackAddresses.push_back(address);
+}
+
+uint64_t getTopObjectStackAddress() {
+	return objectStackAddresses.back();
+}
+
+void popObjectStackAddress() {
+	objectStackAddresses.pop_back();
+}
+
 void registerObject(Object* object) {
 	#ifdef DEBUG_LOG_GC
 		printf("Registering object ");

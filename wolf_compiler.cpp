@@ -2257,7 +2257,6 @@ static void compileLiteral(ASTNode* expression, StringDeduplicator& stringDedupl
             Value stringValue = createString(expression->token.start, stringDeduplicator);
             compilerObjects.push_back(stringValue.object);
             emitConstant(stringValue, expression->token.line, true);
-            emitByte(OP_REREFERENCE_STRING, expression->token.line);
             delete[] expression->token.start;
             break;
         }
@@ -2456,11 +2455,11 @@ static void compileUnary(ASTNode* expression, StringDeduplicator& stringDeduplic
                 inputType = inputType->typeParams[0];
             }
             
-            if(inputType->inPlace || inputType->isInstanceOf(&typeCallable)) {
+            if(inputType->inPlace) {
                 emitByte(OP_GET_IN_PLACE, unary->token.line);
             }
-            else if(inputType == &typeString) {
-                emitByte(OP_GET_STRING, unary->token.line);
+            else {
+                emitByte(OP_GET_OBJECT, unary->token.line);
             }
             
             return;
@@ -2804,7 +2803,6 @@ static void compileCall(ASTNode* expression, StringDeduplicator& stringDeduplica
 
         emitConstant(Value(typeAndDepth), call->token.line, false);
         emitConstant(nameString, call->token.line, true);
-        emitByte(OP_REREFERENCE_STRING, call->token.line);
         compileStatement(call->args[i], stringDeduplicator, varTypes, depth,
                 innerLoopStart, innerLoopDepth, breakAddresses, funcSignatures, inFunc);
     }
@@ -2815,6 +2813,10 @@ static void compileCall(ASTNode* expression, StringDeduplicator& stringDeduplica
             breakAddresses, funcSignatures, inFunc);
     
     emitByte(OP_CALL, call->token.line);
+
+    if(!callableType->typeParams[0]->inPlace) {
+        emitByte(OP_MARK_OBJECT_STACK_SLOT, call->token.line);
+    }
 }
 
 static void compileVarDec(ASTNode* expression, StringDeduplicator& stringDeduplicator,
@@ -2849,7 +2851,6 @@ static void compileVarDec(ASTNode* expression, StringDeduplicator& stringDedupli
 
             emitConstant(Value(typeAndDepth), varDec->token.line, false);
             emitConstant(nameString, varDec->token.line, true);
-            emitByte(OP_REREFERENCE_STRING, varDec->token.line);
             compileStatement(varDec->initializerNode, stringDeduplicator, varTypes, depth,
                     innerLoopStart, innerLoopDepth, breakAddresses, funcSignatures, inFunc);
 
@@ -3019,8 +3020,8 @@ static void compileFunc(ASTNode* expression, StringDeduplicator& stringDeduplica
             if(varTypes[i].depth > 0) {
                 int varStackPosition = i * 3 + 2;
                 if(inFunc) {
-                    for(int i = 0; i < varTypes.size(); i++) {
-                        if(varTypes[i].depth == 0) {
+                    for(int j = 0; j < varTypes.size(); j++) {
+                        if(varTypes[j].depth == 0) {
                             varStackPosition -= 3;
                         }
                         else {
@@ -3040,12 +3041,16 @@ static void compileFunc(ASTNode* expression, StringDeduplicator& stringDeduplica
                     emitByte(OP_ADD_FUNC_STACK_OFFSET, func->token.line);
                 }
                 emitByte(OP_GET_IN_PLACE, func->token.line);
+                emitByte(OP_MARK_OBJECT_STACK_SLOT, func->token.line);
 
                 emitConstant(newIntValue(varStackPosition), func->token.line, false);
                 if(inFunc) {
                     emitByte(OP_ADD_FUNC_STACK_OFFSET, func->token.line);
                 }
                 emitByte(OP_GET_IN_PLACE, func->token.line);
+                if(!varTypes[i].type->inPlace) {
+                    emitByte(OP_MARK_OBJECT_STACK_SLOT, func->token.line);
+                }
 
                 emitByte(OP_FREEZE_TO_LAMBDA, func->token.line);
             }
@@ -3266,7 +3271,6 @@ static void compileForInRange(ASTNode* expression, StringDeduplicator& stringDed
 
     emitConstant(Value(typeAndDepth), forInRange->token.line, false);
     emitConstant(nameString, forInRange->token.line, true);
-    emitByte(OP_REREFERENCE_STRING, forInRange->token.line);
     compileStatement(start, stringDeduplicator, varTypes, depth, innerLoopStart, innerLoopDepth,
             breakAddresses, funcSignatures, inFunc);
 

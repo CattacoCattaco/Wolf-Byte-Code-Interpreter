@@ -23,6 +23,10 @@ void* reallocate(void* pointer, size_t oldSize, size_t newSize);
 struct Object;
 struct Chunk;
 
+void addObjectStackAddress(uint64_t address);
+uint64_t getTopObjectStackAddress();
+void popObjectStackAddress();
+
 void registerObject(Object* object);
 void freeObject(Object* object);
 

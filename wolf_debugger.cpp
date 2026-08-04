@@ -179,8 +179,8 @@ int disassembleInstruction(Chunk* chunk, int offset) {
 			return simpleInstruction("OP_GREATER_FLOAT", offset);
 		case OP_GREATER_TAGGED:
 			return simpleInstruction("OP_GREATER_TAGGED", offset);
-		case OP_REREFERENCE_STRING:
-			return simpleInstruction("OP_REREFERENCE_STRING", offset);
+		case OP_MARK_OBJECT_STACK_SLOT:
+			return simpleInstruction("OP_MARK_OBJECT_STACK_SLOT", offset);
 		case OP_PRINT:
 			return simpleInstruction("OP_PRINT", offset);
 		case OP_DUPLICATE:
@@ -197,8 +197,8 @@ int disassembleInstruction(Chunk* chunk, int offset) {
 			return simpleInstruction("OP_ADD_FUNC_STACK_OFFSET", offset);
     	case OP_GET_IN_PLACE:
 			return simpleInstruction("OP_GET_IN_PLACE", offset);
-    	case OP_GET_STRING:
-			return simpleInstruction("OP_GET_STRING", offset);
+    	case OP_GET_OBJECT:
+			return simpleInstruction("OP_GET_OBJECT", offset);
     	case OP_CALL:
 			return simpleInstruction("OP_CALL", offset);
     	case OP_END_BLOCK:
