@@ -219,17 +219,6 @@ struct VM {
                     stack.push_back(constant);
                     break;
                 }
-                case OP_TERNARY: {
-                    Value cond = stack[stackStartSize - 1];
-                    Value falseResult = stack[stackStartSize - 2];
-                    popSlot(false);
-                    popSlot(true);
-
-                    if(!getBool(cond)) {
-                        setSlot(2, falseResult, true, true);
-                    }
-                    break;
-                }
                 case OP_NOT_INT: {
                     Value a = stack[stackStartSize - 1];
                     setSlot(0, newIntValue(~getInt(a)), false, false);

@@ -99,8 +99,6 @@ int disassembleInstruction(Chunk* chunk, int offset) {
 			return constantInstruction("OP_CONSTANT", chunk, offset);
 		case OP_CONSTANT_LONG:
 			return longConstantInstruction("OP_CONSTANT_LONG", chunk, offset);
-		case OP_TERNARY:
-			return simpleInstruction("OP_TERNARY", offset);
 		case OP_NOT_INT:
 			return simpleInstruction("OP_NOT_INT", offset);
 		case OP_BIT_NOT_TAGGED:

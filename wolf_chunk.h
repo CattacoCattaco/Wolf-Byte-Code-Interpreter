@@ -11,7 +11,6 @@ using std::vector;
 typedef enum {
     OP_CONSTANT,
     OP_CONSTANT_LONG,
-    OP_TERNARY,
     OP_NOT_INT,
     OP_BIT_NOT_TAGGED,
     OP_NEGATE_INT,
