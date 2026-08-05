@@ -1892,17 +1892,15 @@ struct VM {
                     break;
                 }
                 case OP_SET: {
-                    int stackStartSize = stack.size();
-
-                    Value value = stack[stackStartSize - 1];
-                    Value varPos = stack[stackStartSize - 2];
+                    Value value = stack[stack.size() - 1];
+                    Value varPos = stack[stack.size() - 2];
 
                     bool isObject = !getTagType(getInt(stack[getInt(varPos) - 2]) & 255)->inPlace;
 
+                    setSlot(1, value, false, isObject);
                     popSlot(isObject);
 
-                    setSlot(getInt(varPos), value, isObject, isObject);
-                    setSlot(getInt(varPos), value, false, isObject);
+                    setSlot(stack.size() - 1 - getInt(varPos), value, isObject, isObject);
 
                     break;
                 }
