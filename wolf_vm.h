@@ -144,13 +144,6 @@ struct VM {
             }
             printf("\n");
 
-            if(type == &typeString) {
-                stringDeduplicator.removeReference(value, 0);
-            }
-            else if(type == &typeAny && ((TaggedValue*) value.object)->tagType == &typeString) {
-                stringDeduplicator.removeReference(detagValue(value), 1);
-            }
-
             popSlot(true);
             popSlot(true);
             popSlot(false);
@@ -317,9 +310,6 @@ struct VM {
                     char* bString = getString(b);
                     strcat(resultString, bString);
                     delete[] bString;
-
-                    stringDeduplicator.removeReference(a, 0);
-                    stringDeduplicator.removeReference(b, 0);
                     
                     setSlot(0, newStringValue(resultString), true, true);
                     setSlot(0, stringDeduplicator.addReference(stack[stackStartSize - 2]), true, true);
@@ -342,12 +332,10 @@ struct VM {
                     switch(aTypeTag) {
                         case TAG_STRING: {
                             char* aValue = getString(aDetagged);
-                            stringDeduplicator.removeReference(a, 0);
 
                             switch(bTypeTag) {
                                 case TAG_STRING: {
                                     char* bValue = getString(bDetagged);
-                                    stringDeduplicator.removeReference(b, 0);
 
                                     char* resultString = aValue;
                                     strcat(resultString, bValue);
@@ -1045,9 +1033,6 @@ struct VM {
 
                     setSlot(0, newBoolValue(a.object == b.object), true, false);
 
-                    stringDeduplicator.removeReference(a, 0);
-                    stringDeduplicator.removeReference(b, 0);
-
                     break;
                 }
                 case OP_EQUAL_TAGGED: {
@@ -1066,11 +1051,8 @@ struct VM {
 
                     switch(aTypeTag) {
                         TAG_STRING: {
-                            stringDeduplicator.removeReference(aDetagged, 0);
-
                             if(bTypeTag == TAG_STRING) {
                                 result = a.object == b.object;
-                                stringDeduplicator.removeReference(bDetagged, 0);
                             }
                             else {
                                 result = false;
@@ -1889,7 +1871,6 @@ struct VM {
                 }
                 case OP_PRINT: {
                     char* string = getString(stack[stackStartSize - 1]);
-                    stringDeduplicator.removeReference(stack[stackStartSize - 1], 0);
                     popSlot(true);
                     
                     printf(string);
@@ -2100,8 +2081,8 @@ struct VM {
                     uint8_t oldTag = readByte();
                     uint8_t newTag = readByte();
                     
-                    setSlot(0, convertType(oldTag, newTag, stack[stackStartSize - 1], true,
-                            stringDeduplicator), true, !getTagType(newTag)->inPlace);
+                    setSlot(0, convertType(oldTag, newTag, stack[stackStartSize - 1], stringDeduplicator),
+                            true, !getTagType(newTag)->inPlace);
                     break;
                 }
                 case OP_DETAG_AS: {
@@ -2112,7 +2093,7 @@ struct VM {
 
                     printf("Detagged\n");
 
-                    setSlot(0, convertType(oldTag, newTag, detagged, true, stringDeduplicator), true,
+                    setSlot(0, convertType(oldTag, newTag, detagged, stringDeduplicator), true,
                             !getTagType(newTag)->inPlace);
                     break;
                 }

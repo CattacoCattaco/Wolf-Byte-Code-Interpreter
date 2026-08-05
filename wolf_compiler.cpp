@@ -3008,6 +3008,7 @@ static void compileFunc(ASTNode* expression, StringDeduplicator& stringDeduplica
         }
     }
 
+    // Depth
     emitByte(0, func->token.line);
 
     currentChunk = oldChunk;

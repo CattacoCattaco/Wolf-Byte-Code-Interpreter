@@ -112,13 +112,6 @@ InterpretResult run(const char* source) {
         }
         printf("\n");
 
-        if(type == &typeString) {
-            vm.stringDeduplicator.removeReference(value, 1);
-        }
-        else if(type == &typeAny && ((TaggedValue*) value.object)->tagType == &typeString) {
-            vm.stringDeduplicator.removeReference(detagValue(value), 1);
-        }
-
         vm.popSlot(true);
         vm.popSlot(true);
         vm.popSlot(false);

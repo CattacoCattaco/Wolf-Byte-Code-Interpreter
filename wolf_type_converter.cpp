@@ -103,7 +103,7 @@ char* toString(float value, uint8_t minDigits = FLOAT_STRING_DIGITS) {
     return string;
 }
 
-Value convertType(uint8_t oldTypeTag, uint8_t newTypeTag, Value oldValue, bool dereference,
+Value convertType(uint8_t oldTypeTag, uint8_t newTypeTag, Value oldValue,
         StringDeduplicator& stringDeduplicator) {
     if(oldTypeTag == newTypeTag) {
         return oldValue;
@@ -140,10 +140,6 @@ Value convertType(uint8_t oldTypeTag, uint8_t newTypeTag, Value oldValue, bool d
         }
         case TAG_STRING: {
             char* string = getString(oldValue);
-            
-            if(dereference) {
-                stringDeduplicator.removeReference(oldValue, 0);
-            }
 
             switch(newTypeTag) {
                 case TAG_BOOL: {

@@ -3,7 +3,7 @@
 
 #include "wolf_value.h"
 
-Value convertType(uint8_t oldTypeTag, uint8_t newTypeTag, Value oldValue, bool dereference,
+Value convertType(uint8_t oldTypeTag, uint8_t newTypeTag, Value oldValue, 
         StringDeduplicator& stringDeduplicator);
 
 bool canConvertImplicit(uint8_t oldTypeTag, uint8_t newTypeTag);
