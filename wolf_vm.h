@@ -51,6 +51,60 @@ struct VM {
         return varTypeAndDepth ^ (varTypeAndDepth >> 8 << 8);
     }
 
+    void setSlot(int64_t offsetFromTop, Value value, bool mayBeObject, bool isObjectNow) {
+        int64_t stackAddress = stack.size() - 1 - offsetFromTop;
+        
+        stack[stackAddress] = value;
+
+        if(mayBeObject) {
+            if(isObjectNow) {
+                bool foundAddress = false;
+                for(int64_t i = offsetFromTop; i > 0; i++) {
+                    if(getObjectStackAddress(i) == stackAddress) {
+                        foundAddress = true;
+                        break;
+                    }
+                }
+                if(!foundAddress) {
+                    addObjectStackAddress(stackAddress);
+                    int64_t stackAddressOffset = 0;
+                    while(stackAddress < getObjectStackAddress(stackAddressOffset + 1)) {
+                        int64_t otherAddress = getObjectStackAddress(stackAddressOffset + 1);
+                        setObjectStackAddress(stackAddressOffset, otherAddress);
+                        setObjectStackAddress(stackAddressOffset + 1, stackAddress);
+                        stackAddressOffset++;
+                    }
+                }
+            }
+            else {
+                for(int64_t i = offsetFromTop; i > 0; i++) {
+                    if(getObjectStackAddress(i) == stackAddress) {
+                        setObjectStackAddress(i, getObjectStackAddress(i - 1));
+                        setObjectStackAddress(i - 1, stackAddress);
+                    }
+                }
+                if(getObjectStackAddress() == stackAddress) {
+                    popObjectStackAddress();
+                }
+            }
+        }
+        else if(isObjectNow) {
+            addObjectStackAddress(stackAddress);
+        }
+    }
+
+    void popSlot(bool mayBeObject) {
+        int64_t stackAddress = stack.size() - 1;
+
+        stack.pop_back();
+
+        if(mayBeObject) {
+            if(getObjectStackAddress() == stackAddress) {
+                popObjectStackAddress();
+            }
+        }
+    }
+
     void endBlock(uint8_t depth) {
         int stackSize = stack.size();
 
@@ -97,15 +151,9 @@ struct VM {
                 stringDeduplicator.removeReference(detagValue(value), 1);
             }
 
-            stack.pop_back();
-            if(getTopObjectStackAddress() == stack.size() - 1) {
-                popObjectStackAddress();
-            }
-            stack.pop_back();
-            if(getTopObjectStackAddress() == stack.size() - 1) {
-                popObjectStackAddress();
-            }
-            stack.pop_back();
+            popSlot(true);
+            popSlot(true);
+            popSlot(false);
             stackSize -= 3;
 
             delete[] name;
@@ -146,13 +194,18 @@ struct VM {
                     }
                     
                     Value returnValue = stack.back();
-                    stack.pop_back();
+                    bool wasObject = getObjectStackAddress() == stack.size() - 1;
+                    popSlot(true);
 
                     for(uint8_t i = depth; i > 0; i--) {
                         endBlock(i);
                     }
 
                     stack.push_back(returnValue);
+
+                    if(wasObject) {
+                        addObjectStackAddress(stack.size() - 1);
+                    }
                     
                     return INTERPRET_OK;
                 }
@@ -169,17 +222,17 @@ struct VM {
                 case OP_TERNARY: {
                     Value cond = stack[stackStartSize - 1];
                     Value falseResult = stack[stackStartSize - 2];
-                    stack.pop_back();
-                    stack.pop_back();
+                    popSlot(false);
+                    popSlot(true);
 
                     if(!getBool(cond)) {
-                        stack[stackStartSize - 3] = falseResult;
+                        setSlot(2, falseResult, true, true);
                     }
                     break;
                 }
                 case OP_NOT_INT: {
                     Value a = stack[stackStartSize - 1];
-                    stack[stackStartSize - 1] = newIntValue(~getInt(a));
+                    setSlot(0, newIntValue(~getInt(a)), false, false);
                     break;
                 }
                 case OP_BIT_NOT_TAGGED: {
@@ -191,13 +244,11 @@ struct VM {
                     Value detagged = detagValue(a);
                     switch(typeTag) {
                         case TAG_CHAR: {
-                            stack[stackStartSize - 1] = tagValue(&typeChar,
-                                    newCharValue(~getChar(detagged)));
+                            setSlot(0, tagValue(&typeChar, newCharValue(~getChar(detagged))), true, true);
                             break;
                         }
                         case TAG_INT: {
-                            stack[stackStartSize - 1] = tagValue(&typeInt,
-                                    newIntValue(~getInt(detagged)));
+                            setSlot(0, tagValue(&typeInt, newIntValue(~getInt(detagged))), true, true);
                             break;
                         }
                         default: {
@@ -214,12 +265,12 @@ struct VM {
                 }
                 case OP_NEGATE_INT: {
                     Value a = stack[stackStartSize - 1];
-                    stack[stackStartSize - 1] = newIntValue(-getInt(a));
+                    setSlot(0, newIntValue(-getInt(a)), false, false);
                     break;
                 }
                 case OP_NEGATE_FLOAT: {
                     Value a = stack[stackStartSize - 1];
-                    stack[stackStartSize - 1] = newFloatValue(-getFloat(a));
+                    setSlot(0, newFloatValue(-getFloat(a)), false, false);
                     break;
                 }
                 case OP_NEGATE_TAGGED: {
@@ -231,18 +282,15 @@ struct VM {
                     Value detagged = detagValue(a);
                     switch(typeTag) {
                         case TAG_CHAR: {
-                            stack[stackStartSize - 1] = tagValue(&typeChar,
-                                    newCharValue(-getChar(detagged)));
+                            setSlot(0, tagValue(&typeChar, newCharValue(-getChar(detagged))), true, true);
                             break;
                         }
                         case TAG_INT: {
-                            stack[stackStartSize - 1] = tagValue(&typeInt,
-                                    newIntValue(-getInt(detagged)));
+                            setSlot(0, tagValue(&typeInt, newIntValue(-getInt(detagged))), true, true);
                             break;
                         }
                         case TAG_FLOAT: {
-                            stack[stackStartSize - 1] = tagValue(&typeFloat, 
-                                    newFloatValue(-getFloat(detagged)));
+                            setSlot(0, tagValue(&typeFloat, newFloatValue(-getFloat(detagged))), true, true);
                             break;
                         }
                         default: {
@@ -259,21 +307,21 @@ struct VM {
                 }
                 case OP_ADD_INT: {
                     Value b = stack[stackStartSize - 1];
-                    stack.pop_back();
+                    popSlot(false);
                     Value a = stack[stackStartSize - 2];
-                    stack[stackStartSize - 2] = newIntValue(getInt(a) + getInt(b));
+                    setSlot(0, newIntValue(getInt(a) + getInt(b)), false, false);
                     break;
                 }
                 case OP_ADD_FLOAT: {
                     Value b = stack[stackStartSize - 1];
-                    stack.pop_back();
+                    popSlot(false);
                     Value a = stack[stackStartSize - 2];
-                    stack[stackStartSize - 2] = newFloatValue(getFloat(a) + getFloat(b));
+                    setSlot(0, newFloatValue(getFloat(a) + getFloat(b)), false, false);
                     break;
                 }
                 case OP_CONCATENATE: {
                     Value b = stack[stackStartSize - 1];
-                    stack.pop_back();
+                    popSlot(true);
                     Value a = stack[stackStartSize - 2];
 
                     char* resultString = getString(a);
@@ -284,9 +332,8 @@ struct VM {
                     stringDeduplicator.removeReference(a, 0);
                     stringDeduplicator.removeReference(b, 0);
                     
-                    stack[stackStartSize - 2] = newStringValue(resultString);
-                    stack[stackStartSize - 2] = stringDeduplicator.addReference(
-                            stack[stackStartSize - 2]);
+                    setSlot(0, newStringValue(resultString), true, true);
+                    setSlot(0, stringDeduplicator.addReference(stack[stackStartSize - 2]), true, true);
                     break;
                 }
                 case OP_ADD_TAGGED: {
@@ -294,7 +341,7 @@ struct VM {
                     TaggedValue* taggedValueB = (TaggedValue*) b.object;
                     uint8_t bTypeTag = getTypeTag(taggedValueB->tagType);
                     Value bDetagged = detagValue(b);
-                    stack.pop_back();
+                    popSlot(true);
 
                     Value a = stack[stackStartSize - 2];
                     TaggedValue* taggedValueA = (TaggedValue*) a.object;
@@ -444,7 +491,7 @@ struct VM {
                         }
                     }
 
-                    stack[stackStartSize - 2] = result;
+                    setSlot(0, result, true, true);
                     break;
                 }
                 case OP_SUBTRACT_TAGGED: {
@@ -452,7 +499,7 @@ struct VM {
                     TaggedValue* taggedValueB = (TaggedValue*) b.object;
                     uint8_t bTypeTag = getTypeTag(taggedValueB->tagType);
                     Value bDetagged = detagValue(b);
-                    stack.pop_back();
+                    popSlot(true);
 
                     Value a = stack[stackStartSize - 2];
                     TaggedValue* taggedValueA = (TaggedValue*) a.object;
@@ -568,21 +615,21 @@ struct VM {
                         }
                     }
 
-                    stack[stackStartSize - 2] = result;
+                    setSlot(0, result, true, true);
                     break;
                 }
                 case OP_MULTIPLY_INT: {
                     Value b = stack[stackStartSize - 1];
-                    stack.pop_back();
+                    popSlot(false);
                     Value a = stack[stackStartSize - 2];
-                    stack[stackStartSize - 2] = newIntValue(getInt(a) * getInt(b));
+                    setSlot(0, newIntValue(getInt(a) * getInt(b)), false, false);
                     break;
                 }
                 case OP_MULTIPLY_FLOAT: {
                     Value b = stack[stackStartSize - 1];
-                    stack.pop_back();
+                    popSlot(false);
                     Value a = stack[stackStartSize - 2];
-                    stack[stackStartSize - 2] = newFloatValue(getFloat(a) * getFloat(b));
+                    setSlot(0, newFloatValue(getFloat(a) * getFloat(b)), false, false);
                     break;
                 }
                 case OP_MULTIPLY_TAGGED: {
@@ -590,7 +637,7 @@ struct VM {
                     TaggedValue* taggedValueB = (TaggedValue*) b.object;
                     uint8_t bTypeTag = getTypeTag(taggedValueB->tagType);
                     Value bDetagged = detagValue(b);
-                    stack.pop_back();
+                    popSlot(true);
 
                     Value a = stack[stackStartSize - 2];
                     TaggedValue* taggedValueA = (TaggedValue*) a.object;
@@ -706,21 +753,21 @@ struct VM {
                         }
                     }
 
-                    stack[stackStartSize - 2] = result;
+                    setSlot(0, result, true, true);
                     break;
                 }
                 case OP_DIVIDE_INT: {
                     Value b = stack[stackStartSize - 1];
-                    stack.pop_back();
+                    popSlot(false);
                     Value a = stack[stackStartSize - 2];
-                    stack[stackStartSize - 2] = newIntValue(getInt(a) / getInt(b));
+                    setSlot(0, newIntValue(getInt(a) / getInt(b)), false, false);
                     break;
                 }
                 case OP_DIVIDE_FLOAT: {
                     Value b = stack[stackStartSize - 1];
-                    stack.pop_back();
+                    popSlot(false);
                     Value a = stack[stackStartSize - 2];
-                    stack[stackStartSize - 2] = newFloatValue(getFloat(a) / getFloat(b));
+                    setSlot(0, newFloatValue(getFloat(a) / getFloat(b)), false, false);
                     break;
                 }
                 case OP_DIVIDE_TAGGED: {
@@ -728,7 +775,7 @@ struct VM {
                     TaggedValue* taggedValueB = (TaggedValue*) b.object;
                     uint8_t bTypeTag = getTypeTag(taggedValueB->tagType);
                     Value bDetagged = detagValue(b);
-                    stack.pop_back();
+                    popSlot(true);
 
                     Value a = stack[stackStartSize - 2];
                     TaggedValue* taggedValueA = (TaggedValue*) a.object;
@@ -844,21 +891,21 @@ struct VM {
                         }
                     }
 
-                    stack[stackStartSize - 2] = result;
+                    setSlot(0, result, true, true);
                     break;
                 }
                 case OP_EXPONENTIATE_INT: {
                     Value b = stack[stackStartSize - 1];
-                    stack.pop_back();
+                    popSlot(false);
                     Value a = stack[stackStartSize - 2];
-                    stack[stackStartSize - 2] = newIntValue(pow(getInt(a), getInt(b)));
+                    setSlot(0, newIntValue(pow(getInt(a), getInt(b))), false, false);
                     break;
                 }
                 case OP_EXPONENTIATE_FLOAT: {
                     Value b = stack[stackStartSize - 1];
-                    stack.pop_back();
+                    popSlot(false);
                     Value a = stack[stackStartSize - 2];
-                    stack[stackStartSize - 2] = newFloatValue(pow(getFloat(a), getFloat(b)));
+                    setSlot(0, newFloatValue(pow(getFloat(a), getFloat(b))), false, false);
                     break;
                 }
                 case OP_EXPONENTIATE_TAGGED: {
@@ -866,7 +913,7 @@ struct VM {
                     TaggedValue* taggedValueB = (TaggedValue*) b.object;
                     uint8_t bTypeTag = getTypeTag(taggedValueB->tagType);
                     Value bDetagged = detagValue(b);
-                    stack.pop_back();
+                    popSlot(true);
 
                     Value a = stack[stackStartSize - 2];
                     TaggedValue* taggedValueA = (TaggedValue*) a.object;
@@ -985,29 +1032,29 @@ struct VM {
                         }
                     }
 
-                    stack[stackStartSize - 2] = result;
+                    setSlot(0, result, true, true);
                     break;
                 }
                 case OP_EQUAL_INT: {
                     Value b = stack[stackStartSize - 1];
-                    stack.pop_back();
+                    popSlot(false);
                     Value a = stack[stackStartSize - 2];
-                    stack[stackStartSize - 2] = newBoolValue(getInt(a) == getInt(b));
+                    setSlot(0, newBoolValue(getInt(a) == getInt(b)), false, false);
                     break;
                 }
                 case OP_EQUAL_FLOAT: {
                     Value b = stack[stackStartSize - 1];
-                    stack.pop_back();
+                    popSlot(false);
                     Value a = stack[stackStartSize - 2];
-                    stack[stackStartSize - 2] = newBoolValue(getFloat(a) == getFloat(b));
+                    setSlot(0, newBoolValue(getFloat(a) == getFloat(b)), false, false);
                     break;
                 }
                 case OP_EQUAL_STRING: {
                     Value b = stack[stackStartSize - 1];
-                    stack.pop_back();
+                    popSlot(true);
                     Value a = stack[stackStartSize - 2];
 
-                    stack[stackStartSize - 2] = newBoolValue(a.object == b.object);
+                    setSlot(0, newBoolValue(a.object == b.object), true, false);
 
                     stringDeduplicator.removeReference(a, 0);
                     stringDeduplicator.removeReference(b, 0);
@@ -1019,7 +1066,7 @@ struct VM {
                     TaggedValue* taggedValueB = (TaggedValue*) b.object;
                     uint8_t bTypeTag = getTypeTag(taggedValueB->tagType);
                     Value bDetagged = detagValue(b);
-                    stack.pop_back();
+                    popSlot(true);
 
                     Value a = stack[stackStartSize - 2];
                     TaggedValue* taggedValueA = (TaggedValue*) a.object;
@@ -1130,21 +1177,21 @@ struct VM {
                         }
                     }
 
-                    stack[stackStartSize - 2] = newBoolValue(result);
+                    setSlot(0, newBoolValue(result), true, false);
                     break;
                 }
                 case OP_LESS_INT: {
                     Value b = stack[stackStartSize - 1];
-                    stack.pop_back();
+                    popSlot(false);
                     Value a = stack[stackStartSize - 2];
-                    stack[stackStartSize - 2] = newBoolValue(getInt(a) < getInt(b));
+                    setSlot(0, newBoolValue(getInt(a) < getInt(b)), false, false);
                     break;
                 }
                 case OP_LESS_FLOAT: {
                     Value b = stack[stackStartSize - 1];
-                    stack.pop_back();
+                    popSlot(false);
                     Value a = stack[stackStartSize - 2];
-                    stack[stackStartSize - 2] = newBoolValue(getFloat(a) < getFloat(b));
+                    setSlot(0, newBoolValue(getFloat(a) < getFloat(b)), false, false);
                     break;
                 }
                 case OP_LESS_TAGGED: {
@@ -1152,7 +1199,7 @@ struct VM {
                     TaggedValue* taggedValueB = (TaggedValue*) b.object;
                     uint8_t bTypeTag = getTypeTag(taggedValueB->tagType);
                     Value bDetagged = detagValue(b);
-                    stack.pop_back();
+                    popSlot(true);
 
                     Value a = stack[stackStartSize - 2];
                     TaggedValue* taggedValueA = (TaggedValue*) a.object;
@@ -1262,21 +1309,21 @@ struct VM {
                         }
                     }
 
-                    stack[stackStartSize - 2] = newBoolValue(result);
+                    setSlot(0, newBoolValue(result), true, false);
                     break;
                 }
                 case OP_GREATER_INT: {
                     Value b = stack[stackStartSize - 1];
-                    stack.pop_back();
+                    popSlot(false);
                     Value a = stack[stackStartSize - 2];
-                    stack[stackStartSize - 2] = newBoolValue(getInt(a) > getInt(b));
+                    setSlot(0, newBoolValue(getInt(a) > getInt(b)), false, false);
                     break;
                 }
                 case OP_GREATER_FLOAT: {
                     Value b = stack[stackStartSize - 1];
-                    stack.pop_back();
+                    popSlot(false);
                     Value a = stack[stackStartSize - 2];
-                    stack[stackStartSize - 2] = newBoolValue(getFloat(a) > getFloat(b));
+                    setSlot(0, newBoolValue(getFloat(a) > getFloat(b)), false, false);
                     break;
                 }
                 case OP_GREATER_TAGGED: {
@@ -1284,7 +1331,7 @@ struct VM {
                     TaggedValue* taggedValueB = (TaggedValue*) b.object;
                     uint8_t bTypeTag = getTypeTag(taggedValueB->tagType);
                     Value bDetagged = detagValue(b);
-                    stack.pop_back();
+                    popSlot(true);
 
                     Value a = stack[stackStartSize - 2];
                     TaggedValue* taggedValueA = (TaggedValue*) a.object;
@@ -1394,14 +1441,14 @@ struct VM {
                         }
                     }
 
-                    stack[stackStartSize - 2] = newBoolValue(result);
+                    setSlot(0, newBoolValue(result), true, false);
                     break;
                 }
                 case OP_AND_INT: {
                     Value b = stack[stackStartSize - 1];
-                    stack.pop_back();
+                    popSlot(false);
                     Value a = stack[stackStartSize - 2];
-                    stack[stackStartSize - 2] = newIntValue(getInt(a) & getInt(b));
+                    setSlot(0, newIntValue(getInt(a) & getInt(b)), false, false);
                     break;
                 }
                 case OP_AND_TAGGED: {
@@ -1409,7 +1456,7 @@ struct VM {
                     TaggedValue* taggedValueB = (TaggedValue*) b.object;
                     uint8_t bTypeTag = getTypeTag(taggedValueB->tagType);
                     Value bDetagged = detagValue(b);
-                    stack.pop_back();
+                    popSlot(true);
 
                     Value a = stack[stackStartSize - 2];
                     TaggedValue* taggedValueA = (TaggedValue*) a.object;
@@ -1484,14 +1531,14 @@ struct VM {
                         }
                     }
 
-                    stack[stackStartSize - 2] = result;
+                    setSlot(0, result, true, true);
                     break;
                 }
                 case OP_OR_INT: {
                     Value b = stack[stackStartSize - 1];
-                    stack.pop_back();
+                    popSlot(false);
                     Value a = stack[stackStartSize - 2];
-                    stack[stackStartSize - 2] = newIntValue(getInt(a) | getInt(b));
+                    setSlot(0, newIntValue(getInt(a) | getInt(b)), false, false);
                     break;
                 }
                 case OP_OR_TAGGED: {
@@ -1499,7 +1546,7 @@ struct VM {
                     TaggedValue* taggedValueB = (TaggedValue*) b.object;
                     uint8_t bTypeTag = getTypeTag(taggedValueB->tagType);
                     Value bDetagged = detagValue(b);
-                    stack.pop_back();
+                    popSlot(true);
 
                     Value a = stack[stackStartSize - 2];
                     TaggedValue* taggedValueA = (TaggedValue*) a.object;
@@ -1574,14 +1621,14 @@ struct VM {
                         }
                     }
 
-                    stack[stackStartSize - 2] = result;
+                    setSlot(0, result, true, true);
                     break;
                 }
                 case OP_XOR_INT: {
                     Value b = stack[stackStartSize - 1];
-                    stack.pop_back();
+                    popSlot(false);
                     Value a = stack[stackStartSize - 2];
-                    stack[stackStartSize - 2] = newIntValue(getInt(a) ^ getInt(b));
+                    setSlot(0, newIntValue(getInt(a) ^ getInt(b)), false, false);
                     break;
                 }
                 case OP_XOR_TAGGED: {
@@ -1589,7 +1636,7 @@ struct VM {
                     TaggedValue* taggedValueB = (TaggedValue*) b.object;
                     uint8_t bTypeTag = getTypeTag(taggedValueB->tagType);
                     Value bDetagged = detagValue(b);
-                    stack.pop_back();
+                    popSlot(true);
 
                     Value a = stack[stackStartSize - 2];
                     TaggedValue* taggedValueA = (TaggedValue*) a.object;
@@ -1664,14 +1711,14 @@ struct VM {
                         }
                     }
 
-                    stack[stackStartSize - 2] = result;
+                    setSlot(0, result, true, true);
                     break;
                 }
                 case OP_LEFT_SHIFT_INT: {
                     Value b = stack[stackStartSize - 1];
-                    stack.pop_back();
+                    popSlot(false);
                     Value a = stack[stackStartSize - 2];
-                    stack[stackStartSize - 2] = newIntValue(getInt(a) << getInt(b));
+                    setSlot(0, newIntValue(getInt(a) << getInt(b)), false, false);
                     break;
                 }
                 case OP_LEFT_SHIFT_TAGGED: {
@@ -1679,7 +1726,7 @@ struct VM {
                     TaggedValue* taggedValueB = (TaggedValue*) b.object;
                     uint8_t bTypeTag = getTypeTag(taggedValueB->tagType);
                     Value bDetagged = detagValue(b);
-                    stack.pop_back();
+                    popSlot(true);
 
                     Value a = stack[stackStartSize - 2];
                     TaggedValue* taggedValueA = (TaggedValue*) a.object;
@@ -1754,14 +1801,14 @@ struct VM {
                         }
                     }
 
-                    stack[stackStartSize - 2] = result;
+                    setSlot(0, result, true, true);
                     break;
                 }
                 case OP_RIGHT_SHIFT_INT: {
                     Value b = stack[stackStartSize - 1];
-                    stack.pop_back();
+                    popSlot(false);
                     Value a = stack[stackStartSize - 2];
-                    stack[stackStartSize - 2] = newIntValue(getInt(a) >> getInt(b));
+                    setSlot(0, newIntValue(getInt(a) >> getInt(b)), false, false);
                     break;
                 }
                 case OP_RIGHT_SHIFT_TAGGED: {
@@ -1769,7 +1816,7 @@ struct VM {
                     TaggedValue* taggedValueB = (TaggedValue*) b.object;
                     uint8_t bTypeTag = getTypeTag(taggedValueB->tagType);
                     Value bDetagged = detagValue(b);
-                    stack.pop_back();
+                    popSlot(true);
 
                     Value a = stack[stackStartSize - 2];
                     TaggedValue* taggedValueA = (TaggedValue*) a.object;
@@ -1844,7 +1891,7 @@ struct VM {
                         }
                     }
 
-                    stack[stackStartSize - 2] = result;
+                    setSlot(0, result, true, true);
                     break;
                 }
                 case OP_MARK_OBJECT_STACK_SLOT: {
@@ -1854,7 +1901,7 @@ struct VM {
                 case OP_PRINT: {
                     char* string = getString(stack[stackStartSize - 1]);
                     stringDeduplicator.removeReference(stack[stackStartSize - 1], 0);
-                    stack.pop_back();
+                    popSlot(true);
                     
                     printf(string);
                     printf("\n");
@@ -1868,8 +1915,8 @@ struct VM {
                     break;
                 }
                 case OP_POP: {
-                    stack.pop_back();
-                    if(stack.size() == getTopObjectStackAddress()) {
+                    popSlot(true);
+                    if(stack.size() == getObjectStackAddress()) {
                         popObjectStackAddress();
                     }
                     break;
@@ -1880,16 +1927,17 @@ struct VM {
                     Value value = stack[stackStartSize - 1];
                     Value varPos = stack[stackStartSize - 2];
 
-                    stack.pop_back();
+                    bool isObject = !getTagType(getInt(stack[getInt(varPos) - 2]) & 255)->inPlace;
 
-                    stack[getInt(varPos)] = value;
+                    popSlot(isObject);
 
-                    stack[stackStartSize - 2] = value;
+                    setSlot(getInt(varPos), value, isObject, isObject);
+                    setSlot(getInt(varPos), value, false, isObject);
 
                     break;
                 }
                 case OP_ADD_FUNC_STACK_OFFSET: {
-                    stack[stackStartSize - 1] = getInt(stack[stackStartSize - 1]) + funcStackOffset;
+                    setSlot(0, getInt(stack[stackStartSize - 1]) + funcStackOffset, false, false);
                     break;
                 }
                 case OP_GET_IN_PLACE: {
@@ -1897,16 +1945,14 @@ struct VM {
 
                     Value varPos = stack[stackStartSize - 1];
 
-                    stack[stackStartSize - 1] = stack[getInt(varPos)];
+                    setSlot(0, stack[getInt(varPos)], false, false);
 
                     break;
                 }
                 case OP_GET_OBJECT: {
                     Value varPos = stack[stackStartSize - 1];
-                    
-                    stack[stackStartSize - 1] = stack[varPos.i];
 
-                    addObjectStackAddress(stackStartSize - 1);
+                    setSlot(0, stack[getInt(varPos)], false, true);
 
                     break;
                 }
@@ -1918,7 +1964,7 @@ struct VM {
                     else {
                         printf("Running lambda\n");
                     }
-                    stack.pop_back();
+                    popSlot(true);
 
                     if(callable->callableType == WOLF_CALLABLE) {
                         WolfCallable* wolfCallable = (WolfCallable*) callable;
@@ -1928,7 +1974,7 @@ struct VM {
                         uint32_t oldFuncStackOffset = funcStackOffset;
 
                         int64_t paramCount = getInt(stack.back());
-                        stack.pop_back();
+                        popSlot(false);
 
                         chunk = wolfCallable->chunk;
                         index = 0;
@@ -1978,11 +2024,8 @@ struct VM {
                 }
                 case OP_FREEZE_TO_LAMBDA: {
                     Value varValue = stack.back();
-                    stack.pop_back();
                     Value varName = stack.back();
-                    stack.pop_back();
                     Value varTypeAndDepth = stack.back();
-                    stack.pop_back();
                     Value lambda = stack.back();
 
                     Type* varType = getTagType(varTypeAndDepth.i & 255);
@@ -2010,7 +2053,11 @@ struct VM {
                         callable->frozenObjectAddresses.push_back(callable->frozenVars.size() - 1);
                     }
 
-                    stack[stack.size() - 1] = lambda;
+                    popSlot(true);
+                    popSlot(true);
+                    popSlot(false);
+
+                    setSlot(0, lambda, true, true);
 
                     break;
                 }
@@ -2023,7 +2070,7 @@ struct VM {
                 }
                 case OP_GOTO_COND: {
                     Value cond = stack[stackStartSize - 1];
-                    stack.pop_back();
+                    popSlot(false);
 
                     vector<uint8_t> successAddressBytes = {};
                     successAddressBytes.push_back(readByte());
@@ -2064,8 +2111,8 @@ struct VM {
                     uint8_t oldTag = readByte();
                     uint8_t newTag = readByte();
                     
-                    stack[stackStartSize - 1] = convertType(oldTag, newTag, stack[stackStartSize - 1],
-                            true, stringDeduplicator);
+                    setSlot(0, convertType(oldTag, newTag, stack[stackStartSize - 1], true,
+                            stringDeduplicator), true, !getTagType(newTag)->inPlace);
                     break;
                 }
                 case OP_DETAG_AS: {
@@ -2076,14 +2123,14 @@ struct VM {
 
                     printf("Detagged\n");
 
-                    stack[stackStartSize - 1] = convertType(oldTag, newTag, detagged,
-                            true, stringDeduplicator);
+                    setSlot(0, convertType(oldTag, newTag, detagged, true, stringDeduplicator), true,
+                            !getTagType(newTag)->inPlace);
                     break;
                 }
                 case OP_TAG: {
                     uint8_t tag = readByte();
 
-                    stack[stackStartSize - 1] = tagValue(getTagType(tag), stack[stackStartSize - 1]);
+                    setSlot(0, tagValue(getTagType(tag), stack[stackStartSize - 1]), true, true);
                     break;
                 }
             }
@@ -2112,7 +2159,7 @@ struct VM {
         chunk = nullptr;
         index = 0;
         while(!stack.empty()) {
-            stack.pop_back();
+            popSlot(true);
         }
     }
 };

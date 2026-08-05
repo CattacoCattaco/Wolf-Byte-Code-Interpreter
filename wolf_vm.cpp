@@ -82,10 +82,6 @@ InterpretResult run(const char* source) {
         Value identifier = vm.stack[stackSize - 2];
         uint8_t typeTag = vm.getCurrentVarTypeTag(stackSize);
 
-        vm.stack.pop_back();
-        vm.stack.pop_back();
-        vm.stack.pop_back();
-
         char* name = getString(identifier);
         Type* type = getTagType(typeTag);
 
@@ -123,7 +119,10 @@ InterpretResult run(const char* source) {
             vm.stringDeduplicator.removeReference(detagValue(value), 1);
         }
 
-        vm.stringDeduplicator.removeReference(identifier, 1);
+        vm.popSlot(true);
+        vm.popSlot(true);
+        vm.popSlot(false);
+
         delete[] name;
     }
 
@@ -133,32 +132,32 @@ InterpretResult run(const char* source) {
 
 void nativeCos(VM* vm) {
     float result = cos(getFloat(vm->stack[vm->stack.size() - 1]));
-    vm->stack[vm->stack.size() - 1] = Value(result);
+    vm->setSlot(0, Value(result), false, false);
 }
 
 void nativeSin(VM* vm) {
     float result = sin(getFloat(vm->stack[vm->stack.size() - 1]));
-    vm->stack[vm->stack.size() - 1] = Value(result);
+    vm->setSlot(0, Value(result), false, false);
 }
 
 void nativeTan(VM* vm) {
     float result = tan(getFloat(vm->stack[vm->stack.size() - 1]));
-    vm->stack[vm->stack.size() - 1] = Value(result);
+    vm->setSlot(0, Value(result), false, false);
 }
 
 void nativeArccos(VM* vm) {
     float result = acos(getFloat(vm->stack[vm->stack.size() - 1]));
-    vm->stack[vm->stack.size() - 1] = Value(result);
+    vm->setSlot(0, Value(result), false, false);
 }
 
 void nativeArcsin(VM* vm) {
     float result = asin(getFloat(vm->stack[vm->stack.size() - 1]));
-    vm->stack[vm->stack.size() - 1] = Value(result);
+    vm->setSlot(0, Value(result), false, false);
 }
 
 void nativeArctan(VM* vm) {
     float result = atan(getFloat(vm->stack[vm->stack.size() - 1]));
-    vm->stack[vm->stack.size() - 1] = Value(result);
+    vm->setSlot(0, Value(result), false, false);
 }
 
 vector<NativeCallable> nativeCallables;
