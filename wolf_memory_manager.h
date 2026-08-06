@@ -24,6 +24,7 @@ struct Object;
 struct Chunk;
 
 void addObjectStackAddress(uint64_t address);
+bool hasObjectStackAddress(int64_t offsetFromTop = 0);
 uint64_t getObjectStackAddress(int64_t offsetFromTop = 0);
 void setObjectStackAddress(int64_t offsetFromTop, uint64_t address);
 void popObjectStackAddress();

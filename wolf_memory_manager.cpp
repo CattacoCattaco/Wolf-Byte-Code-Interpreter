@@ -33,10 +33,11 @@ void addObjectStackAddress(uint64_t address) {
 	objectStackAddresses.push_back(address);
 }
 
+bool hasObjectStackAddress(int64_t offsetFromTop) {
+	return offsetFromTop >= objectStackAddresses.size();
+}
+
 uint64_t getObjectStackAddress(int64_t offsetFromTop) {
-	if(offsetFromTop >= objectStackAddresses.size()) {
-		return ~0ULL;
-	}
 	return objectStackAddresses[objectStackAddresses.size() - 1 - offsetFromTop];
 }
 

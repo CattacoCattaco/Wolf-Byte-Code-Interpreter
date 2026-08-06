@@ -53,13 +53,19 @@ struct VM {
 
     void setSlot(int64_t offsetFromTop, Value value, bool mayBeObject, bool isObjectNow) {
         int64_t stackAddress = stack.size() - 1 - offsetFromTop;
+
+        printf("Stack address: %i\n", stackAddress);
         
         stack[stackAddress] = value;
 
         if(mayBeObject) {
             if(isObjectNow) {
+                printf("Still object\n");
+
                 bool foundAddress = false;
-                for(int64_t i = offsetFromTop; i > 0; i++) {
+                for(int64_t i = offsetFromTop; i > 0; i--) {
+                    if(!hasObjectStackAddress(i)) continue;
+
                     if(getObjectStackAddress(i) == stackAddress) {
                         foundAddress = true;
                         break;
@@ -68,7 +74,8 @@ struct VM {
                 if(!foundAddress) {
                     addObjectStackAddress(stackAddress);
                     int64_t stackAddressOffset = 0;
-                    while(stackAddress < getObjectStackAddress(stackAddressOffset + 1)) {
+                    while(hasObjectStackAddress(stackAddressOffset + 1)
+                            && stackAddress < getObjectStackAddress(stackAddressOffset + 1)) {
                         int64_t otherAddress = getObjectStackAddress(stackAddressOffset + 1);
                         setObjectStackAddress(stackAddressOffset, otherAddress);
                         setObjectStackAddress(stackAddressOffset + 1, stackAddress);
@@ -78,18 +85,28 @@ struct VM {
             }
             else {
                 for(int64_t i = offsetFromTop; i > 0; i++) {
+                    if(!hasObjectStackAddress(i)) continue;
+                    
                     if(getObjectStackAddress(i) == stackAddress) {
                         setObjectStackAddress(i, getObjectStackAddress(i - 1));
                         setObjectStackAddress(i - 1, stackAddress);
                     }
                 }
-                if(getObjectStackAddress() == stackAddress) {
+                if(hasObjectStackAddress() && getObjectStackAddress() == stackAddress) {
                     popObjectStackAddress();
                 }
             }
         }
         else if(isObjectNow) {
             addObjectStackAddress(stackAddress);
+            int64_t stackAddressOffset = 0;
+            while(hasObjectStackAddress(stackAddressOffset + 1)
+                    && stackAddress < getObjectStackAddress(stackAddressOffset + 1)) {
+                int64_t otherAddress = getObjectStackAddress(stackAddressOffset + 1);
+                setObjectStackAddress(stackAddressOffset, otherAddress);
+                setObjectStackAddress(stackAddressOffset + 1, stackAddress);
+                stackAddressOffset++;
+            }
         }
     }
 
@@ -99,7 +116,7 @@ struct VM {
         stack.pop_back();
 
         if(mayBeObject) {
-            if(getObjectStackAddress() == stackAddress) {
+            if(hasObjectStackAddress() && getObjectStackAddress() == stackAddress) {
                 popObjectStackAddress();
             }
         }
