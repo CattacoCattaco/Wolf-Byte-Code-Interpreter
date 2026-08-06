@@ -1894,13 +1894,18 @@ struct VM {
                 case OP_SET: {
                     Value value = stack[stack.size() - 1];
                     Value varPos = stack[stack.size() - 2];
+                    printf("Var pos: %i\nValue: %i\n", varPos.i, value.i);
 
                     bool isObject = !getTagType(getInt(stack[getInt(varPos) - 2]) & 255)->inPlace;
 
                     setSlot(1, value, false, isObject);
                     popSlot(isObject);
 
+                    printf("Popped varPos\n");
+
                     setSlot(stack.size() - 1 - getInt(varPos), value, isObject, isObject);
+                    
+                    printf("Done\n");
 
                     break;
                 }

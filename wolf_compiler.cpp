@@ -2303,7 +2303,7 @@ static void compileIdentifier(ASTNode* expression, StringDeduplicator& stringDed
     if(varStackPosition == -1) {
         for(int i = funcSignatures.size() - 1; i >= 0; i--) {
             if(funcSignatures[i]->name == nameString.object) {
-                emitConstant(Value(funcSignatures[i]), expression->token.line, false);
+                emitConstant(Value(funcSignatures[i]), expression->token.line, true);
                 printf("Found func with matching signature!\n");
                 return;
             }
@@ -2311,7 +2311,7 @@ static void compileIdentifier(ASTNode* expression, StringDeduplicator& stringDed
         
         for(int i = nativeCallables.size() - 1; i >= 0; i--) {
             if(nativeCallables[i].name == nameString.object) {
-                emitConstant(Value(&nativeCallables[i]), expression->token.line, false);
+                emitConstant(Value(&nativeCallables[i]), expression->token.line, true);
                 printf("Found func with matching signature!\n");
                 return;
             }
