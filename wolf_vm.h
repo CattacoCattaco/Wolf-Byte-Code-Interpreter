@@ -2010,10 +2010,10 @@ struct VM {
                     break;
                 }
                 case OP_FREEZE_TO_LAMBDA: {
-                    Value varValue = stack.back();
-                    Value varName = stack.back();
-                    Value varTypeAndDepth = stack.back();
-                    Value lambda = stack.back();
+                    Value varValue = stack[stackStartSize - 1];
+                    Value varName = stack[stackStartSize - 2];
+                    Value varTypeAndDepth = stack[stackStartSize - 3];
+                    Value lambda = stack[stackStartSize - 4];
 
                     Type* varType = getTagType(varTypeAndDepth.i & 255);
 
