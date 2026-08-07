@@ -25,6 +25,7 @@ struct VM {
     Chunk* chunk;
     size_t index;
     vector<Value> stack;
+    vector<Callable*> callStack;
     uint32_t funcStackOffset = 0;
     StringDeduplicator stringDeduplicator;
 
@@ -1954,6 +1955,7 @@ struct VM {
                     else {
                         printf("Running lambda\n");
                     }
+                    callStack.push_back(callable);
                     popSlot(true);
 
                     if(callable->callableType == WOLF_CALLABLE) {
@@ -1982,8 +1984,6 @@ struct VM {
                         funcStackOffset = oldFuncStackOffset;
                     }
                     else {
-                        uint32_t oldFuncStackOffset = funcStackOffset;
-
                         int64_t paramCount = getInt(stack.back());
                         popSlot(false);
 
@@ -2009,16 +2009,13 @@ struct VM {
                             paramsAreObjects.pop_back();
                         }
 
-                        stack.push_back(Value(callable));
-                        addObjectStackAddress(stack.size() - 1);
                         unpauseGC();
-                        popSlot(true);
 
                         NativeCallable* nativeCallable = (NativeCallable*) callable;
                         nativeCallable->definition(this);
-
-                        funcStackOffset = oldFuncStackOffset;
                     }
+
+                    callStack.pop_back();
 
                     break;
                 }

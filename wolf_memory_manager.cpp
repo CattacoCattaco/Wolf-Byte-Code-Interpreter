@@ -131,6 +131,10 @@ void markRoots() {
 		markObject(getVM().stack[objectStackAddresses[i]].object);
 	}
 
+	for(int i = 0; i < getVM().callStack.size(); i++) {
+		markObject(getVM().callStack[i]);
+	}
+
 	markChunk(getVM().chunk);
 
 	for(int i = 0; i < nativeCallables.size(); i++) {
