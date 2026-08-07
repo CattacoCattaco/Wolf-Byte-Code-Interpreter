@@ -1982,8 +1982,35 @@ struct VM {
                         funcStackOffset = oldFuncStackOffset;
                     }
                     else {
+                        uint32_t oldFuncStackOffset = funcStackOffset;
+
+                        int64_t paramCount = getInt(stack.back());
+                        popSlot(false);
+
+                        vector<Value> paramValues = {};
+                        vector<bool> paramsAreObjects = {};
+
+                        for(int64_t i = 0; i < paramCount; i++) {
+                            paramValues.push_back(stack.back());
+                            paramsAreObjects.push_back(getObjectStackAddress() == stack.size() - 1);
+                            popSlot(paramsAreObjects.back());
+                            popSlot(true);
+                            popSlot(false);
+                        }
+
+                        while(!paramValues.empty()) {
+                            stack.push_back(paramValues.back());
+                            if(paramsAreObjects.back()) {
+                                addObjectStackAddress(stack.size() - 1);
+                            }
+                            paramValues.pop_back();
+                            paramsAreObjects.pop_back();
+                        }
+
                         NativeCallable* nativeCallable = (NativeCallable*) callable;
                         nativeCallable->definition(this);
+
+                        funcStackOffset = oldFuncStackOffset;
                     }
 
                     break;

@@ -228,7 +228,7 @@ const int constant = 5
 
 print(constant)
 
-const float pi = 3.14159
+const float pi = 3.14159265359
 
 print(cos(pi))
 

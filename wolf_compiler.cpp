@@ -2813,10 +2813,6 @@ static void compileCall(ASTNode* expression, StringDeduplicator& stringDeduplica
             breakAddresses, funcSignatures, inFunc);
     
     emitByte(OP_CALL, call->token.line);
-
-    if(!callableType->typeParams[0]->inPlace) {
-        emitByte(OP_MARK_OBJECT_STACK_SLOT, call->token.line);
-    }
 }
 
 static void compileVarDec(ASTNode* expression, StringDeduplicator& stringDeduplicator,
