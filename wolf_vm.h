@@ -2003,12 +2003,9 @@ struct VM {
                         callable->frozenObjectAddresses
                     );
 
-                    // TODO: THIS SHOULD BE MARKED
+                    setSlot(0, duplicateCallable, true, true);
+
                     registerObject(duplicateCallable);
-
-                    printf("Duplicated callable\n");
-
-                    stack[stack.size() - 1].object = duplicateCallable;
 
                     break;
                 }

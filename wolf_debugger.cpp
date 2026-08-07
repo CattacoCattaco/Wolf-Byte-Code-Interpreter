@@ -188,7 +188,7 @@ int disassembleInstruction(Chunk* chunk, int offset) {
 		case OP_DUPLICATE_LAMBDA:
 			return simpleInstruction("OP_DUPLICATE_LAMBDA", offset);
 		case OP_FREEZE_TO_LAMBDA:
-			return simpleInstruction("OP_DUPLICATE_LAMBDA", offset);
+			return simpleInstruction("OP_FREEZE_TO_LAMBDA", offset);
     	case OP_SET:
 			return simpleInstruction("OP_SET", offset);
     	case OP_ADD_FUNC_STACK_OFFSET:
