@@ -1987,6 +1987,8 @@ struct VM {
                         int64_t paramCount = getInt(stack.back());
                         popSlot(false);
 
+                        pauseGC();
+
                         vector<Value> paramValues = {};
                         vector<bool> paramsAreObjects = {};
 
@@ -2006,6 +2008,11 @@ struct VM {
                             paramValues.pop_back();
                             paramsAreObjects.pop_back();
                         }
+
+                        stack.push_back(Value(callable));
+                        addObjectStackAddress(stack.size() - 1);
+                        unpauseGC();
+                        popSlot(true);
 
                         NativeCallable* nativeCallable = (NativeCallable*) callable;
                         nativeCallable->definition(this);

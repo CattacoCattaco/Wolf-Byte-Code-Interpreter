@@ -4,6 +4,7 @@
 #include "wolf_vm.h"
 #include "wolf_memory_manager.h"
 
+bool gcPaused = false;
 Object* firstObject;
 Object* lastObject;
 vector<uint64_t> objectStackAddresses;
@@ -232,6 +233,13 @@ void deleteUnmarked() {
 }
 
 void collectGarbage() {
+	if(gcPaused) {
+		#ifdef DEBUG_LOG_GC
+			printf("Garbage collection skipped\n");
+		#endif
+		return;
+	}
+
 	#ifdef DEBUG_LOG_GC
 		printf("Starting garbage collection\n");
 	#endif
@@ -244,6 +252,15 @@ void collectGarbage() {
 	#ifdef DEBUG_LOG_GC
 		printf("Done with garbage collection\n");
 	#endif
+}
+
+void pauseGC() {
+	gcPaused = true;
+}
+
+void unpauseGC() {
+	gcPaused = false;
+	collectGarbage();
 }
 
 void checkHeap() {

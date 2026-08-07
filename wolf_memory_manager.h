@@ -40,6 +40,9 @@ void traceReferences();
 void deleteUnmarked();
 void collectGarbage();
 
+void pauseGC();
+void unpauseGC();
+
 void checkHeap();
 
 #endif
