@@ -2798,8 +2798,7 @@ static void compileCall(ASTNode* expression, StringDeduplicator& stringDeduplica
         int64_t typeAndDepth = 1 << 8;
         typeAndDepth |= static_cast<int64_t>(getTypeTag(callableType->typeParams[i + 1]));
 
-        Value nameString = createString("functionParameter", stringDeduplicator);
-        compilerObjects.push_back(nameString.object);
+        Value nameString = Value(nullptr);
 
         emitConstant(Value(typeAndDepth), call->token.line, false);
         emitConstant(nameString, call->token.line, true);
