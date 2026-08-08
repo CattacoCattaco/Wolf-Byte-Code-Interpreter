@@ -1956,8 +1956,10 @@ struct VM {
                     else {
                         printf("Running lambda\n");
                     }
+                    printf("Stack size: %i\n Object slot: %i\n", stack.size(), getObjectStackAddress());
                     callStack.push_back(callable);
                     popSlot(true);
+                    printf("Stack size: %i\n Object slot: %i\n", stack.size(), getObjectStackAddress());
 
                     if(callable->callableType == WOLF_CALLABLE) {
                         WolfCallable* wolfCallable = (WolfCallable*) callable;
@@ -1995,8 +1997,11 @@ struct VM {
 
                         for(int64_t i = 0; i < paramCount; i++) {
                             paramValues.push_back(stack.back());
-                            paramsAreObjects.push_back(getObjectStackAddress() == stack.size() - 1);
-                            popSlot(paramsAreObjects.back());
+                            bool isObject = getObjectStackAddress() == stack.size() - 1;
+                            printf("Stack address: %i\nStack size: %i\nIs object: %s\n",
+                                    getObjectStackAddress(), stack.size(), isObject ? "true" : "false");
+                            paramsAreObjects.push_back(isObject);
+                            popSlot(isObject);
                             popSlot(true);
                             popSlot(false);
                         }

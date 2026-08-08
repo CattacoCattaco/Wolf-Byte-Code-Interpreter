@@ -35,7 +35,7 @@ void addObjectStackAddress(uint64_t address) {
 }
 
 bool hasObjectStackAddress(int64_t offsetFromTop) {
-	return offsetFromTop >= objectStackAddresses.size();
+	return offsetFromTop < objectStackAddresses.size();
 }
 
 uint64_t getObjectStackAddress(int64_t offsetFromTop) {
@@ -128,6 +128,7 @@ void markChunk(Chunk* chunk) {
 
 void markRoots() {
 	for(int i = 0; i < objectStackAddresses.size(); i++) {
+		printf("Marking object at slot %i (Stack size: %i)\n", objectStackAddresses[i], getVM().stack.size());
 		markObject(getVM().stack[objectStackAddresses[i]].object);
 	}
 
