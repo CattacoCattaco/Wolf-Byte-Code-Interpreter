@@ -296,7 +296,7 @@ void printObject(Value value) {
         else printf("<Callable (Lambda)>");
     }
     else if(value.object->type == &typeAny || value.object->type == &typeNumber) {
-        
+        printf("Tagged Value");
     }
 }
 

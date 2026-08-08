@@ -57,7 +57,6 @@ struct StringDeduplicator {
         entry->value = entry->value - 1;
 
         if(entry->value <= removeAt) {
-            printf("Deleting string %s\n", getString(oldValue));
             delete (String*) entry->key.object;
             entry->key.object = nullptr;
             entry->value = strings.tombstoneValue;

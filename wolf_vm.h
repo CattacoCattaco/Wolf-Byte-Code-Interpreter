@@ -55,15 +55,11 @@ struct VM {
 
     void setSlot(int64_t offsetFromTop, Value value, bool mayBeObject, bool isObjectNow) {
         int64_t stackAddress = stack.size() - 1 - offsetFromTop;
-
-        printf("Stack address: %i\n", stackAddress);
         
         stack[stackAddress] = value;
 
         if(mayBeObject) {
             if(isObjectNow) {
-                printf("Still object\n");
-
                 bool foundAddress = false;
                 for(int64_t i = offsetFromTop; i > 0; i--) {
                     if(!hasObjectStackAddress(i)) continue;
@@ -127,7 +123,9 @@ struct VM {
     void endBlock(uint8_t depth) {
         int stackSize = stack.size();
 
-        printf("Deleting local vars:\n");
+        #ifdef DEBUG_PRINT_AT_END
+            printf("Deleting local vars:\n");
+        #endif
         while(currentVarHasDepth(stackSize, depth) && stack.size() > funcStackOffset) {
             Value value = stack[stackSize - 1];
             Value identifier = stack[stackSize - 2];
@@ -136,32 +134,34 @@ struct VM {
             char* name = getString(identifier);
             Type* type = getTagType(typeTag);
 
-            printf("%s (%s): ", getString(identifier), type->name);
-            switch(typeTag) {
-                case TAG_BOOL: {
-                    printBool(value);
-                    break;
+            #ifdef DEBUG_PRINT_AT_END
+                printf("%s (%s): ", getString(identifier), type->name);
+                switch(typeTag) {
+                    case TAG_BOOL: {
+                        printBool(value);
+                        break;
+                    }
+                    case TAG_STRING: {
+                        char* string = getString(value);
+                        printf("\"%s\"", string);
+                        delete[] string;
+                        break;
+                    }
+                    case TAG_CHAR: {
+                        printChar(value);
+                        break;
+                    }
+                    case TAG_INT: {
+                        printInt(value);
+                        break;
+                    }
+                    case TAG_FLOAT: {
+                        printFloat(value);
+                        break;
+                    }
                 }
-                case TAG_STRING: {
-                    char* string = getString(value);
-                    printf("\"%s\"", string);
-                    delete[] string;
-                    break;
-                }
-                case TAG_CHAR: {
-                    printChar(value);
-                    break;
-                }
-                case TAG_INT: {
-                    printInt(value);
-                    break;
-                }
-                case TAG_FLOAT: {
-                    printFloat(value);
-                    break;
-                }
-            }
-            printf("\n");
+                printf("\n");
+            #endif
 
             popSlot(true);
             popSlot(true);
@@ -170,7 +170,9 @@ struct VM {
 
             delete[] name;
         }
-        printf("\n");
+        #ifdef DEBUG_PRINT_AT_END
+            printf("\n");
+        #endif
     }
 
     InterpretResult run() {
@@ -1913,18 +1915,13 @@ struct VM {
                 case OP_SET: {
                     Value value = stack[stack.size() - 1];
                     Value varPos = stack[stack.size() - 2];
-                    printf("Var pos: %i\nValue: %i\n", varPos.i, value.i);
 
                     bool isObject = !getTagType(getInt(stack[getInt(varPos) - 2]) & 255)->inPlace;
 
                     setSlot(1, value, false, isObject);
                     popSlot(isObject);
 
-                    printf("Popped varPos\n");
-
                     setSlot(stack.size() - 1 - getInt(varPos), value, isObject, isObject);
-                    
-                    printf("Done\n");
 
                     break;
                 }
@@ -1950,16 +1947,14 @@ struct VM {
                 }
                 case OP_CALL: {
                     Callable* callable = (Callable*) stack[stackStartSize - 1].object;
-                    if(callable->name != nullptr) {
-                        printf("Running callable %s\n", getString(Value(callable->name)));
-                    }
-                    else {
-                        printf("Running lambda\n");
-                    }
-                    printf("Stack size: %i\n Object slot: %i\n", stack.size(), getObjectStackAddress());
+                    // if(callable->name != nullptr) {
+                    //     printf("Running callable %s\n", getString(Value(callable->name)));
+                    // }
+                    // else {
+                    //     printf("Running lambda\n");
+                    // }
                     callStack.push_back(callable);
                     popSlot(true);
-                    printf("Stack size: %i\n Object slot: %i\n", stack.size(), getObjectStackAddress());
 
                     if(callable->callableType == WOLF_CALLABLE) {
                         WolfCallable* wolfCallable = (WolfCallable*) callable;
@@ -1976,7 +1971,6 @@ struct VM {
                         funcStackOffset = stack.size() - 3 * paramCount;
 
                         for(int i = 0; i < wolfCallable->frozenVars.size(); i++) {
-                            printf("Putting frozen var on the stack\n");
                             stack.push_back(Value(wolfCallable->frozenVars[i]));
                         }
 
@@ -1998,8 +1992,6 @@ struct VM {
                         for(int64_t i = 0; i < paramCount; i++) {
                             paramValues.push_back(stack.back());
                             bool isObject = getObjectStackAddress() == stack.size() - 1;
-                            printf("Stack address: %i\nStack size: %i\nIs object: %s\n",
-                                    getObjectStackAddress(), stack.size(), isObject ? "true" : "false");
                             paramsAreObjects.push_back(isObject);
                             popSlot(isObject);
                             popSlot(true);
@@ -2028,8 +2020,6 @@ struct VM {
                 case OP_DUPLICATE_LAMBDA: {
                     Value lambda = stack.back();
 
-                    printf("Got lambda\n");
-
                     WolfCallable* callable = (WolfCallable*) lambda.object;
                     WolfCallable* duplicateCallable = new WolfCallable(
                         callable->returnType,
@@ -2057,10 +2047,6 @@ struct VM {
                     varTypeAndDepth.i = (varTypeAndDepth.i & 255) | (1 << 8);
 
                     WolfCallable* callable = (WolfCallable*) lambda.object;
-
-                    printf("Chunk size: %d\n", callable->chunk->code.size());
-
-                    printf("Frozen var count: %d\n", callable->frozenVars.size());
 
                     callable->frozenVars.push_back(varTypeAndDepth.i);
                     callable->frozenObjectAddresses.push_back(callable->frozenVars.size());
@@ -2144,8 +2130,6 @@ struct VM {
 
                     uint8_t oldTag = getTypeTag(((TaggedValue*) stack[stackStartSize - 1].object)->tagType);
                     Value detagged = detagValue(stack[stackStartSize - 1]);
-
-                    printf("Detagged\n");
 
                     setSlot(0, convertType(oldTag, newTag, detagged, stringDeduplicator), true,
                             !getTagType(newTag)->inPlace);

@@ -67,15 +67,15 @@ InterpretResult run(const char* source) {
         return INTERPRET_COMPILE_ERROR;
     }
 
-    vm.stringDeduplicator.printRefCounts();
-
     vm.funcStackOffset = 0;
     vm.index = 0;
     InterpretResult result = vm.run();
 
-    vm.stringDeduplicator.printRefCounts();
-    printf("Stack size: %d\n", vm.stack.size());
-    printf("Globals:\n");
+    #ifdef DEBUG_PRINT_AT_END
+        vm.stringDeduplicator.printRefCounts();
+        printf("Stack size: %d\n", vm.stack.size());
+        printf("Globals:\n");
+    #endif
     while(!vm.stack.empty()) {
         size_t stackSize = vm.stack.size();
 
@@ -86,32 +86,34 @@ InterpretResult run(const char* source) {
         char* name = getString(identifier);
         Type* type = getTagType(typeTag);
 
-        printf("%s (%s): ", getString(identifier), type->name);
-        switch(typeTag) {
-            case TAG_BOOL: {
-                printBool(value);
-                break;
+        #ifdef DEBUG_PRINT_AT_END
+            printf("%s (%s): ", getString(identifier), type->name);
+            switch(typeTag) {
+                case TAG_BOOL: {
+                    printBool(value);
+                    break;
+                }
+                case TAG_STRING: {
+                    char* string = getString(value);
+                    printf("\"%s\"", string);
+                    delete[] string;
+                    break;
+                }
+                case TAG_CHAR: {
+                    printChar(value);
+                    break;
+                }
+                case TAG_INT: {
+                    printInt(value);
+                    break;
+                }
+                case TAG_FLOAT: {
+                    printFloat(value);
+                    break;
+                }
             }
-            case TAG_STRING: {
-                char* string = getString(value);
-                printf("\"%s\"", string);
-                delete[] string;
-                break;
-            }
-            case TAG_CHAR: {
-                printChar(value);
-                break;
-            }
-            case TAG_INT: {
-                printInt(value);
-                break;
-            }
-            case TAG_FLOAT: {
-                printFloat(value);
-                break;
-            }
-        }
-        printf("\n");
+            printf("\n");
+        #endif
 
         vm.popSlot(true);
         vm.popSlot(true);

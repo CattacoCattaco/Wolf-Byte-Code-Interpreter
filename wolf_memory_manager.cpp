@@ -128,14 +128,10 @@ void markChunk(Chunk* chunk) {
 
 void markRoots() {
 	for(int i = 0; i < objectStackAddresses.size(); i++) {
-		printf("Marking object at slot %i (Stack size: %i)\n", objectStackAddresses[i], getVM().stack.size());
 		markObject(getVM().stack[objectStackAddresses[i]].object);
 	}
 
-	printf("Moving to call stack\n");
-
 	for(int i = 0; i < getVM().callStack.size(); i++) {
-		printf("Marking call stack slot %i\n", i);
 		markObject(getVM().callStack[i]);
 	}
 

@@ -1036,9 +1036,6 @@ static vector<ASTNode*> getStatements(StringDeduplicator& stringDeduplicator, ui
     size_t globalVarCount = globalVarDecs.size();
     size_t statementsCount = statements.size();
 
-    printf("There are %d global var dec statements\n", globalVarDecs.size());
-    printf("There are %d other statements\n", statements.size());
-
     vector<ASTNode*> allStatements = {};
 
     for(int i = 0; i < globalVarCount; i++) {
@@ -1054,8 +1051,6 @@ static vector<ASTNode*> getStatements(StringDeduplicator& stringDeduplicator, ui
     while(!statements.empty()) {
         statements.pop_back();
     }
-
-    printf("There are %d total statements\n", allStatements.size());
 
     return allStatements;
 }
@@ -1098,7 +1093,6 @@ static Type* typeCheckIdentifier(ASTNode* expression, StringDeduplicator& string
     for(int i = varTypes.size() - 1; i >= 0; i--) {
         if(varTypes[i].nameString.object == identifierName.object) {
             type = varTypes[i].type;
-            printf("Found type: %s\n", type->name);
             break;
         }
     }
@@ -1240,7 +1234,6 @@ static Type* typeCheckUnary(ASTNode* expression, StringDeduplicator& stringDedup
 
     Type* insideType = typeCheckStatement(unary->inner, stringDeduplicator, varTypes, depth,
             funcSignatures, funcType);
-    printf("Got inside type!\n");
     if (insideType == &typeError) return insideType;
 
     switch(unary->token.type) {
@@ -1293,17 +1286,14 @@ static Type* typeCheckUnary(ASTNode* expression, StringDeduplicator& stringDedup
         }
         case TOKEN_PRINT: {
             if (insideType != &typeString) {
-                printf("Converting inner to string\n");
                 Token fakeAs = Token();
                 fakeAs.type = TOKEN_AS;
                 fakeAs.line = unary->inner->token.line;
                 unary->inner = binaryNode(fakeAs, unary->inner, 
                         typeNode(&typeString, fakeAs));
                 unary->inner->returnType = &typeString;
-                printf("Converted inner to string\n");
             }
 
-            printf("Returning type void\n");
             return &typeVoid;
         }
         case TOKEN_POP: {
@@ -1333,17 +1323,8 @@ static Type* typeCheckBinary(ASTNode* expression, StringDeduplicator& stringDedu
     if (leftType == &typeError) return leftType;
     if (rightType == &typeError) return rightType;
 
-    printf("Entering switch\n");
-    printf("Expression type: %d\n", binary->nodeType);
-    printf("Left expression type: %d\n", binary->left->nodeType);
-    printf("Right expression type: %d\n", binary->right->nodeType);
-    printf("Token: %d (%s)\n", binary->token.type, binary->token.asString());
-    printf("Left return type: %s\n", leftType->name);
-    printf("Right return type: %s\n", rightType->name);
-
     switch(binary->token.type) {
         case TOKEN_PLUS: {
-            printf("Plus\n");
             if(leftType == &typeString && rightType == &typeString) {
                 return &typeString;
             }
@@ -1383,7 +1364,6 @@ static Type* typeCheckBinary(ASTNode* expression, StringDeduplicator& stringDedu
                 errorAt(&binary->token, errorMessage);
                 return &typeError;
             }
-            printf("Not concatenation\n");
         }
         case TOKEN_MINUS:
         case TOKEN_STAR:
@@ -1409,15 +1389,11 @@ static Type* typeCheckBinary(ASTNode* expression, StringDeduplicator& stringDedu
                 return &typeChar;
             }
 
-            printf("Not chars\n");
-
             if(leftType == rightType && (leftType->isInstanceOf(&typeNumber) || leftType == &typeAny)) {
-                printf("Types match (%s)\n", leftType->name);
                 return leftType;
             }
 
             if(leftType->couldBeInstanceOf(&typeNumber) && rightType->couldBeInstanceOf(&typeNumber)) {
-                printf("Could be numbers\n");
                 Type* returnType = getSurperiorNumberType(leftType, rightType);
 
                 if(leftType != returnType) {
@@ -1439,8 +1415,6 @@ static Type* typeCheckBinary(ASTNode* expression, StringDeduplicator& stringDedu
 
                 return returnType;
             }
-
-            printf("Error path\n");
 
             char* errorMessage;
             strcpy(errorMessage, "Unexpected type: No definition of ");
@@ -1702,7 +1676,6 @@ static Type* typeCheckBinary(ASTNode* expression, StringDeduplicator& stringDedu
         }
         case TOKEN_XOR: {
             if (leftType != &typeBool) {
-                printf("Left type: %s\n", leftType->name);
                 Token fakeAs = Token();
                 fakeAs.type = TOKEN_AS;
                 fakeAs.line = binary->left->token.line;
@@ -1741,7 +1714,6 @@ static Type* typeCheckBinary(ASTNode* expression, StringDeduplicator& stringDedu
             if(leftType->isInstanceOf(&typeConst)) {
                 errorAt(&binary->token, "Can't assign value to constant");
             }
-            printf("Left type: %d, Right type: %d\n", binary->left->nodeType, binary->right->nodeType);
             uint8_t leftTag = getTypeTag(leftType);
             uint8_t rightTag = getTypeTag(rightType);
 
@@ -1867,9 +1839,7 @@ static Type* typeCheckVarDec(ASTNode* expression, StringDeduplicator& stringDedu
             funcSignatures, funcType);
     
     if(depth > 0) {
-        printf("Var type: %s\n", firstType->name);
         char* originalName = varDec->nameNode->token.asString();
-        printf("Original Name: %s\n", originalName);
         Value nameString = getString(originalName, stringDeduplicator);
 
         VarType varTypeEntry = {
@@ -1877,10 +1847,6 @@ static Type* typeCheckVarDec(ASTNode* expression, StringDeduplicator& stringDedu
             .type = firstType,
             .depth = depth,
         };
-
-        printf("Var type: %s\n", varTypeEntry.type->name);
-        printf("Var name: %s\n", getString(nameString));
-        printf("Var depth: %d\n", varTypeEntry.depth);
 
         varTypes.push_back(varTypeEntry);
     }
@@ -1894,10 +1860,8 @@ static Type* typeCheckVarDec(ASTNode* expression, StringDeduplicator& stringDedu
     if (secondType == &typeError) return &typeError;
     if (thirdType == &typeError) return &typeError;
 
-    printf("Checking Var Dec types\n");
     uint8_t thirdTag = getTypeTag(thirdType);
     uint8_t firstTag = getTypeTag(firstType);
-    printf("Tags: %d and %d\n", firstTag, thirdTag);
 
     if(canConvertImplicit(thirdTag, firstTag)) {
         if(firstTag != thirdTag) {
@@ -2010,7 +1974,6 @@ static Type* typeCheckFunc(ASTNode* expression, StringDeduplicator& stringDedupl
 
     for(int i = 0; i < func->paramTypeNodes.size(); i++) {
         char* nameString = func->paramNameNodes[i]->token.asString();
-        printf("Name: %s\n", nameString);
 
         Value nameValue = createString(nameString, stringDeduplicator);
         compilerObjects.push_back(nameValue.object);
@@ -2077,7 +2040,6 @@ static Type* typeCheckIf(ASTNode* expression, StringDeduplicator& stringDeduplic
     }
     
     if(conditionType != &typeBool) {
-        printf("Condition type: %s\n", conditionType->name);
         Token fakeAs = Token();
         fakeAs.type = TOKEN_AS;
         fakeAs.line = ifNode->condition->token.line;
@@ -2099,7 +2061,6 @@ static Type* typeCheckWhile(ASTNode* expression, StringDeduplicator& stringDedup
             varTypes, depth, funcSignatures, funcType);
     
     if(conditionType != &typeBool) {
-        printf("Condition type: %s\n", conditionType->name);
         Token fakeAs = Token();
         fakeAs.type = TOKEN_AS;
         fakeAs.line = whileNode->condition->token.line;
@@ -2304,7 +2265,6 @@ static void compileIdentifier(ASTNode* expression, StringDeduplicator& stringDed
         for(int i = funcSignatures.size() - 1; i >= 0; i--) {
             if(funcSignatures[i]->name == nameString.object) {
                 emitConstant(Value(funcSignatures[i]), expression->token.line, true);
-                printf("Found func with matching signature!\n");
                 return;
             }
         }
@@ -2312,7 +2272,6 @@ static void compileIdentifier(ASTNode* expression, StringDeduplicator& stringDed
         for(int i = nativeCallables.size() - 1; i >= 0; i--) {
             if(nativeCallables[i].name == nameString.object) {
                 emitConstant(Value(&nativeCallables[i]), expression->token.line, true);
-                printf("Found func with matching signature!\n");
                 return;
             }
         }
@@ -2476,10 +2435,8 @@ static void compileBinary(ASTNode* expression, StringDeduplicator& stringDedupli
     Type* leftType = binary->left->returnType;
     int line = binary->token.line;
     
-    printf("Left node of binary (%s)\n", binary->token.asString());
     compileStatement(binary->left, stringDeduplicator, varTypes, depth, innerLoopStart, innerLoopDepth,
             breakAddresses, funcSignatures, inFunc);
-    printf("Right node of binary (%s)\n", binary->token.asString());
     compileStatement(binary->right, stringDeduplicator, varTypes, depth, innerLoopStart, innerLoopDepth,
             breakAddresses, funcSignatures, inFunc);
 
@@ -2489,7 +2446,6 @@ static void compileBinary(ASTNode* expression, StringDeduplicator& stringDedupli
             else if(returnType == &typeNumber || returnType == &typeAny) {
                 emitByte(OP_AND_TAGGED, line);
             }
-            else printf("Failed to find type for bit and!\n");
             return;
         }
         case TOKEN_BIT_OR: {
@@ -2497,7 +2453,6 @@ static void compileBinary(ASTNode* expression, StringDeduplicator& stringDedupli
             else if(returnType == &typeNumber || returnType == &typeAny) {
                 emitByte(OP_OR_TAGGED, line);
             }
-            else printf("Failed to find type for bit or!\n");
             return;
         }
         case TOKEN_BIT_XOR: {
@@ -2505,7 +2460,6 @@ static void compileBinary(ASTNode* expression, StringDeduplicator& stringDedupli
             else if(returnType == &typeNumber || returnType == &typeAny) {
                 emitByte(OP_XOR_TAGGED, line);
             }
-            else printf("Failed to find type for bit xor!\n");
             return;
         }
         case TOKEN_LEFT_SHIFT: {
@@ -2513,7 +2467,6 @@ static void compileBinary(ASTNode* expression, StringDeduplicator& stringDedupli
             else if(returnType == &typeNumber || returnType == &typeAny) {
                 emitByte(OP_LEFT_SHIFT_TAGGED, line);
             }
-            else printf("Failed to find type for left shift!\n");
             return;
         }
         case TOKEN_RIGHT_SHIFT: {
@@ -2521,7 +2474,6 @@ static void compileBinary(ASTNode* expression, StringDeduplicator& stringDedupli
             else if(returnType == &typeNumber || returnType == &typeAny) {
                 emitByte(OP_RIGHT_SHIFT_TAGGED, line);
             }
-            else printf("Failed to find type for right shift!\n");
             return;
         }
         case TOKEN_PLUS: {
@@ -2531,7 +2483,6 @@ static void compileBinary(ASTNode* expression, StringDeduplicator& stringDedupli
             else if(returnType == &typeNumber || returnType == &typeAny) {
                 emitByte(OP_ADD_TAGGED, line);
             }
-            else printf("Failed to find type for plus!\n");
             return;
         }
         case TOKEN_MINUS: {
@@ -2546,7 +2497,6 @@ static void compileBinary(ASTNode* expression, StringDeduplicator& stringDedupli
             else if(returnType == &typeNumber || returnType == &typeAny) {
                 emitByte(OP_SUBTRACT_TAGGED, line);
             }
-            else printf("Failed to find type for minus!\n");
             return;
         }
         case TOKEN_STAR: {
@@ -2555,7 +2505,6 @@ static void compileBinary(ASTNode* expression, StringDeduplicator& stringDedupli
             else if(returnType == &typeNumber || returnType == &typeAny) {
                 emitByte(OP_MULTIPLY_TAGGED, line);
             }
-            else printf("Failed to find type for multiplication!\n");
             return;
         }
         case TOKEN_SLASH: {
@@ -2564,7 +2513,6 @@ static void compileBinary(ASTNode* expression, StringDeduplicator& stringDedupli
             else if(returnType == &typeNumber || returnType == &typeAny) {
                 emitByte(OP_DIVIDE_TAGGED, line);
             }
-            else printf("Failed to find type for division!\n");
             return;
         }
         case TOKEN_EXPONENT: {
@@ -2573,7 +2521,6 @@ static void compileBinary(ASTNode* expression, StringDeduplicator& stringDedupli
             else if(returnType == &typeNumber || returnType == &typeAny) {
                 emitByte(OP_EXPONENTIATE_TAGGED, line);
             }
-            else printf("Failed to find type for exponentiation!\n");
             return;
         }
         case TOKEN_EQUAL_EQUAL: {
@@ -2581,7 +2528,6 @@ static void compileBinary(ASTNode* expression, StringDeduplicator& stringDedupli
             else if(leftType == &typeFloat) emitByte(OP_EQUAL_FLOAT, line);
             else if(leftType == &typeString) emitByte(OP_EQUAL_STRING, line);
             else if(leftType == &typeNumber || leftType == &typeAny) emitByte(OP_EQUAL_TAGGED, line);
-            else printf("Failed to find type for equality check!\n");
             return;
         }
         case TOKEN_NOT_EQUAL: {
@@ -2601,21 +2547,18 @@ static void compileBinary(ASTNode* expression, StringDeduplicator& stringDedupli
                 emitByte(OP_EQUAL_TAGGED, line);
                 emitByte(OP_NOT_INT, line);
             }
-            else printf("Failed to find type for inequality check!\n");
             return;
         }
         case TOKEN_LESS: {
             if(leftType == &typeInt) emitByte(OP_LESS_INT, line);
             else if(leftType == &typeFloat) emitByte(OP_LESS_FLOAT, line);
             else if(leftType == &typeNumber || leftType == &typeAny) emitByte(OP_LESS_TAGGED, line);
-            else printf("Failed to find type for less than!\n");
             return;
         }
         case TOKEN_GREATER: {
             if(leftType == &typeInt) emitByte(OP_GREATER_INT, line);
             else if(leftType == &typeFloat) emitByte(OP_GREATER_FLOAT, line);
             else if(leftType == &typeNumber || leftType == &typeAny) emitByte(OP_GREATER_TAGGED, line);
-            else printf("Failed to find type for greater than!\n");
             return;
         }
         case TOKEN_LESS_EQUAL: {
@@ -2631,7 +2574,6 @@ static void compileBinary(ASTNode* expression, StringDeduplicator& stringDedupli
                 emitByte(OP_GREATER_TAGGED, line);
                 emitByte(OP_NOT_INT, line);
             }
-            else printf("Failed to find type for less than or equal to!\n");
             return;
         }
         case TOKEN_GREATER_EQUAL: {
@@ -2647,7 +2589,6 @@ static void compileBinary(ASTNode* expression, StringDeduplicator& stringDedupli
                 emitByte(OP_LESS_TAGGED, line);
                 emitByte(OP_NOT_INT, line);
             }
-            else printf("Failed to find type for greater than or equal to!\n");
             return;
         }
         case TOKEN_XOR: {
@@ -2699,8 +2640,6 @@ static void compileBinary(ASTNode* expression, StringDeduplicator& stringDedupli
                 emitByte(getTypeTag(returnType), line);
                 return;
             }
-            printf("Failed to find type for as! (start type: %s, return type: %s)\n", 
-                    leftType->name, returnType->name);
             return;
         }
         case TOKEN_EQUAL: {
@@ -2708,8 +2647,6 @@ static void compileBinary(ASTNode* expression, StringDeduplicator& stringDedupli
             return;
         }
     }
-
-    printf("No definition of operator found\n");
 }
 
 static void compileShortCircuit(ASTNode* expression, StringDeduplicator& stringDeduplicator,
@@ -2824,19 +2761,13 @@ static void compileVarDec(ASTNode* expression, StringDeduplicator& stringDedupli
             Value nameString = getString(varDec->nameNode->token.asString(), stringDeduplicator);
 
             if(depth > 0) {
-                printf("Var type: %s\n", varDec->typeNode->returnType->name);
                 char* originalName = varDec->nameNode->token.asString();
-                printf("Original Name: %s\n", originalName);
 
                 VarType varTypeEntry = {
                     .nameString = nameString,
                     .type = varDec->typeNode->returnType,
                     .depth = depth,
                 };
-
-                printf("Var type: %s\n", varTypeEntry.type->name);
-                printf("Var name: %s\n", getString(nameString));
-                printf("Var depth: %d\n", varTypeEntry.depth);
 
                 varTypes.push_back(varTypeEntry);
             }
@@ -2896,18 +2827,14 @@ static void compileFunc(ASTNode* expression, StringDeduplicator& stringDeduplica
     
     if(func->nameNode != nullptr) {
         funcName = getString(func->nameNode->token.asString(), stringDeduplicator);
-        printf("Found func name\n");
 
         for(int i = 0; i < funcSignatures.size(); i++) {
             funcSignature = funcSignatures[i];
 
             if(funcSignature->name == funcName.object) {
-                printf("Found match\n");
                 break;
             }
         }
-
-        printf("Found func signature\n");
     }
     else {
         isLambda = true;
@@ -3064,9 +2991,7 @@ static void compileIf(ASTNode* expression, StringDeduplicator& stringDeduplicato
 
     emitByte(OP_GOTO_COND, ifNode->token.line);
     uint32_t trueBlockStart = currentChunk->code.size() + 8;
-    printf("Getting int bytes\n");
     vector<uint8_t> trueBlockStartBytes = getIntBytes(trueBlockStart, 4);
-    printf("Got int bytes\n");
     emitByte(trueBlockStartBytes[0], ifNode->token.line);
     emitByte(trueBlockStartBytes[1], ifNode->token.line);
     emitByte(trueBlockStartBytes[2], ifNode->token.line);
@@ -3358,8 +3283,6 @@ static void compileForInRange(ASTNode* expression, StringDeduplicator& stringDed
 static void compileStatement(ASTNode* expression, StringDeduplicator& stringDeduplicator,
         vector<VarType>& varTypes, uint8_t depth, uint32_t innerLoopStart, uint8_t innerLoopDepth,
         vector<uint32_t>& breakAddresses, vector<WolfCallable*>& funcSignatures, bool inFunc) {
-    printf("Node type: %d\n", expression->nodeType);
-
     switch(expression->nodeType) {
         case AST_LITERAL: {
             compileLiteral(expression, stringDeduplicator, varTypes, depth);
@@ -3375,94 +3298,74 @@ static void compileStatement(ASTNode* expression, StringDeduplicator& stringDedu
             break;
         }
         case AST_RETURN: {
-            printf("Compiling return\n");
             compileReturn(expression, stringDeduplicator, varTypes, depth, innerLoopStart,
                     innerLoopDepth, breakAddresses, funcSignatures, inFunc);
-            printf("Deleting return\n");
             delete (ReturnNode*) expression;
             return;
         }
         case AST_UNARY: {
-            printf("Compiling unary\n");
             compileUnary(expression, stringDeduplicator, varTypes, depth, innerLoopStart,
                     innerLoopDepth, breakAddresses, funcSignatures, inFunc);
-            printf("Deleting unary\n");
             delete (UnaryNode*) expression;
             return;
         }
         case AST_BINARY: {
             compileBinary(expression, stringDeduplicator, varTypes, depth, innerLoopStart,
                     innerLoopDepth, breakAddresses, funcSignatures, inFunc);
-            printf("Deleting binary\n");
-            printf("Node type: %d\n", expression->nodeType);
             delete (BinaryNode*) expression;
             return;
         }
         case AST_SHORT_CIRCUIT: {
             compileShortCircuit(expression, stringDeduplicator, varTypes, depth, innerLoopStart,
                     innerLoopDepth, breakAddresses, funcSignatures, inFunc);
-            printf("Deleting short circuit\n");
-            printf("Node type: %d\n", expression->nodeType);
             delete (ShortCircuitNode*) expression;
             return;
         }
         case AST_CALL: {
             compileCall(expression, stringDeduplicator, varTypes, depth, innerLoopStart,
                     innerLoopDepth, breakAddresses, funcSignatures, inFunc);
-            printf("Deleting call\n");
             delete (CallNode*) expression;
             return;
         }
         case AST_VAR_DEC: {
             compileVarDec(expression, stringDeduplicator, varTypes, depth, innerLoopStart,
                     innerLoopDepth, breakAddresses, funcSignatures, inFunc);
-            printf("Deleting var dec\n");
             delete (VarDecNode*) expression;
             return;
         }
         case AST_BLOCK: {
             compileBlock(expression, stringDeduplicator, varTypes, depth, innerLoopStart,
                     innerLoopDepth, breakAddresses, funcSignatures, inFunc);
-            printf("Deleting block\n");
             delete (BlockNode*) expression;
             return;
         }
         case AST_FUNC: {
             compileFunc(expression, stringDeduplicator, varTypes, depth, innerLoopStart,
                     innerLoopDepth, breakAddresses, funcSignatures, inFunc);
-            printf("Deleting func\n");
             delete (FuncNode*) expression;
             return;
         }
         case AST_IF: {
             compileIf(expression, stringDeduplicator, varTypes, depth, innerLoopStart,
                     innerLoopDepth, breakAddresses, funcSignatures, inFunc);
-            printf("Deleting if\n");
             delete (IfNode*) expression;
             return;
         }
         case AST_WHILE: {
             compileWhile(expression, stringDeduplicator, varTypes, depth, innerLoopStart,
                     innerLoopDepth, breakAddresses, funcSignatures, inFunc);
-            printf("Deleting while\n");
             delete (WhileNode*) expression;
             return;
         }
         case AST_FOR_IN_RANGE: {
             compileForInRange(expression, stringDeduplicator, varTypes, depth, innerLoopStart,
                     innerLoopDepth, breakAddresses, funcSignatures, inFunc);
-            printf("Deleting for in range\n");
             delete (ForInRangeNode*) expression;
             return;
         }
     }
 
-    printf("Deleting expression\n");
-    printf("Node type: %d\n", expression->nodeType);
-
     delete (TokenNode*) expression;
-
-    printf("Deleted!\n");
 }
 
 bool compile(const char* source, Chunk* chunk, StringDeduplicator& stringDeduplicator) {
@@ -3510,9 +3413,6 @@ bool compile(const char* source, Chunk* chunk, StringDeduplicator& stringDedupli
             // TODO: THIS SHOULD BE MARKED
             registerObject(funcSignature);
 
-            printf("Function name: %s\n", func->nameNode->token.asString());
-            printf("Function name bytes: %d\n", funcSignature->name);
-
             funcSignatures.push_back(funcSignature);
         }
         else if(statementsList[i]->nodeType == AST_VAR_DEC) {
@@ -3521,9 +3421,7 @@ bool compile(const char* source, Chunk* chunk, StringDeduplicator& stringDedupli
             Type* firstType = typeCheckStatement(varDec->typeNode, stringDeduplicator,
                     varTypes, 0, funcSignatures, &typeError);
 
-            printf("Var type: %s\n", firstType->name);
             char* originalName = varDec->nameNode->token.asString();
-            printf("Original Name: %s\n", originalName);
             Value nameString = getString(originalName, stringDeduplicator);
 
             VarType varTypeEntry = {
@@ -3532,25 +3430,23 @@ bool compile(const char* source, Chunk* chunk, StringDeduplicator& stringDedupli
                 .depth = 0,
             };
 
-            printf("Var type: %s\n", varTypeEntry.type->name);
-            printf("Var name: %s\n", getString(nameString));
-            printf("Var depth: %d\n", varTypeEntry.depth);
-
             varTypes.push_back(varTypeEntry);
         }
     }
 
-    printf("There are %d function signatures\n", funcSignatures.size());
-
-    printf("AST: \n");
+    #ifdef DEBUG_PRINT_CODE
+        printf("AST: \n");
+    #endif
     for(int i = 0; i < statementsList.size(); i++) {
         if(!parser.hadError) {
             typeCheckStatement(statementsList[i], stringDeduplicator, varTypes, 0, funcSignatures,
                     &typeError);
         }
         if(!parser.hadError) {
-            statementsList[i]->print();
-            printf("\n");
+            #ifdef DEBUG_PRINT_CODE
+                statementsList[i]->print();
+                printf("\n");
+            #endif
             vector<uint32_t> breakAddresses = {};
             compileStatement(statementsList[i], stringDeduplicator, varTypes, 0, 0, 255, breakAddresses,
                     funcSignatures, false);

@@ -186,7 +186,6 @@ Value convertType(uint8_t oldTypeTag, uint8_t newTypeTag, Value oldValue,
                 case TAG_STRING: {
                     char* string = toString(value);
                     Value stringValue = createString(string, stringDeduplicator);
-                    printf("Converted: %s\n", string);
                     delete[] string;
                     return stringValue;
                 }
