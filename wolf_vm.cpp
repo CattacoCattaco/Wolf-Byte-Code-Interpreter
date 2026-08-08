@@ -14,6 +14,7 @@ VM& getVM() {
 InterpretResult run(const char* source) {
     vm.chunk = new Chunk();
     vm.stringDeduplicator = StringDeduplicator();
+    vm.callStack = {};
 
     nativeCallables = {
         NativeCallable(

@@ -131,7 +131,10 @@ void markRoots() {
 		markObject(getVM().stack[objectStackAddresses[i]].object);
 	}
 
+	printf("Moving to call stack\n");
+
 	for(int i = 0; i < getVM().callStack.size(); i++) {
+		printf("Marking call stack slot %i\n", i);
 		markObject(getVM().callStack[i]);
 	}
 

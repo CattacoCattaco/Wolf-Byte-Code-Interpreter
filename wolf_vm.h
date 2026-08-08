@@ -33,6 +33,7 @@ struct VM {
         chunk = nullptr;
         index = 0;
         stack = {};
+        callStack = {};
         stringDeduplicator = StringDeduplicator();
     }
 
