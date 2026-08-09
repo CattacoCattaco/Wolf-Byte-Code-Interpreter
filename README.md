@@ -24,5 +24,7 @@ If you aren't on Windows or that doesn't work, you can install g++ or another c+
 If you use gcc, you can use "g++ -c *.cpp -g" from within the project folder. Afterwords, you can use "g++ -o wolf.exe *.o"
 On other compilers, you can find equivalent commands to build all c++ files into one executable.
 
+![Example of terminal Output](./screenshots/screenshot.png)
+
 ## AI Disclosure
 AI was used on this project to assist in debugging memory errors a couple of times during the production of this code. For the most part, I avoided using AI to write the code seen here. However, there were a couple of times where I was debugging the same memory error for a while and couldn't find anything helpful online (the error codes were pretty generic and I didn't yet know what things to be looking for that could have caused it) and I gave up and asked Claude. I didn't let it write any code for me but I did let it explain where the error was located and why it was a problem. This helped me not only fix the error, but also be able to more effectively fix similar errors as I ran into them later.
