@@ -97,6 +97,9 @@ void freeObject(Object* object) {
 			}
 			break;
 		}
+		case TAG_CLASS_DEF: {
+			delete (ClassTypeDef*) object;
+		}
 	}
 }
 

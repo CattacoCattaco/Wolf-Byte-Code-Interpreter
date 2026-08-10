@@ -11,6 +11,8 @@ extern uint8_t emptyByte;
 typedef enum {
     TAG_NONE,
     TAG_CALLABLE,
+    TAG_CLASS_DEF,
+    TAG_USER_DEFINED_CLASS,
     TAG_NULLABLE,
     TAG_BOOL,
     TAG_STRING,
@@ -108,6 +110,14 @@ struct NativeCallable: Callable {
             NativeCallableDef newDefinition);
 };
 
+struct ClassTypeDef: Object {
+    String* name;
+};
+
+struct ClassInstance: Object {
+
+};
+
 struct Type {
     const char* name = "";
     Type* inherits = nullptr;
@@ -151,6 +161,8 @@ extern Type typeAny;
 extern Type typeError;
 extern Type typeNullable;
 extern Type typeCallable;
+extern Type typeClassTypeDef;
+extern Type typeUserDefinedClass;
 extern Type typeBool;
 extern Type typeString;
 extern Type typeNumber;

@@ -39,6 +39,16 @@ Type typeCallable = {
     .typeParamCount = -1,
 };
 
+Type typeClassTypeDef = {
+    .name = "ClassTypeDef",
+    .inherits = &typeNullable,
+};
+
+Type typeUserDefinedClass = {
+    .name = "UserClass",
+    .inherits = &typeNullable,
+};
+
 Type typeBool = {
     .name = "bool",
     .inherits = &typeAny,
@@ -131,6 +141,8 @@ uint8_t getTypeTag(Type* type) {
     if(type == &typeError) return TAG_ERROR;
     if(type == &typeVoid) return TAG_VOID;
     if(type->isInstanceOf(&typeCallable)) return TAG_CALLABLE;
+    if(type == &typeClassTypeDef) return TAG_CLASS_DEF;
+    if(type->isInstanceOf(&typeUserDefinedClass)) return TAG_USER_DEFINED_CLASS;
     if(type == &typeAny) return TAG_ANY;
     if(type == &typeNullable) return TAG_NULLABLE;
     if(type == &typeBool) return TAG_BOOL;
@@ -156,6 +168,8 @@ Type* getTagType(uint8_t tag) {
         case TAG_ERROR: return &typeError;
         case TAG_VOID: return &typeVoid;
         case TAG_CALLABLE: return &typeCallable;
+        case TAG_CLASS_DEF: return &typeClassTypeDef;
+        case TAG_USER_DEFINED_CLASS: return &typeUserDefinedClass;
         case TAG_ANY: return &typeAny;
         case TAG_NULLABLE: return &typeNullable;
         case TAG_BOOL: return &typeBool;
