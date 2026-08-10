@@ -104,6 +104,10 @@ ASTNode* forInRangeNode(Token forToken, ASTNode* varType, ASTNode* varName, vect
     return new ForInRangeNode(forToken, &typeVoid, varType, varName, rangeArgs, block);
 }
 
+ASTNode* classOrStructNode(Token prenameToken, ASTNode* nameNode, vector<ASTNode*> members) {
+    return new ClassOrStructNode(prenameToken, &typeVoid, nameNode, members);
+}
+
 typedef enum {
     PREC_NONE,
     PREC_ASSIGNMENT, // = and its variants

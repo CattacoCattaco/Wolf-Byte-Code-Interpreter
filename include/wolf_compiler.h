@@ -29,6 +29,7 @@ typedef enum {
     AST_IF,
     AST_WHILE,
     AST_FOR_IN_RANGE,
+    AST_CLASS_OR_STRUCT,
 } ASTNodeType;
 
 struct ASTNode {
@@ -515,6 +516,51 @@ struct ForInRangeNode: ASTNode {
         }
         printf(")");
         block->print();
+    }
+};
+
+struct ClassOrStructNode: ASTNode {
+    ASTNode* nameNode;
+    vector<ASTNode*> members;
+
+    ClassOrStructNode(Token newToken, Type* newReturnType, ASTNode* newNameNode, 
+            vector<ASTNode*> newMembers) {
+        nodeType = AST_CLASS_OR_STRUCT;
+        token = newToken;
+        nameNode = newNameNode;
+        members = newMembers;
+    }
+
+    ASTNode* duplicate() {
+        vector<ASTNode*> duplicateMembers = {};
+
+        for(int i = 0; i < members.size(); i++) {
+            duplicateMembers.push_back(members[i]->duplicate());
+        }
+
+        return new ClassOrStructNode(
+            token,
+            returnType,
+            nameNode->duplicate(),
+            duplicateMembers
+        );
+    }
+
+    void print() {
+        if(token.type == TOKEN_CLASS) {
+            printf("class ");
+        }
+        else {
+            printf("struct ");
+        }
+        nameNode->print();
+        printf(":\n");
+        for(int i = 0; i < members.size(); i++) {
+            printf("\t");
+            members[i]->print();
+            printf("\n");
+        }
+        printf("end\n");
     }
 };
 

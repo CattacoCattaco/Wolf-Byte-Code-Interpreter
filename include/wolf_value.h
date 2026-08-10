@@ -112,6 +112,8 @@ struct NativeCallable: Callable {
 
 struct ClassTypeDef: Object {
     String* name;
+    vector<Type*> varTypes;
+    vector<String*> varNames;
 };
 
 struct ClassInstance: Object {
