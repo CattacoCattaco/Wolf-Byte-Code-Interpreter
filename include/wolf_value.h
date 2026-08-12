@@ -129,6 +129,7 @@ struct Type {
     int8_t typeParamCount = 0;
     vector<Type*> typeParams = {};
     vector<Type*> variations = {};
+    ClassTypeDef* classDef = nullptr;
 
     bool operator==(Type other) {
         return strcmp(name, other.name) == 0;
