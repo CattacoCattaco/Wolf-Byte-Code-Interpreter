@@ -185,6 +185,16 @@ void markObectReferences(Object* object) {
 				}
 			}
 		}
+		case TAG_CLASS_DEF: {
+			ClassTypeDef* classDef = (ClassTypeDef*) object;
+			markObject(classDef->name);
+			for(int i = 0; i < classDef->varNames.size(); i++) {
+				markObject(classDef->varNames[i]);
+			}
+			for(int i = 0; i < classDef->functionDefinitions.size(); i++) {
+				markObject(classDef->functionDefinitions[i]);
+			}
+		}
 	}
 }
 
