@@ -114,6 +114,8 @@ struct ClassTypeDef: Object {
     String* name;
     vector<Type*> varTypes;
     vector<String*> varNames;
+    vector<Type*> functionTypes;
+    vector<WolfCallable*> functionDefinitions;
 };
 
 struct ClassInstance: Object {

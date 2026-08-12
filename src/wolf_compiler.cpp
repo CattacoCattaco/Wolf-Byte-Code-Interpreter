@@ -981,6 +981,49 @@ static ASTNode* forStatement(StringDeduplicator& stringDeduplicator, uint8_t dep
     }
 }
 
+static ASTNode* classOrStruct(StringDeduplicator& stringDeduplicator, uint8_t depth) {
+    Token prenameToken = parser.current;
+    advance();
+
+    consume(TOKEN_IDENTIFIER, "Expected variable or function name");
+    Token name = parser.previous;
+    compilerObjects.push_back(createString(name.asString(), stringDeduplicator).object);
+    ASTNode* nameNode = identifierNode(name);
+
+    consume(TOKEN_COLON, "Expected colon after class/struct name");
+    consume(TOKEN_NEW_LINE, "Expected new line after block start");
+
+    depth++;
+
+    vector<ASTNode*> members = {};
+
+    while(parser.current.type != TOKEN_END && parser.current.type != TOKEN_EOF) {
+        bool isConst = parser.current.type == TOKEN_CONST;
+        if(isConst) advance();
+
+        TokenType currentType = parser.current.type;
+        TokenType futureType = parser.future.type;
+
+        bool currentIsValid = currentType == TOKEN_IDENTIFIER;
+        bool futureIsValid = futureType == TOKEN_IDENTIFIER || futureType == TOKEN_LEFT_BRACE;
+
+        if(!(currentIsValid && futureIsValid)) {
+            errorAtCurrent("Unexpected non-declaration statement in class/struct body");
+            return nullptr;
+        }
+
+        members.push_back(varOrFuncDeclaration(stringDeduplicator, depth, isConst));
+        consume(TOKEN_NEW_LINE, "Expected new line after statement");
+    }
+
+    consume(TOKEN_END, "Expected end of class/struct");
+    if(parser.current.type != TOKEN_EOF) {
+        consume(TOKEN_NEW_LINE, "Expected new line after end");
+    }
+
+    return classOrStructNode(prenameToken, nameNode, members);
+}
+
 static ASTNode* declaration(StringDeduplicator& stringDeduplicator, uint8_t depth) {
     if(parser.current.type == TOKEN_IDENTIFIER) {
         if(parser.future.type == TOKEN_IDENTIFIER || parser.future.type == TOKEN_LEFT_BRACE) {
@@ -1002,6 +1045,9 @@ static ASTNode* declaration(StringDeduplicator& stringDeduplicator, uint8_t dept
     }
     else if(parser.current.type == TOKEN_WHILE) {
         return whileStatement(stringDeduplicator, depth);
+    }
+    else if(parser.current.type == TOKEN_CLASS || parser.current.type == TOKEN_STRUCT) {
+        return classOrStruct(stringDeduplicator, depth);
     }
     else {
         return statement(stringDeduplicator);
@@ -2122,6 +2168,54 @@ static Type* typeCheckForInRange(ASTNode* expression, StringDeduplicator& string
     return returnType;
 }
 
+static Type* typeCheckClassOrStruct(ASTNode* expression, StringDeduplicator& stringDeduplicator,
+        vector<VarType>& varTypes, uint8_t depth, vector<WolfCallable*>& funcSignatures, Type* funcType) {
+    ClassOrStructNode* classOrStruct = (ClassOrStructNode*) expression;
+
+    ClassTypeDef* classTypeDef = new ClassTypeDef();
+    compilerObjects.push_back(classTypeDef);
+    registerObject(classTypeDef);
+
+    depth++;
+
+    for(int i = 0; i < classOrStruct->members.size(); i++) {
+        ASTNode* member = classOrStruct->members[i];
+
+        if(member->nodeType == AST_VAR_DEC) {
+            VarDecNode* varDec = (VarDecNode*) member;
+            Value nameValue = createString(varDec->nameNode->token.asString(), stringDeduplicator);
+            classTypeDef->varNames.push_back((String*) nameValue.object);
+            classTypeDef->varTypes.push_back(typeCheckType(varDec->typeNode));
+        }
+        else {
+            FuncNode* func = (FuncNode*) member;
+            vector<Type*> typeParams = {};
+            typeParams.push_back(typeCheckType(func->returnTypeNode));
+            for(int i = 0; i < func->paramTypeNodes.size(); i++) {
+                typeParams.push_back(typeCheckType(func->paramTypeNodes[i]));
+            }
+            classTypeDef->functionTypes.push_back(createOrGetVariation(&typeCallable, typeParams));
+        }
+    }
+
+    for(int i = 0; i < classOrStruct->members.size(); i++) {
+        ASTNode* member = classOrStruct->members[i];
+
+        if(member->nodeType == AST_VAR_DEC) {
+            VarDecNode* varDec = (VarDecNode*) member;
+            typeCheckVarDec(varDec, stringDeduplicator, varTypes, depth, funcSignatures, funcType);
+        }
+        else {
+            FuncNode* func = (FuncNode*) member;
+            typeCheckFunc(func, stringDeduplicator, varTypes, depth, funcSignatures);
+        }
+    }
+
+    while(varTypes.back().depth == depth) {
+        varTypes.pop_back();
+    }
+}
+
 static Type* typeCheckStatement(ASTNode* expression, StringDeduplicator& stringDeduplicator,
         vector<VarType>& varTypes, uint8_t depth, vector<WolfCallable*>& funcSignatures, Type* funcType) {
     switch(expression->nodeType) {
@@ -2197,6 +2291,11 @@ static Type* typeCheckStatement(ASTNode* expression, StringDeduplicator& stringD
                     varTypes, depth, funcSignatures, funcType);
             return expression->returnType;
         }
+        case AST_CLASS_OR_STRUCT: {
+            expression->returnType = typeCheckClassOrStruct(expression, stringDeduplicator,
+                    varTypes, depth, funcSignatures, funcType);
+            return expression->returnType;
+        }
     }
 
     errorAt(&expression->token, "Unexpected expression. (Compiler malfunction!)");
@@ -2205,7 +2304,8 @@ static Type* typeCheckStatement(ASTNode* expression, StringDeduplicator& stringD
 
 static void compileStatement(ASTNode* expression, StringDeduplicator& stringDeduplicator,
         vector<VarType>& varTypes, uint8_t depth, uint32_t innerLoopStart, uint8_t innerLoopDepth,
-        vector<uint32_t>& breakAddresses, vector<WolfCallable*>& funcSignatures, bool inFunc);
+        vector<uint32_t>& breakAddresses, vector<WolfCallable*>& funcSignatures, bool inFunc,
+        bool inClass);
 
 static void compileLiteral(ASTNode* expression, StringDeduplicator& stringDeduplicator,
         vector<VarType>& varTypes, uint8_t depth) {
@@ -2347,12 +2447,13 @@ static void compileStatementToken(ASTNode* expression, StringDeduplicator& strin
 
 static void compileReturn(ASTNode* expression, StringDeduplicator& stringDeduplicator,
         vector<VarType>& varTypes, uint8_t depth, uint32_t innerLoopStart, uint8_t innerLoopDepth,
-        vector<uint32_t>& breakAddresses, vector<WolfCallable*>& funcSignatures, bool inFunc) {
+        vector<uint32_t>& breakAddresses, vector<WolfCallable*>& funcSignatures, bool inFunc,
+        bool inClass) {
     ReturnNode* returnNode = (ReturnNode*) expression;
 
     if(returnNode->returnValue != nullptr) {
         compileStatement(returnNode->returnValue, stringDeduplicator, varTypes, depth, innerLoopStart,
-                innerLoopDepth, breakAddresses, funcSignatures, inFunc);
+                innerLoopDepth, breakAddresses, funcSignatures, inFunc, inClass);
         emitByte(OP_RETURN_VALUE, expression->token.line);
     }
     else {
@@ -2364,7 +2465,8 @@ static void compileReturn(ASTNode* expression, StringDeduplicator& stringDedupli
 
 static void compileUnary(ASTNode* expression, StringDeduplicator& stringDeduplicator,
         vector<VarType>& varTypes, uint8_t depth, uint32_t innerLoopStart, uint8_t innerLoopDepth,
-        vector<uint32_t>& breakAddresses, vector<WolfCallable*>& funcSignatures, bool inFunc) {
+        vector<uint32_t>& breakAddresses, vector<WolfCallable*>& funcSignatures, bool inFunc,
+        bool inClass) {
     UnaryNode* unary = (UnaryNode*) expression;
 
     Type* inputType = unary->inner->returnType;
@@ -2372,14 +2474,14 @@ static void compileUnary(ASTNode* expression, StringDeduplicator& stringDeduplic
     if(unary->token.type == TOKEN_VAR_GET) {
         if(matchesFuncSignature(unary->inner->token, funcSignatures, stringDeduplicator)) {
             compileStatement(unary->inner, stringDeduplicator, varTypes, depth, innerLoopStart,
-                    innerLoopDepth, breakAddresses, funcSignatures, inFunc);
+                    innerLoopDepth, breakAddresses, funcSignatures, inFunc, inClass);
             
             return;
         }
     }
 
     compileStatement(unary->inner, stringDeduplicator, varTypes, depth, innerLoopStart, innerLoopDepth,
-            breakAddresses, funcSignatures, inFunc);
+            breakAddresses, funcSignatures, inFunc, inClass);
 
     switch(unary->token.type) {
         case TOKEN_MINUS: {
@@ -2432,7 +2534,8 @@ static void compileUnary(ASTNode* expression, StringDeduplicator& stringDeduplic
 
 static void compileBinary(ASTNode* expression, StringDeduplicator& stringDeduplicator,
         vector<VarType>& varTypes, uint8_t depth, uint32_t innerLoopStart, uint8_t innerLoopDepth,
-        vector<uint32_t>& breakAddresses, vector<WolfCallable*>& funcSignatures, bool inFunc) {
+        vector<uint32_t>& breakAddresses, vector<WolfCallable*>& funcSignatures, bool inFunc,
+        bool inClass) {
     BinaryNode* binary = (BinaryNode*) expression;
 
     Type* returnType = binary->returnType;
@@ -2440,9 +2543,9 @@ static void compileBinary(ASTNode* expression, StringDeduplicator& stringDedupli
     int line = binary->token.line;
     
     compileStatement(binary->left, stringDeduplicator, varTypes, depth, innerLoopStart, innerLoopDepth,
-            breakAddresses, funcSignatures, inFunc);
+            breakAddresses, funcSignatures, inFunc, inClass);
     compileStatement(binary->right, stringDeduplicator, varTypes, depth, innerLoopStart, innerLoopDepth,
-            breakAddresses, funcSignatures, inFunc);
+            breakAddresses, funcSignatures, inFunc, inClass);
 
     switch(binary->token.type) {
         case TOKEN_BIT_AND: {
@@ -2655,7 +2758,8 @@ static void compileBinary(ASTNode* expression, StringDeduplicator& stringDedupli
 
 static void compileShortCircuit(ASTNode* expression, StringDeduplicator& stringDeduplicator,
         vector<VarType>& varTypes, uint8_t depth, uint32_t innerLoopStart, uint8_t innerLoopDepth,
-        vector<uint32_t>& breakAddresses, vector<WolfCallable*>& funcSignatures, bool inFunc) {
+        vector<uint32_t>& breakAddresses, vector<WolfCallable*>& funcSignatures, bool inFunc,
+        bool inClass) {
     ShortCircuitNode* shortCircuit = (ShortCircuitNode*) expression;
 
     Type* returnType = shortCircuit->returnType;
@@ -2663,7 +2767,7 @@ static void compileShortCircuit(ASTNode* expression, StringDeduplicator& stringD
     bool isAnd = shortCircuit->token.type == TOKEN_AND;
 
     compileStatement(shortCircuit->left, stringDeduplicator, varTypes, depth, innerLoopStart,
-            innerLoopDepth, breakAddresses, funcSignatures, inFunc);
+            innerLoopDepth, breakAddresses, funcSignatures, inFunc, inClass);
     
     emitByte(OP_DUPLICATE, shortCircuit->token.line);
 
@@ -2717,7 +2821,7 @@ static void compileShortCircuit(ASTNode* expression, StringDeduplicator& stringD
 
     emitByte(OP_POP, shortCircuit->token.line);
     compileStatement(shortCircuit->right, stringDeduplicator, varTypes, depth, innerLoopStart,
-            innerLoopDepth, breakAddresses, funcSignatures, inFunc);
+            innerLoopDepth, breakAddresses, funcSignatures, inFunc, inClass);
     
     uint32_t shortCircuitAddress = currentChunk->code.size();
     vector<uint8_t> shortCircuitAddressBytes = getIntBytes(shortCircuitAddress, 4);
@@ -2730,7 +2834,8 @@ static void compileShortCircuit(ASTNode* expression, StringDeduplicator& stringD
 
 static void compileCall(ASTNode* expression, StringDeduplicator& stringDeduplicator,
         vector<VarType>& varTypes, uint8_t depth, uint32_t innerLoopStart, uint8_t innerLoopDepth,
-        vector<uint32_t>& breakAddresses, vector<WolfCallable*>& funcSignatures, bool inFunc) {
+        vector<uint32_t>& breakAddresses, vector<WolfCallable*>& funcSignatures, bool inFunc,
+        bool inClass) {
     CallNode* call = (CallNode*) expression;
 
     Type* callableType = call->callable->returnType;
@@ -2743,21 +2848,22 @@ static void compileCall(ASTNode* expression, StringDeduplicator& stringDeduplica
 
         emitConstant(Value(typeAndDepth), call->token.line, false);
         emitConstant(nameString, call->token.line, true);
-        compileStatement(call->args[i], stringDeduplicator, varTypes, depth,
-                innerLoopStart, innerLoopDepth, breakAddresses, funcSignatures, inFunc);
+        compileStatement(call->args[i], stringDeduplicator, varTypes, depth, innerLoopStart,
+                innerLoopDepth, breakAddresses, funcSignatures, inFunc, inClass);
     }
     
     emitConstant(Value(static_cast<int64_t>(call->args.size())), call->token.line, false);
 
     compileStatement(call->callable, stringDeduplicator, varTypes, depth, innerLoopStart, innerLoopDepth,
-            breakAddresses, funcSignatures, inFunc);
+            breakAddresses, funcSignatures, inFunc, inClass);
     
     emitByte(OP_CALL, call->token.line);
 }
 
 static void compileVarDec(ASTNode* expression, StringDeduplicator& stringDeduplicator,
         vector<VarType>& varTypes, uint8_t depth, uint32_t innerLoopStart, uint8_t innerLoopDepth,
-        vector<uint32_t>& breakAddresses, vector<WolfCallable*>& funcSignatures, bool inFunc) {
+        vector<uint32_t>& breakAddresses, vector<WolfCallable*>& funcSignatures, bool inFunc,
+        bool inClass) {
     VarDecNode* varDec = (VarDecNode*) expression;
 
     switch(varDec->token.type) {
@@ -2782,7 +2888,7 @@ static void compileVarDec(ASTNode* expression, StringDeduplicator& stringDedupli
             emitConstant(Value(typeAndDepth), varDec->token.line, false);
             emitConstant(nameString, varDec->token.line, true);
             compileStatement(varDec->initializerNode, stringDeduplicator, varTypes, depth,
-                    innerLoopStart, innerLoopDepth, breakAddresses, funcSignatures, inFunc);
+                    innerLoopStart, innerLoopDepth, breakAddresses, funcSignatures, inFunc, inClass);
 
             delete varDec->nameNode;
             delete (TypeNode*) varDec->typeNode;
@@ -2793,7 +2899,8 @@ static void compileVarDec(ASTNode* expression, StringDeduplicator& stringDedupli
 
 static void compileBlock(ASTNode* expression, StringDeduplicator& stringDeduplicator,
         vector<VarType>& varTypes, uint8_t depth, uint32_t innerLoopStart, uint8_t innerLoopDepth,
-        vector<uint32_t>& breakAddresses, vector<WolfCallable*>& funcSignatures, bool inFunc) {
+        vector<uint32_t>& breakAddresses, vector<WolfCallable*>& funcSignatures, bool inFunc,
+        bool inClass) {
     depth++;
     
     BlockNode* block = (BlockNode*) expression;
@@ -2802,7 +2909,7 @@ static void compileBlock(ASTNode* expression, StringDeduplicator& stringDeduplic
 
     for(size_t i = 0; i < statementCount; i++) {
         compileStatement(block->statements[i], stringDeduplicator, varTypes, depth, innerLoopStart,
-                innerLoopDepth, breakAddresses, funcSignatures, inFunc);
+                innerLoopDepth, breakAddresses, funcSignatures, inFunc, inClass);
     }
 
     for(size_t i = 0; i < statementCount; i++) {
@@ -2819,7 +2926,8 @@ static void compileBlock(ASTNode* expression, StringDeduplicator& stringDeduplic
 
 static void compileFunc(ASTNode* expression, StringDeduplicator& stringDeduplicator,
         vector<VarType>& varTypes, uint8_t depth, uint32_t innerLoopStart, uint8_t innerLoopDepth,
-        vector<uint32_t>& breakAddresses, vector<WolfCallable*>& funcSignatures, bool inFunc) {
+        vector<uint32_t>& breakAddresses, vector<WolfCallable*>& funcSignatures, bool inFunc,
+        bool inClass) {
     FuncNode* func = (FuncNode*) expression;
 
     Chunk* oldChunk = currentChunk;
@@ -2905,7 +3013,7 @@ static void compileFunc(ASTNode* expression, StringDeduplicator& stringDeduplica
     vector<uint32_t> newBreakAddresses = {};
 
     compileStatement(func->block, stringDeduplicator, insideVarTypes, depth, 0, 255, newBreakAddresses, 
-            funcSignatures, true);
+            funcSignatures, true, inClass);
     
     switch(getTypeTag(funcSignature->returnType)) {
         case TAG_VOID: {
@@ -2987,11 +3095,12 @@ static void compileFunc(ASTNode* expression, StringDeduplicator& stringDeduplica
 
 static void compileIf(ASTNode* expression, StringDeduplicator& stringDeduplicator,
         vector<VarType>& varTypes, uint8_t depth, uint32_t innerLoopStart, uint8_t innerLoopDepth,
-        vector<uint32_t>& breakAddresses, vector<WolfCallable*>& funcSignatures, bool inFunc) {
+        vector<uint32_t>& breakAddresses, vector<WolfCallable*>& funcSignatures, bool inFunc,
+        bool inClass) {
     IfNode* ifNode = (IfNode*) expression;
 
     compileStatement(ifNode->condition, stringDeduplicator, varTypes, depth, innerLoopStart,
-            innerLoopDepth, breakAddresses, funcSignatures, inFunc);
+            innerLoopDepth, breakAddresses, funcSignatures, inFunc, inClass);
 
     emitByte(OP_GOTO_COND, ifNode->token.line);
     uint32_t trueBlockStart = currentChunk->code.size() + 8;
@@ -3007,7 +3116,7 @@ static void compileIf(ASTNode* expression, StringDeduplicator& stringDeduplicato
     emitByte(0, ifNode->token.line);
 
     compileStatement(ifNode->trueBlock, stringDeduplicator, varTypes, depth, innerLoopStart,
-            innerLoopDepth, breakAddresses, funcSignatures, inFunc);
+            innerLoopDepth, breakAddresses, funcSignatures, inFunc, inClass);
 
     uint32_t falseBlockStart = currentChunk->code.size();
 
@@ -3021,7 +3130,7 @@ static void compileIf(ASTNode* expression, StringDeduplicator& stringDeduplicato
         emitByte(0, ifNode->token.line);
 
         compileStatement(ifNode->falseBlock, stringDeduplicator, varTypes, depth, innerLoopStart,
-                innerLoopDepth, breakAddresses, funcSignatures, inFunc);
+                innerLoopDepth, breakAddresses, funcSignatures, inFunc, inClass);
 
         uint32_t falseBlockEnd = currentChunk->code.size();
         vector<uint8_t> falseBlockEndBytes = getIntBytes(falseBlockEnd, 4);
@@ -3042,7 +3151,8 @@ static void compileIf(ASTNode* expression, StringDeduplicator& stringDeduplicato
 
 static void compileWhile(ASTNode* expression, StringDeduplicator& stringDeduplicator,
         vector<VarType>& varTypes, uint8_t depth, uint32_t innerLoopStart, uint8_t innerLoopDepth,
-        vector<uint32_t>& breakAddresses, vector<WolfCallable*>& funcSignatures, bool inFunc) {
+        vector<uint32_t>& breakAddresses, vector<WolfCallable*>& funcSignatures, bool inFunc,
+        bool inClass) {
     WhileNode* whileNode = (WhileNode*) expression;
 
     uint32_t loopStart = currentChunk->code.size();
@@ -3052,7 +3162,7 @@ static void compileWhile(ASTNode* expression, StringDeduplicator& stringDeduplic
     innerLoopDepth = depth + 1;
 
     compileStatement(whileNode->condition, stringDeduplicator, varTypes, depth, innerLoopStart,
-            innerLoopDepth, breakAddresses, funcSignatures, inFunc);
+            innerLoopDepth, breakAddresses, funcSignatures, inFunc, inClass);
 
     emitByte(OP_GOTO_COND, whileNode->token.line);
     uint32_t blockStart = currentChunk->code.size() + 8;
@@ -3070,7 +3180,7 @@ static void compileWhile(ASTNode* expression, StringDeduplicator& stringDeduplic
     vector<uint32_t> innerBreakAddresses = {};
 
     compileStatement(whileNode->block, stringDeduplicator, varTypes, depth, innerLoopStart,
-            innerLoopDepth, innerBreakAddresses, funcSignatures, inFunc);
+            innerLoopDepth, innerBreakAddresses, funcSignatures, inFunc, inClass);
 
     emitByte(OP_GOTO_NO_COND, whileNode->token.line);
     emitByte(loopStartBytes[0], whileNode->token.line);
@@ -3098,7 +3208,8 @@ static void compileWhile(ASTNode* expression, StringDeduplicator& stringDeduplic
 
 static void compileForInRange(ASTNode* expression, StringDeduplicator& stringDeduplicator,
         vector<VarType>& varTypes, uint8_t depth, uint32_t innerLoopStart, uint8_t innerLoopDepth,
-        vector<uint32_t>& breakAddresses, vector<WolfCallable*>& funcSignatures, bool inFunc) {
+        vector<uint32_t>& breakAddresses, vector<WolfCallable*>& funcSignatures, bool inFunc,
+        bool inClass) {
     depth++;
 
     ForInRangeNode* forInRange = (ForInRangeNode*) expression;
@@ -3197,7 +3308,7 @@ static void compileForInRange(ASTNode* expression, StringDeduplicator& stringDed
     emitConstant(Value(typeAndDepth), forInRange->token.line, false);
     emitConstant(nameString, forInRange->token.line, true);
     compileStatement(start, stringDeduplicator, varTypes, depth, innerLoopStart, innerLoopDepth,
-            breakAddresses, funcSignatures, inFunc);
+            breakAddresses, funcSignatures, inFunc, inClass);
 
     uint32_t loopStart = currentChunk->code.size();
     vector<uint8_t> loopStartBytes = getIntBytes(loopStart, 4);
@@ -3216,7 +3327,7 @@ static void compileForInRange(ASTNode* expression, StringDeduplicator& stringDed
     lessToken.type = TOKEN_LESS;
 
     compileStatement(binaryNode(lessToken, varGet->duplicate(), end), stringDeduplicator, varTypes,
-            depth, innerLoopStart, innerLoopDepth, breakAddresses, funcSignatures, inFunc);
+            depth, innerLoopStart, innerLoopDepth, breakAddresses, funcSignatures, inFunc, inClass);
     
     emitByte(OP_GOTO_COND, forInRange->token.line);
     uint32_t blockStart = currentChunk->code.size() + 8;
@@ -3233,7 +3344,7 @@ static void compileForInRange(ASTNode* expression, StringDeduplicator& stringDed
 
     vector<uint32_t> innerBreakAddresses = {};
     compileStatement(forInRange->block, stringDeduplicator, varTypes, depth, innerLoopStart,
-            innerLoopDepth, innerBreakAddresses, funcSignatures, inFunc);
+            innerLoopDepth, innerBreakAddresses, funcSignatures, inFunc, inClass);
     
     Token popToken = varGetToken;
     popToken.type = TOKEN_POP;
@@ -3251,7 +3362,7 @@ static void compileForInRange(ASTNode* expression, StringDeduplicator& stringDed
     assignment->returnType = varType;
 
     compileStatement(unaryNode(popToken, assignment), stringDeduplicator, varTypes, depth, innerLoopStart,
-            innerLoopDepth, breakAddresses, funcSignatures, inFunc);
+            innerLoopDepth, breakAddresses, funcSignatures, inFunc, inClass);
 
     emitByte(OP_GOTO_NO_COND, forInRange->token.line);
     emitByte(loopStartBytes[0], forInRange->token.line);
@@ -3286,7 +3397,8 @@ static void compileForInRange(ASTNode* expression, StringDeduplicator& stringDed
 
 static void compileStatement(ASTNode* expression, StringDeduplicator& stringDeduplicator,
         vector<VarType>& varTypes, uint8_t depth, uint32_t innerLoopStart, uint8_t innerLoopDepth,
-        vector<uint32_t>& breakAddresses, vector<WolfCallable*>& funcSignatures, bool inFunc) {
+        vector<uint32_t>& breakAddresses, vector<WolfCallable*>& funcSignatures, bool inFunc,
+        bool inClass) {
     switch(expression->nodeType) {
         case AST_LITERAL: {
             compileLiteral(expression, stringDeduplicator, varTypes, depth);
@@ -3303,67 +3415,67 @@ static void compileStatement(ASTNode* expression, StringDeduplicator& stringDedu
         }
         case AST_RETURN: {
             compileReturn(expression, stringDeduplicator, varTypes, depth, innerLoopStart,
-                    innerLoopDepth, breakAddresses, funcSignatures, inFunc);
+                    innerLoopDepth, breakAddresses, funcSignatures, inFunc, inClass);
             delete (ReturnNode*) expression;
             return;
         }
         case AST_UNARY: {
             compileUnary(expression, stringDeduplicator, varTypes, depth, innerLoopStart,
-                    innerLoopDepth, breakAddresses, funcSignatures, inFunc);
+                    innerLoopDepth, breakAddresses, funcSignatures, inFunc, inClass);
             delete (UnaryNode*) expression;
             return;
         }
         case AST_BINARY: {
             compileBinary(expression, stringDeduplicator, varTypes, depth, innerLoopStart,
-                    innerLoopDepth, breakAddresses, funcSignatures, inFunc);
+                    innerLoopDepth, breakAddresses, funcSignatures, inFunc, inClass);
             delete (BinaryNode*) expression;
             return;
         }
         case AST_SHORT_CIRCUIT: {
             compileShortCircuit(expression, stringDeduplicator, varTypes, depth, innerLoopStart,
-                    innerLoopDepth, breakAddresses, funcSignatures, inFunc);
+                    innerLoopDepth, breakAddresses, funcSignatures, inFunc, inClass);
             delete (ShortCircuitNode*) expression;
             return;
         }
         case AST_CALL: {
             compileCall(expression, stringDeduplicator, varTypes, depth, innerLoopStart,
-                    innerLoopDepth, breakAddresses, funcSignatures, inFunc);
+                    innerLoopDepth, breakAddresses, funcSignatures, inFunc, inClass);
             delete (CallNode*) expression;
             return;
         }
         case AST_VAR_DEC: {
             compileVarDec(expression, stringDeduplicator, varTypes, depth, innerLoopStart,
-                    innerLoopDepth, breakAddresses, funcSignatures, inFunc);
+                    innerLoopDepth, breakAddresses, funcSignatures, inFunc, inClass);
             delete (VarDecNode*) expression;
             return;
         }
         case AST_BLOCK: {
             compileBlock(expression, stringDeduplicator, varTypes, depth, innerLoopStart,
-                    innerLoopDepth, breakAddresses, funcSignatures, inFunc);
+                    innerLoopDepth, breakAddresses, funcSignatures, inFunc, inClass);
             delete (BlockNode*) expression;
             return;
         }
         case AST_FUNC: {
             compileFunc(expression, stringDeduplicator, varTypes, depth, innerLoopStart,
-                    innerLoopDepth, breakAddresses, funcSignatures, inFunc);
+                    innerLoopDepth, breakAddresses, funcSignatures, inFunc, inClass);
             delete (FuncNode*) expression;
             return;
         }
         case AST_IF: {
             compileIf(expression, stringDeduplicator, varTypes, depth, innerLoopStart,
-                    innerLoopDepth, breakAddresses, funcSignatures, inFunc);
+                    innerLoopDepth, breakAddresses, funcSignatures, inFunc, inClass);
             delete (IfNode*) expression;
             return;
         }
         case AST_WHILE: {
             compileWhile(expression, stringDeduplicator, varTypes, depth, innerLoopStart,
-                    innerLoopDepth, breakAddresses, funcSignatures, inFunc);
+                    innerLoopDepth, breakAddresses, funcSignatures, inFunc, inClass);
             delete (WhileNode*) expression;
             return;
         }
         case AST_FOR_IN_RANGE: {
             compileForInRange(expression, stringDeduplicator, varTypes, depth, innerLoopStart,
-                    innerLoopDepth, breakAddresses, funcSignatures, inFunc);
+                    innerLoopDepth, breakAddresses, funcSignatures, inFunc, inClass);
             delete (ForInRangeNode*) expression;
             return;
         }
@@ -3453,7 +3565,7 @@ bool compile(const char* source, Chunk* chunk, StringDeduplicator& stringDedupli
             #endif
             vector<uint32_t> breakAddresses = {};
             compileStatement(statementsList[i], stringDeduplicator, varTypes, 0, 0, 255, breakAddresses,
-                    funcSignatures, false);
+                    funcSignatures, false, false);
         }
     }
 
