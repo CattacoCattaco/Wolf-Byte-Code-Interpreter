@@ -125,7 +125,7 @@ struct ClassInstance: Object {
     ClassTypeDef* classDef;
     vector<Value> varValues;
 
-    ClassInstance(ClassTypeDef* newClassDef, vector<Value> newVarValues);
+    ClassInstance(Type* newType, vector<Value> newVarValues);
 };
 
 struct Type {
