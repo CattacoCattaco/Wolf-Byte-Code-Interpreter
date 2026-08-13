@@ -2199,12 +2199,37 @@ static Type* typeCheckClassOrStruct(ASTNode* expression, StringDeduplicator& str
         }
         else {
             FuncNode* func = (FuncNode*) member;
+
             vector<Type*> typeParams = {};
+
             typeParams.push_back(typeCheckType(func->returnTypeNode));
             for(int i = 0; i < func->paramTypeNodes.size(); i++) {
                 typeParams.push_back(typeCheckType(func->paramTypeNodes[i]));
             }
+
             classTypeDef->functionTypes.push_back(createOrGetVariation(&typeCallable, typeParams));
+
+            Value funcName = getString(func->nameNode->token.asString(), stringDeduplicator);
+
+            vector<Type*> paramTypes = {};
+
+            for(int i = 0; i < func->paramTypeNodes.size(); i++) {
+                paramTypes.push_back(typeCheckType(func->paramTypeNodes[i]));
+            }
+
+            WolfCallable* funcSignature = new WolfCallable(
+                func->returnTypeNode->returnType,
+                paramTypes,
+                (String*) funcName.object,
+                new Chunk(),
+                {},
+                {}
+            );
+
+            classTypeDef->functionDefinitions.push_back(funcSignature);
+
+            // TODO: THIS SHOULD BE MARKED
+            registerObject(funcSignature);
         }
     }
 
@@ -2962,18 +2987,13 @@ static void compileFunc(ASTNode* expression, StringDeduplicator& stringDeduplica
             }
         }
         else {
-            vector<Type*> paramTypes = {};
+            for(int i = 0; i < classDef->functionDefinitions.size(); i++) {
+                funcSignature = classDef->functionDefinitions[i];
 
-            for(int i = 0; i < func->paramTypeNodes.size(); i++) {
-                paramTypes.push_back(typeCheckType(func->paramTypeNodes[i]));
+                if(funcSignature->name == funcName.object) {
+                    break;
+                }
             }
-
-            funcSignature = new WolfCallable(func->returnTypeNode->returnType, paramTypes, (String*) funcName.object, new Chunk(), {}, {});
-
-            classDef->functionDefinitions.push_back(funcSignature);
-
-            // TODO: THIS SHOULD BE MARKED
-            registerObject(funcSignature);
         }
     }
     else {
