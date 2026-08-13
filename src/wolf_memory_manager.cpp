@@ -100,6 +100,9 @@ void freeObject(Object* object) {
 		case TAG_CLASS_DEF: {
 			delete (ClassTypeDef*) object;
 		}
+		case TAG_USER_DEFINED_CLASS: {
+			delete (ClassInstance*) object;
+		}
 	}
 }
 
@@ -193,6 +196,15 @@ void markObectReferences(Object* object) {
 			}
 			for(int i = 0; i < classDef->functionDefinitions.size(); i++) {
 				markObject(classDef->functionDefinitions[i]);
+			}
+		}
+		case TAG_USER_DEFINED_CLASS: {
+			ClassInstance* classInstance = (ClassInstance*) object;
+			for(int i = 0; i < classInstance->classDef->varTypes.size(); i++) {
+				Type* varType = classInstance->classDef->varTypes[i];
+				if(!varType->inPlace) {
+					markObject(classInstance->varValues[i].object);
+				}
 			}
 		}
 	}
