@@ -2195,7 +2195,16 @@ static Type* typeCheckClassOrStruct(ASTNode* expression, StringDeduplicator& str
             VarDecNode* varDec = (VarDecNode*) member;
             Value nameValue = createString(varDec->nameNode->token.asString(), stringDeduplicator);
             classTypeDef->varNames.push_back((String*) nameValue.object);
-            classTypeDef->varTypes.push_back(typeCheckType(varDec->typeNode));
+            Type* returnType = typeCheckType(varDec->typeNode);
+            classTypeDef->varTypes.push_back(returnType);
+
+            VarType varType = {
+                nameValue,
+                returnType,
+                depth
+            };
+
+            varTypes.push_back(varType);
         }
         else {
             FuncNode* func = (FuncNode*) member;
@@ -2230,6 +2239,8 @@ static Type* typeCheckClassOrStruct(ASTNode* expression, StringDeduplicator& str
 
             // TODO: THIS SHOULD BE MARKED
             registerObject(funcSignature);
+
+            funcSignatures.push_back(funcSignature);
         }
     }
 
@@ -2248,6 +2259,10 @@ static Type* typeCheckClassOrStruct(ASTNode* expression, StringDeduplicator& str
 
     while(varTypes.back().depth == depth) {
         varTypes.pop_back();
+    }
+
+    for(int i = classTypeDef->functionDefinitions.size() - 1; i >= 0; i--) {
+        funcSignatures.pop_back();
     }
 
     return type;
