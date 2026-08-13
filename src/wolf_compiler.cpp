@@ -2188,6 +2188,9 @@ static Type* typeCheckClassOrStruct(ASTNode* expression, StringDeduplicator& str
 
     parser.typeStringMatcher.addString(name, type);
 
+    userDefinedClassTypes.push_back(type);
+    compilerObjects.pop_back();
+
     for(int i = 0; i < classOrStruct->members.size(); i++) {
         ASTNode* member = classOrStruct->members[i];
 

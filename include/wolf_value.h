@@ -180,16 +180,7 @@ extern Type typeNumber;
 extern Type typeChar;
 extern Type typeInt;
 extern Type typeFloat;
-
-uint32_t getTaggedValueSize(Value value);
-uint32_t getErrorSize(Value value);
-uint32_t getNullableSize(Value value);
-uint32_t getCallableSize(Value value);
-uint32_t getBoolSize(Value value);
-uint32_t getStringSize(Value value);
-uint32_t getCharSize(Value value);
-uint32_t getIntSize(Value value);
-uint32_t getFloatSize(Value value);
+extern vector<Type*> userDefinedClassTypes;
 
 uint8_t getTypeTag(Type* type);
 Value tagValue(Type* originalType, Value untagged);

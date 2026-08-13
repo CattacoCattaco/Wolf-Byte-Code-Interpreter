@@ -150,6 +150,10 @@ void markRoots() {
 	for(int i = 0; i < compilerObjects.size(); i++) {
 		markObject(compilerObjects[i]);
 	}
+
+	for(int i = 0; i < userDefinedClassTypes.size(); i++) {
+		markObject(userDefinedClassTypes[i]->classDef);
+	}
 }
 
 void markObectReferences(Object* object) {

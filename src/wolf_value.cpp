@@ -83,6 +83,8 @@ Type typeFloat = {
     .inPlace = true,
 };
 
+vector<Type*> userDefinedClassTypes = {};
+
 String::String() {
     length = 0;
     chars = nullptr;
