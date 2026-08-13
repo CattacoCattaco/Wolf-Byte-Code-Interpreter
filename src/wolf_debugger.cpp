@@ -199,6 +199,8 @@ int disassembleInstruction(Chunk* chunk, int offset) {
 			return simpleInstruction("OP_GET_OBJECT", offset);
     	case OP_CALL:
 			return simpleInstruction("OP_CALL", offset);
+		case OP_CREATE_CLASS_INSTANCE:
+			return simpleInstruction("OP_CREATE_CLASS_INSTANCE", offset);
     	case OP_END_BLOCK:
 			return endBlockInstruction("OP_END_BLOCK", chunk, offset);
     	case OP_GOTO_COND:

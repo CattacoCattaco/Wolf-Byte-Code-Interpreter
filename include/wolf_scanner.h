@@ -48,6 +48,7 @@ typedef enum {
     TOKEN_IN, TOKEN_RANGE,
     TOKEN_LAMBDA,
     TOKEN_CLASS, TOKEN_STRUCT,
+    TOKEN_NEW,
     // Internal only tokens
     TOKEN_POP,
     TOKEN_VAR_DEC,

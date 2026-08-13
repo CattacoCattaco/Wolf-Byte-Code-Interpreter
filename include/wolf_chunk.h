@@ -61,6 +61,7 @@ typedef enum {
     OP_GET_IN_PLACE,
     OP_GET_OBJECT,
     OP_CALL,
+    OP_CREATE_CLASS_INSTANCE,
     OP_END_BLOCK,
     OP_GOTO_COND,
     OP_GOTO_NO_COND,

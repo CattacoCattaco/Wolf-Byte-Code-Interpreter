@@ -62,8 +62,12 @@ ASTNode* shortCircuitNode(Token opToken, ASTNode* left, ASTNode* right) {
     return new ShortCircuitNode(opToken, &typeVoid, left, right);
 }
 
-ASTNode* callNode(Token opToken, ASTNode* callable, vector<ASTNode*> args) {
-    return new CallNode(opToken, &typeVoid, callable, args);
+ASTNode* callNode(Token parenToken, ASTNode* callable, vector<ASTNode*> args) {
+    return new CallNode(parenToken, &typeVoid, callable, args);
+}
+
+ASTNode* initializerNode(Token newToken, ASTNode* classNode, vector<ASTNode*> args) {
+    return new CallNode(newToken, &typeVoid, classNode, args);
 }
 
 ASTNode* varDecNode(Token opToken, ASTNode* varTypeNode, ASTNode* nameNode, ASTNode* initializerNode,
@@ -219,8 +223,8 @@ static void emitByte(uint8_t byte, int line) {
     currentChunk->writeByte(byte, line);
 }
 
-static void emitConstant(Value value, int line, bool isConstant) {
-    currentChunk->writeConstant(value, line, isConstant);
+static void emitConstant(Value value, int line, bool isObject) {
+    currentChunk->writeConstant(value, line, isObject);
 }
 
 static void endCompile() {
@@ -259,6 +263,10 @@ static void escapePanicMode() {
 
         advance();
     }
+}
+
+static bool typeExists(const char* name) {
+    return parser.typeStringMatcher.checkResult(name, &typeError) != &typeError;
 }
 
 static Token getNonassignmentToken(Token assignmentToken) {
@@ -404,6 +412,46 @@ static ASTNode* call(ASTNode* left, StringDeduplicator& stringDeduplicator) {
     consume(TOKEN_RIGHT_PAREN, "(Unclosed parentheses) Expected closing ')' after function arguments");
 
     return callNode(parenToken, left, args);
+}
+
+static ASTNode* dot(ASTNode* left, StringDeduplicator& stringDeduplicator) {
+    Token dotToken = parser.previous;
+    
+    if(left->nodeType != AST_UNARY) {
+        errorAt(&left->token, "Expected identifier before dot\n");
+        return nullptr;
+    }
+
+    UnaryNode* leftUnary = (UnaryNode*) left;
+
+    if(leftUnary->inner == nullptr || leftUnary->token.type != TOKEN_VAR_GET 
+            || leftUnary->inner->nodeType != AST_IDENTIFIER) {
+        errorAt(&leftUnary->token, "Expected identifier before dot\n");
+        return nullptr;
+    }
+
+    if(parser.current.type == TOKEN_NEW) {
+        Token newToken = parser.current;
+        advance();
+
+        vector<ASTNode*> args = {};
+
+        while(parser.current.type != TOKEN_RIGHT_PAREN) {
+            args.push_back(expression(stringDeduplicator));
+
+            if(parser.current.type == TOKEN_COMMA) {
+                advance();
+            }
+            else {
+                break;
+            }
+        }
+
+        consume(TOKEN_RIGHT_PAREN, "(Unclosed parentheses) Expected closing ')' after initializer"
+                                    " arguments");
+        
+        return initializerNode(newToken, leftUnary, args);
+    }
 }
 
 static ASTNode* unaryPrefix(StringDeduplicator& stringDeduplicator) {
@@ -595,7 +643,7 @@ ParseRule rules[] = {
     [TOKEN_LEFT_BRACE] = {},
     [TOKEN_RIGHT_BRACE] = {},
     [TOKEN_COMMA] = {},
-    [TOKEN_DOT] = {},
+    [TOKEN_DOT] = {nullptr, dot, PREC_CALL},
     [TOKEN_BIT_NOT] = {unaryPrefix, nullptr, PREC_UNARY},
     [TOKEN_COLON] = {},
     [TOKEN_NEW_LINE] = {},
@@ -1881,6 +1929,62 @@ static Type* typeCheckCall(ASTNode* expression, StringDeduplicator& stringDedupl
     return callableType->typeParams[0];
 }
 
+static Type* typeCheckInitializer(ASTNode* expression, StringDeduplicator& stringDeduplicator,
+        vector<VarType>& varTypes, uint8_t depth, vector<WolfCallable*>& funcSignatures, Type* funcType) {
+    InitializerNode* initializer = (InitializerNode*) expression;
+
+    UnaryNode* classNodeUnary = (UnaryNode*) initializer->classNode;
+
+    if(!typeExists(classNodeUnary->inner->token.asString())) {
+        errorAt(&classNodeUnary->inner->token, "Expected type before initializer ('.new()')");
+        return &typeError;
+    }
+
+    initializer->classNode = typeNode(classNodeUnary->inner->token, {});
+    delete classNodeUnary->inner;
+    delete classNodeUnary;
+
+    Type* classType = typeCheckType(initializer->classNode);
+    ClassTypeDef* classDef = classType->classDef;
+
+    vector<Type*> argTypes = {};
+
+    for(int i = 0; i < initializer->args.size(); i++) {
+        argTypes.push_back(typeCheckStatement(initializer->args[i], stringDeduplicator, varTypes, depth, 
+                funcSignatures, funcType));
+    }
+
+    if(argTypes.size() > classDef->varTypes.size()) {
+        errorAt(&initializer->token, "Too many parameters in class initializer");
+        return &typeError;
+    }
+    else if(argTypes.size() < classDef->varTypes.size()) {
+        errorAt(&initializer->token, "Too few parameters in class initializer");
+        return &typeError;
+    }
+
+    for(int i = 0; i < argTypes.size(); i++) {
+        Type* argType = argTypes[i];
+        Type* varType = classDef->varTypes[i];
+
+        if(!canConvertImplicit(getTypeTag(argType), getTypeTag(varType))) {
+            char* errorMessage = new char[255]{'\0'};
+            strcat(errorMessage, "Can't convert argument of type ");
+            strcat(errorMessage, argType->name);
+            strcat(errorMessage, " to ");
+            strcat(errorMessage, varType->name);
+
+            errorAt(&initializer->args[i]->token, errorMessage);
+
+            delete[] errorMessage;
+
+            return &typeError;
+        }
+    }
+
+    return classType;
+}
+
 static Type* typeCheckVarDec(ASTNode* expression, StringDeduplicator& stringDeduplicator,
         vector<VarType>& varTypes, uint8_t depth, vector<WolfCallable*>& funcSignatures, Type* funcType) {
     VarDecNode* varDec = (VarDecNode*) expression;
@@ -2313,6 +2417,11 @@ static Type* typeCheckStatement(ASTNode* expression, StringDeduplicator& stringD
         }
         case AST_CALL: {
             expression->returnType = typeCheckCall(expression, stringDeduplicator,
+                    varTypes, depth, funcSignatures, funcType);
+            return expression->returnType;
+        }
+        case AST_INITIALIZER: {
+            expression->returnType = typeCheckInitializer(expression, stringDeduplicator,
                     varTypes, depth, funcSignatures, funcType);
             return expression->returnType;
         }
@@ -2913,6 +3022,25 @@ static void compileCall(ASTNode* expression, StringDeduplicator& stringDeduplica
             breakAddresses, funcSignatures, inFunc, classDef);
     
     emitByte(OP_CALL, call->token.line);
+}
+
+static void compileInitializer(ASTNode* expression, StringDeduplicator& stringDeduplicator,
+        vector<VarType>& varTypes, uint8_t depth, uint32_t innerLoopStart, uint8_t innerLoopDepth,
+        vector<uint32_t>& breakAddresses, vector<WolfCallable*>& funcSignatures, bool inFunc,
+        ClassTypeDef* classDef) {
+    InitializerNode* initializer = (InitializerNode*) expression;
+
+    Type* classType = initializer->classNode->returnType;
+    ClassTypeDef* classDef = classType->classDef;
+
+    for(int i = initializer->args.size() - 1; i >= 0; i--) {;
+        compileStatement(initializer->args[i], stringDeduplicator, varTypes, depth, innerLoopStart,
+                innerLoopDepth, breakAddresses, funcSignatures, inFunc, classDef);
+    }
+
+    emitConstant(Value((int64_t) initializer->classNode->returnType), initializer->token.line, false);
+    
+    emitByte(OP_CREATE_CLASS_INSTANCE, initializer->token.line);
 }
 
 static void compileVarDec(ASTNode* expression, StringDeduplicator& stringDeduplicator,
@@ -3524,6 +3652,12 @@ static void compileStatement(ASTNode* expression, StringDeduplicator& stringDedu
             compileCall(expression, stringDeduplicator, varTypes, depth, innerLoopStart,
                     innerLoopDepth, breakAddresses, funcSignatures, inFunc, classDef);
             delete (CallNode*) expression;
+            return;
+        }
+        case AST_INITIALIZER: {
+            compileInitializer(expression, stringDeduplicator, varTypes, depth, innerLoopStart,
+                    innerLoopDepth, breakAddresses, funcSignatures, inFunc, classDef);
+            delete (InitializerNode*) expression;
             return;
         }
         case AST_VAR_DEC: {

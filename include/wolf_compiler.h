@@ -23,6 +23,7 @@ typedef enum {
     AST_BINARY,
     AST_SHORT_CIRCUIT,
     AST_CALL,
+    AST_INITIALIZER,
     AST_VAR_DEC,
     AST_BLOCK,
     AST_FUNC,
@@ -238,6 +239,48 @@ struct CallNode: ASTNode {
         printf("( ");
         callable->print();
         printf("(");
+        for(int i = 0; i < args.size(); i++) {
+            args[i]->print();
+
+            if(i < args.size() - 1) {
+                printf(", ");
+            }
+        }
+        printf(") )");
+    }
+};
+
+struct InitializerNode: ASTNode {
+    ASTNode* classNode;
+    vector<ASTNode*> args;
+
+    InitializerNode(Token newToken, Type* newReturnType, ASTNode* newClass, vector<ASTNode*> newArgs) {
+        nodeType = AST_INITIALIZER;
+        token = newToken;
+        returnType = newReturnType;
+        classNode = newClass;
+        args = newArgs;
+    }
+
+    ASTNode* duplicate() {
+        vector<ASTNode*> newArgs = {};
+
+        for(int i = 0; i < args.size(); i++) {
+            newArgs.push_back(args[i]->duplicate());
+        }
+
+        return new CallNode(
+            token,
+            returnType,
+            classNode->duplicate(),
+            newArgs
+        );
+    }
+
+    void print() {
+        printf("( ");
+        classNode->print();
+        printf(".new(");
         for(int i = 0; i < args.size(); i++) {
             args[i]->print();
 
