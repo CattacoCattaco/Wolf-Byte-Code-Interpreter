@@ -2172,7 +2172,7 @@ static Type* typeCheckClassOrStruct(ASTNode* expression, StringDeduplicator& str
         vector<VarType>& varTypes, uint8_t depth, vector<WolfCallable*>& funcSignatures, Type* funcType) {
     ClassOrStructNode* classOrStruct = (ClassOrStructNode*) expression;
 
-    ClassTypeDef* classTypeDef = new ClassTypeDef();
+    ClassTypeDef* classTypeDef = new ClassTypeDef(nullptr, {}, {}, {}, {});
     compilerObjects.push_back(classTypeDef);
     registerObject(classTypeDef);
 

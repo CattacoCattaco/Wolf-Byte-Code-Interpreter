@@ -127,6 +127,20 @@ NativeCallable::NativeCallable(Type* newReturnType, vector<Type*> newParamTypes,
     type = createOrGetVariation(&typeCallable, typeParams);
 }
 
+ClassTypeDef::ClassTypeDef(String* newName, vector<Type*> newVarTypes, vector<String*> newVarNames,
+        vector<Type*> newFunctionTypes, vector<WolfCallable*> newFunctionDefinitions) {
+    name = newName;
+    varTypes = newVarTypes;
+    varNames = newVarNames;
+    functionTypes = newFunctionTypes;
+    functionDefinitions = newFunctionDefinitions;
+}
+
+ClassInstance::ClassInstance(ClassTypeDef* newClassDef, vector<Value> newVarValues) {
+    classDef = newClassDef;
+    varValues = newVarValues;
+}
+
 uint32_t getStringLength(Value value) {
     String* string = (String*) value.object;
 

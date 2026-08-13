@@ -116,11 +116,16 @@ struct ClassTypeDef: Object {
     vector<String*> varNames;
     vector<Type*> functionTypes;
     vector<WolfCallable*> functionDefinitions;
+    
+    ClassTypeDef(String* newName, vector<Type*> newVarTypes, vector<String*> newVarNames,
+            vector<Type*> newFunctionTypes, vector<WolfCallable*> newFunctionDefinitions);
 };
 
 struct ClassInstance: Object {
     ClassTypeDef* classDef;
     vector<Value> varValues;
+
+    ClassInstance(ClassTypeDef* newClassDef, vector<Value> newVarValues);
 };
 
 struct Type {
