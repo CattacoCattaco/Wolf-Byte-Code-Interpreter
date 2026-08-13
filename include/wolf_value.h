@@ -119,7 +119,8 @@ struct ClassTypeDef: Object {
 };
 
 struct ClassInstance: Object {
-
+    ClassTypeDef* classDef;
+    vector<Value> varValues;
 };
 
 struct Type {
