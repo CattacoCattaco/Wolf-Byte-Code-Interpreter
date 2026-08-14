@@ -201,7 +201,6 @@ char* getString(Value value);
 char getChar(Value value);
 int64_t getInt(Value value);
 float getFloat(Value value);
-uint8_t* getBytes(Value value);
 
 void printBool(Value value);
 void printChar(Value value);

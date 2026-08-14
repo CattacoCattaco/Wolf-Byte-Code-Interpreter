@@ -139,13 +139,55 @@ Value convertType(uint8_t oldTypeTag, uint8_t newTypeTag, Value oldValue,
             }
         }
         case TAG_STRING: {
-            char* string = getString(oldValue);
-
             switch(newTypeTag) {
                 case TAG_BOOL: {
-                    Value newValue = newBoolValue(strcmp(string, "") != 0);
-                    delete[] string;
+                    Value newValue = newBoolValue(oldValue.object != nullptr);
                     return newValue;
+                }
+            }
+        }
+        case TAG_CALLABLE: {
+            Callable* callable = (Callable*) oldValue.object;
+
+            switch(newTypeTag) {
+                case TAG_STRING: {
+                    if(callable->name != nullptr) {
+                        char buffer[50];
+                        sprintf(buffer, "<Callable '%s'>", getString(Value(callable->name)));
+                        return createString(buffer, stringDeduplicator);
+                    }
+                    else {
+                        return createString("<Callable (Lambda)>", stringDeduplicator);
+                    }
+                }
+                case TAG_BOOL: {
+                    return Value(callable == nullptr ? 0LL : -1LL);
+                }
+            }
+        }
+        case TAG_CLASS_DEF: {
+            ClassTypeDef* classDef = (ClassTypeDef*) oldValue.object;
+
+            switch(newTypeTag) {
+                case TAG_STRING: {
+                    return createString("<User Defined Class Type>", stringDeduplicator);
+                }
+                case TAG_BOOL: {
+                    return Value(classDef == nullptr ? 0LL : -1LL);
+                }
+            }
+        }
+        case TAG_USER_DEFINED_CLASS: {
+            ClassInstance* classInstance = (ClassInstance*) oldValue.object;
+
+            switch(newTypeTag) {
+                case TAG_STRING: {
+                    char buffer[50];
+                    sprintf(buffer, "<Instance of class %s>", classInstance->type->name);
+                    return createString("<User Defined Class Type>", stringDeduplicator);
+                }
+                case TAG_BOOL: {
+                    return Value(classInstance == nullptr ? 0LL : -1LL);
                 }
             }
         }
@@ -325,7 +367,7 @@ bool canConvertExplicit(uint8_t oldTypeTag, uint8_t newTypeTag) {
             return true;
         }
         case TAG_NULLABLE: {
-            switch (newTypeTag) {
+            switch(newTypeTag) {
                 case TAG_BOOL:
                 case TAG_STRING: {
                     return true;
@@ -336,7 +378,7 @@ bool canConvertExplicit(uint8_t oldTypeTag, uint8_t newTypeTag) {
             }
         }
         case TAG_BOOL: {
-            switch (newTypeTag) {
+            switch(newTypeTag) {
                 case TAG_STRING:
                 case TAG_NUMBER:
                 case TAG_CHAR:
@@ -350,7 +392,7 @@ bool canConvertExplicit(uint8_t oldTypeTag, uint8_t newTypeTag) {
             }
         }
         case TAG_STRING: {
-            switch (newTypeTag) {
+            switch(newTypeTag) {
                 case TAG_BOOL: {
                     return true;
                 }
@@ -359,8 +401,41 @@ bool canConvertExplicit(uint8_t oldTypeTag, uint8_t newTypeTag) {
                 }
             }
         }
+        case TAG_CALLABLE: {
+            switch(newTypeTag) {
+                case TAG_BOOL:
+                case TAG_STRING: {
+                    return true;
+                }
+                default: {
+                    return false;
+                }
+            }
+        }
+        case TAG_CLASS_DEF: {
+            switch(newTypeTag) {
+                case TAG_BOOL:
+                case TAG_STRING: {
+                    return true;
+                }
+                default: {
+                    return false;
+                }
+            }
+        }
+        case TAG_USER_DEFINED_CLASS: {
+            switch(newTypeTag) {
+                case TAG_BOOL:
+                case TAG_STRING: {
+                    return true;
+                }
+                default: {
+                    return false;
+                }
+            }
+        }
         case TAG_NUMBER: {
-            switch (newTypeTag) {
+            switch(newTypeTag) {
                 case TAG_BOOL:
                 case TAG_STRING:
                 case TAG_CHAR:
@@ -374,7 +449,7 @@ bool canConvertExplicit(uint8_t oldTypeTag, uint8_t newTypeTag) {
             }
         }
         case TAG_CHAR: {
-            switch (newTypeTag) {
+            switch(newTypeTag) {
                 case TAG_BOOL:
                 case TAG_STRING:
                 case TAG_NUMBER:
@@ -388,7 +463,7 @@ bool canConvertExplicit(uint8_t oldTypeTag, uint8_t newTypeTag) {
             }
         }
         case TAG_INT: {
-            switch (newTypeTag) {
+            switch(newTypeTag) {
                 case TAG_BOOL:
                 case TAG_STRING:
                 case TAG_NUMBER:
@@ -402,7 +477,7 @@ bool canConvertExplicit(uint8_t oldTypeTag, uint8_t newTypeTag) {
             }
         }
         case TAG_FLOAT: {
-            switch (newTypeTag) {
+            switch(newTypeTag) {
                 case TAG_BOOL:
                 case TAG_STRING:
                 case TAG_NUMBER:

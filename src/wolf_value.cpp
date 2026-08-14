@@ -328,7 +328,13 @@ void printObject(Value value) {
         else printf("<Callable (Lambda)>");
     }
     else if(value.object->type == &typeAny || value.object->type == &typeNumber) {
-        printf("Tagged Value");
+        printf("<Tagged Value>");
+    }
+    else if(value.object->type == &typeClassTypeDef) {
+        printf("<User Defined Class Type>");
+    }
+    else if(value.object->type->isInstanceOf(&typeUserDefinedClass)) {
+        printf("<Instance of class %s>", value.object->type->name);
     }
 }
 
