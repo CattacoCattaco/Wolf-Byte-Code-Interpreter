@@ -2017,6 +2017,20 @@ struct VM {
 
                     break;
                 }
+		        case OP_CREATE_CLASS_INSTANCE: {
+                    Type* classType = (Type*) stack.back().i;
+
+                    ClassInstance* classInstance = new ClassInstance(classType, {});
+                    setSlot(0, classInstance, false, true);
+                    registerObject(classInstance);
+
+                    for(int i = 0; i < classType->classDef->varTypes.size(); i++) {
+                        Type* varType = classType->classDef->varTypes[i];
+                        classInstance->varValues.push_back(stack[stack.size() - 2]);
+                        setSlot(1, classInstance, !varType->inPlace, true);
+                        popSlot(true);
+                    }
+                }
                 case OP_DUPLICATE_LAMBDA: {
                     Value lambda = stack.back();
 
