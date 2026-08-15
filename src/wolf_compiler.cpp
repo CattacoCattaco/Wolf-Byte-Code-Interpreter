@@ -1240,13 +1240,13 @@ static Type* typeCheckIdentifier(ASTNode* expression, StringDeduplicator& string
     }
 
     if(type == &typeVoid) {
-        char* errorMessage;
+        char errorMessage[80];
         strcpy(errorMessage, "Identifier '");
         strcat(errorMessage, getString(identifierName));
         strcat(errorMessage, "' does not exist.");
         errorAt(&expression->token, errorMessage);
 
-        delete[] errorMessage;
+        free(errorMessage);
 
         return &typeError;
     }
@@ -1375,7 +1375,7 @@ static Type* typeCheckUnary(ASTNode* expression, StringDeduplicator& stringDedup
                 return insideType;
             }
             
-            char* errorMessage;
+            char errorMessage[100];
             strcpy(errorMessage, "Unexpected type: No definition of ");
             strcat(errorMessage, unary->token.asString());
             strcat(errorMessage, " for type ");
@@ -1451,7 +1451,7 @@ static Type* typeCheckBinary(ASTNode* expression, StringDeduplicator& stringDedu
                     return rightType;
                 }
                 
-                char* errorMessage;
+                char errorMessage[80];
                 strcpy(errorMessage, "Unexpected type: No definition of + for types string and ");
                 strcat(errorMessage, rightType->name);
                 strcat(errorMessage, ".");
@@ -1469,7 +1469,7 @@ static Type* typeCheckBinary(ASTNode* expression, StringDeduplicator& stringDedu
                     return leftType;
                 }
                 
-                char* errorMessage;
+                char errorMessage[80];
                 strcpy(errorMessage, "Unexpected type: No definition of + for types ");
                 strcat(errorMessage, leftType->name);
                 strcat(errorMessage, " and string.");
@@ -1528,7 +1528,7 @@ static Type* typeCheckBinary(ASTNode* expression, StringDeduplicator& stringDedu
                 return returnType;
             }
 
-            char* errorMessage;
+            char errorMessage[100];
             strcpy(errorMessage, "Unexpected type: No definition of ");
             strcat(errorMessage, binary->token.asString());
             strcat(errorMessage, " for types ");
@@ -1571,7 +1571,7 @@ static Type* typeCheckBinary(ASTNode* expression, StringDeduplicator& stringDedu
             }
 
             if(leftType == &typeFloat || rightType == &typeFloat) {
-                char* errorMessage;
+                char errorMessage[100];
                 strcpy(errorMessage, "Unexpected type: No definition of ");
                 strcat(errorMessage, binary->token.asString());
                 strcat(errorMessage, " for types ");
@@ -1607,7 +1607,7 @@ static Type* typeCheckBinary(ASTNode* expression, StringDeduplicator& stringDedu
                 return returnType;
             }
 
-            char* errorMessage;
+            char errorMessage[100];
             strcpy(errorMessage, "Unexpected type: No definition of ");
             strcat(errorMessage, binary->token.asString());
             strcat(errorMessage, " for types ");
@@ -1683,7 +1683,7 @@ static Type* typeCheckBinary(ASTNode* expression, StringDeduplicator& stringDedu
                 return &typeBool;
             }
 
-            char* errorMessage;
+            char errorMessage[100];
             strcpy(errorMessage, "Unexpected type: No definition of ");
             strcat(errorMessage, binary->token.asString());
             strcat(errorMessage, " for types ");
@@ -1700,7 +1700,7 @@ static Type* typeCheckBinary(ASTNode* expression, StringDeduplicator& stringDedu
         case TOKEN_GREATER:
         case TOKEN_GREATER_EQUAL: {
             if(!leftType->couldBeInstanceOf(&typeNumber) || !rightType->couldBeInstanceOf(&typeNumber)) {
-                char* errorMessage;
+                char errorMessage[80];
                 strcpy(errorMessage, "Unexpected type: No definition of ");
                 strcat(errorMessage, binary->token.asString());
                 strcat(errorMessage, " for types ");
@@ -1774,7 +1774,7 @@ static Type* typeCheckBinary(ASTNode* expression, StringDeduplicator& stringDedu
                 return &typeBool;
             }
 
-            char* errorMessage;
+            char errorMessage[80];
             strcpy(errorMessage, "Unexpected type: No definition of ");
             strcat(errorMessage, binary->token.asString());
             strcat(errorMessage, " for types ");
@@ -1808,7 +1808,7 @@ static Type* typeCheckBinary(ASTNode* expression, StringDeduplicator& stringDedu
         }
         case TOKEN_AS: {
             if(!canConvertExplicit(getTypeTag(leftType), getTypeTag(rightType))) {
-                char* errorMessage;
+                char errorMessage[60];
                 strcpy(errorMessage, "Cannot convert ");
                 strcat(errorMessage, leftType->name);
                 strcpy(errorMessage, " to ");
@@ -1816,7 +1816,7 @@ static Type* typeCheckBinary(ASTNode* expression, StringDeduplicator& stringDedu
                 strcpy(errorMessage, ".");
 
                 errorAt(&binary->token, errorMessage);
-                delete[] errorMessage;
+                free(errorMessage);
                 return &typeError;
             }
 
@@ -1842,7 +1842,7 @@ static Type* typeCheckBinary(ASTNode* expression, StringDeduplicator& stringDedu
                 return leftType;
             }
             else {
-                char* errorMessage;
+                char errorMessage[60];
                 strcpy(errorMessage, "Cannot implicitly convert value of type ");
                 strcat(errorMessage, rightType->name);
                 strcat(errorMessage, " to type ");
