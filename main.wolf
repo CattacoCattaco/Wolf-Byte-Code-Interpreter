@@ -254,5 +254,6 @@ print(x)
 class Person:
     string firstName
     string lastName
+end
 
 print(Person.new("John", "Doe"))

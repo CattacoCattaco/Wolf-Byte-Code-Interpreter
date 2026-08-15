@@ -434,6 +434,8 @@ static ASTNode* dot(ASTNode* left, StringDeduplicator& stringDeduplicator) {
         Token newToken = parser.current;
         advance();
 
+        consume(TOKEN_LEFT_PAREN, "Expected opening '(' before initializer arguments");
+
         vector<ASTNode*> args = {};
 
         while(parser.current.type != TOKEN_RIGHT_PAREN) {
@@ -944,6 +946,7 @@ static ASTNode* varOrFuncDeclaration(StringDeduplicator& stringDeduplicator, uin
             case TAG_STRING: {
                 literalToken.type = TOKEN_STRING;
                 literalToken.start = new char[1]{'\0'};
+                break;
             }
             case TAG_CHAR:
             case TAG_INT:
@@ -2041,7 +2044,7 @@ static Type* typeCheckVarDec(ASTNode* expression, StringDeduplicator& stringDedu
         return firstType;
     }
     else {
-        char* errorMessage;
+        char errorMessage[80];
         strcpy(errorMessage, "Cannot implicitly convert value of type ");
         strcat(errorMessage, thirdType->name);
         strcat(errorMessage, " to type ");
