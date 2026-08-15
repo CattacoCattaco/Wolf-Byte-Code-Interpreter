@@ -2030,6 +2030,8 @@ struct VM {
                         setSlot(1, classInstance, !varType->inPlace, true);
                         popSlot(true);
                     }
+
+                    break;
                 }
                 case OP_DUPLICATE_LAMBDA: {
                     Value lambda = stack.back();
