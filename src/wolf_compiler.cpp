@@ -452,6 +452,10 @@ static ASTNode* dot(ASTNode* left, StringDeduplicator& stringDeduplicator) {
         
         return initializerNode(newToken, leftUnary, args);
     }
+    else {
+        errorAtCurrent("Unsuported rn");
+        return nullptr;
+    }
 }
 
 static ASTNode* unaryPrefix(StringDeduplicator& stringDeduplicator) {
@@ -710,6 +714,7 @@ ParseRule rules[] = {
     [TOKEN_LAMBDA] = {lambda, nullptr, PREC_UNARY},
     [TOKEN_CLASS] = {},
     [TOKEN_STRUCT] = {},
+    [TOKEN_NEW] = {},
     [TOKEN_POP] = {},
     [TOKEN_VAR_DEC] = {},
     [TOKEN_VAR_GET] = {},
@@ -3031,7 +3036,7 @@ static void compileInitializer(ASTNode* expression, StringDeduplicator& stringDe
     InitializerNode* initializer = (InitializerNode*) expression;
 
     Type* classType = initializer->classNode->returnType;
-    ClassTypeDef* classDef = classType->classDef;
+    classDef = classType->classDef;
 
     for(int i = initializer->args.size() - 1; i >= 0; i--) {;
         compileStatement(initializer->args[i], stringDeduplicator, varTypes, depth, innerLoopStart,

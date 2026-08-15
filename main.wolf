@@ -250,3 +250,9 @@ Callable{int, int} getAddX(int x):
 print(getAddX(1)(1))
 
 print(x)
+
+class Person:
+    string firstName
+    string lastName
+
+print(Person.new("John", "Doe"))

@@ -191,6 +191,7 @@ void markObectReferences(Object* object) {
 					markObject(Value(wolfCallable->frozenVars[address]).object);
 				}
 			}
+			break;
 		}
 		case TAG_CLASS_DEF: {
 			ClassTypeDef* classDef = (ClassTypeDef*) object;
@@ -201,6 +202,7 @@ void markObectReferences(Object* object) {
 			for(int i = 0; i < classDef->functionDefinitions.size(); i++) {
 				markObject(classDef->functionDefinitions[i]);
 			}
+			break;
 		}
 		case TAG_USER_DEFINED_CLASS: {
 			ClassInstance* classInstance = (ClassInstance*) object;
@@ -210,6 +212,7 @@ void markObectReferences(Object* object) {
 					markObject(classInstance->varValues[i].object);
 				}
 			}
+			break;
 		}
 	}
 }
