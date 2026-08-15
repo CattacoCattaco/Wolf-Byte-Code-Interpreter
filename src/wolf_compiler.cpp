@@ -1051,6 +1051,10 @@ static ASTNode* classOrStruct(StringDeduplicator& stringDeduplicator, uint8_t de
     vector<ASTNode*> members = {};
 
     while(parser.current.type != TOKEN_END && parser.current.type != TOKEN_EOF) {
+        while(parser.current.type == TOKEN_NEW_LINE) {
+            advance();
+        }
+
         bool isConst = parser.current.type == TOKEN_CONST;
         if(isConst) advance();
 
@@ -1117,11 +1121,13 @@ static vector<ASTNode*> getStatements(StringDeduplicator& stringDeduplicator, ui
         }
         
         ASTNode* nextStatement = declaration(stringDeduplicator, depth);
-        if(nextStatement->token.type == TOKEN_VAR_DEC) {
-            globalVarDecs.push_back(nextStatement);
-        }
-        else {
-            statements.push_back(nextStatement);
+        if(nextStatement != nullptr) {
+            if(nextStatement->token.type == TOKEN_VAR_DEC) {
+                globalVarDecs.push_back(nextStatement);
+            }
+            else {
+                statements.push_back(nextStatement);
+            }
         }
 
         if(parser.panicMode) {
