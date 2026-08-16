@@ -67,7 +67,7 @@ ASTNode* callNode(Token parenToken, ASTNode* callable, vector<ASTNode*> args) {
 }
 
 ASTNode* initializerNode(Token newToken, ASTNode* classNode, vector<ASTNode*> args) {
-    return new CallNode(newToken, &typeVoid, classNode, args);
+    return new InitializerNode(newToken, &typeVoid, classNode, args);
 }
 
 ASTNode* varDecNode(Token opToken, ASTNode* varTypeNode, ASTNode* nameNode, ASTNode* initializerNode,
@@ -1942,6 +1942,8 @@ static Type* typeCheckCall(ASTNode* expression, StringDeduplicator& stringDedupl
 
 static Type* typeCheckInitializer(ASTNode* expression, StringDeduplicator& stringDeduplicator,
         vector<VarType>& varTypes, uint8_t depth, vector<WolfCallable*>& funcSignatures, Type* funcType) {
+    printf("Type checking initializer\n");
+
     InitializerNode* initializer = (InitializerNode*) expression;
 
     UnaryNode* classNodeUnary = (UnaryNode*) initializer->classNode;
@@ -1950,6 +1952,8 @@ static Type* typeCheckInitializer(ASTNode* expression, StringDeduplicator& strin
         errorAt(&classNodeUnary->inner->token, "Expected type before initializer ('.new()')");
         return &typeError;
     }
+
+    printf("Found class type\n");
 
     initializer->classNode = typeNode(classNodeUnary->inner->token, {});
     delete classNodeUnary->inner;
@@ -2388,6 +2392,7 @@ static Type* typeCheckClassOrStruct(ASTNode* expression, StringDeduplicator& str
 
 static Type* typeCheckStatement(ASTNode* expression, StringDeduplicator& stringDeduplicator,
         vector<VarType>& varTypes, uint8_t depth, vector<WolfCallable*>& funcSignatures, Type* funcType) {
+    expression->print();
     switch(expression->nodeType) {
         case AST_LITERAL: {
             expression->returnType = typeCheckLiteral(expression);
