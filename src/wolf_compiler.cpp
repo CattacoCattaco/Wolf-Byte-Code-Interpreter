@@ -1246,8 +1246,6 @@ static Type* typeCheckIdentifier(ASTNode* expression, StringDeduplicator& string
         strcat(errorMessage, "' does not exist.");
         errorAt(&expression->token, errorMessage);
 
-        free(errorMessage);
-
         return &typeError;
     }
 
@@ -1816,7 +1814,6 @@ static Type* typeCheckBinary(ASTNode* expression, StringDeduplicator& stringDedu
                 strcpy(errorMessage, ".");
 
                 errorAt(&binary->token, errorMessage);
-                free(errorMessage);
                 return &typeError;
             }
 
