@@ -1965,6 +1965,11 @@ static Type* typeCheckInitializer(ASTNode* expression, StringDeduplicator& strin
 
     initializer->classNode->returnType = classType;
 
+    if(classType->classDef == nullptr) {
+        errorAt(&initializer->classNode->token, "Expected class type before .new");
+        return &typeError;
+    }
+
     vector<Type*> argTypes = {};
 
     for(int i = 0; i < initializer->args.size(); i++) {
