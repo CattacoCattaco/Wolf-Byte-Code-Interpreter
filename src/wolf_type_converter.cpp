@@ -184,7 +184,7 @@ Value convertType(uint8_t oldTypeTag, uint8_t newTypeTag, Value oldValue,
                 case TAG_STRING: {
                     char buffer[50];
                     sprintf(buffer, "<Instance of class %s>", classInstance->type->name);
-                    return createString("<User Defined Class Type>", stringDeduplicator);
+                    return createString(buffer, stringDeduplicator);
                 }
                 case TAG_BOOL: {
                     return Value(classInstance == nullptr ? 0LL : -1LL);

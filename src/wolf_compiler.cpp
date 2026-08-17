@@ -1399,6 +1399,7 @@ static Type* typeCheckUnary(ASTNode* expression, StringDeduplicator& stringDedup
                 Token fakeAs = Token();
                 fakeAs.type = TOKEN_AS;
                 fakeAs.line = unary->inner->token.line;
+                printf("Type: %s\n", unary->inner->returnType->name);
                 unary->inner = binaryNode(fakeAs, unary->inner, 
                         typeNode(&typeString, fakeAs));
                 unary->inner->returnType = &typeString;
@@ -2925,6 +2926,7 @@ static void compileBinary(ASTNode* expression, StringDeduplicator& stringDedupli
             }
             else {
                 emitByte(OP_CONVERT_STATIC, line);
+                printf("Left type: %s (%d)", leftType->name, getTypeTag(leftType));
                 emitByte(getTypeTag(leftType), line);
                 emitByte(getTypeTag(returnType), line);
                 return;
