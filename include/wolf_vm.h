@@ -2020,16 +2020,23 @@ struct VM {
 		        case OP_CREATE_CLASS_INSTANCE: {
                     Type* classType = (Type*) stack.back().i;
 
+                    printf("Class type %s\n", classType->name);
+
                     ClassInstance* classInstance = new ClassInstance(classType, {});
+                    printf("Created class instance\n");
                     setSlot(0, classInstance, false, true);
                     registerObject(classInstance);
+                    printf("Registered class instance\n");
 
                     for(int i = 0; i < classType->classDef->varTypes.size(); i++) {
+                        printf("Accessing var at %d\n", i);
                         Type* varType = classType->classDef->varTypes[i];
                         classInstance->varValues.push_back(stack[stack.size() - 2]);
                         setSlot(1, classInstance, !varType->inPlace, true);
                         popSlot(true);
                     }
+
+                    printf("Got members\n");
 
                     break;
                 }

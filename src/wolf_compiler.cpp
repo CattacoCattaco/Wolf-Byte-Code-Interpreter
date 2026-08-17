@@ -1953,7 +1953,7 @@ static Type* typeCheckInitializer(ASTNode* expression, StringDeduplicator& strin
         return &typeError;
     }
 
-    printf("Found class type\n");
+    printf("Found class type: %s\n", typeCheckType(typeNode(classNodeUnary->inner->token, {}))->name);
 
     initializer->classNode = typeNode(classNodeUnary->inner->token, {});
     delete classNodeUnary->inner;
@@ -1961,6 +1961,8 @@ static Type* typeCheckInitializer(ASTNode* expression, StringDeduplicator& strin
 
     Type* classType = typeCheckType(initializer->classNode);
     ClassTypeDef* classDef = classType->classDef;
+
+    initializer->classNode->returnType = classType;
 
     vector<Type*> argTypes = {};
 
@@ -3048,6 +3050,8 @@ static void compileInitializer(ASTNode* expression, StringDeduplicator& stringDe
 
     Type* classType = initializer->classNode->returnType;
     classDef = classType->classDef;
+
+    printf("Class type: %s\n", classType->name);
 
     for(int i = initializer->args.size() - 1; i >= 0; i--) {;
         compileStatement(initializer->args[i], stringDeduplicator, varTypes, depth, innerLoopStart,
