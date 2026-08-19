@@ -21,6 +21,7 @@ typedef enum {
     AST_RETURN,
     AST_UNARY,
     AST_BINARY,
+    AST_ACCESS,
     AST_SHORT_CIRCUIT,
     AST_CALL,
     AST_INITIALIZER,
@@ -171,6 +172,36 @@ struct BinaryNode: ASTNode {
         printf(" ");
         printf(token.asString());
         printf(" ");
+        right->print();
+        printf(")");
+    }
+};
+
+struct AccessNode: ASTNode {
+    ASTNode* left;
+    ASTNode* right;
+
+    AccessNode(Token newToken, Type* newReturnType, ASTNode* newLeft, ASTNode* newRight) {
+        nodeType = AST_ACCESS;
+        token = newToken;
+        returnType = newReturnType;
+        left = newLeft;
+        right = newRight;
+    }
+
+    ASTNode* duplicate() {
+        return new AccessNode(
+            token,
+            returnType,
+            left->duplicate(),
+            right->duplicate()
+        );
+    }
+
+    void print() {
+        printf("(");
+        left->print();
+        printf(".");
         right->print();
         printf(")");
     }

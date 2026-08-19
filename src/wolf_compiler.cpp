@@ -58,6 +58,10 @@ ASTNode* binaryNode(Token opToken, ASTNode* left, ASTNode* right) {
     return new BinaryNode(opToken, &typeVoid, left, right);
 }
 
+ASTNode* accessNode(Token dotToken, ASTNode* left, ASTNode* right) {
+    return new AccessNode(dotToken, &typeVoid, left, right);
+}
+
 ASTNode* shortCircuitNode(Token opToken, ASTNode* left, ASTNode* right) {
     return new ShortCircuitNode(opToken, &typeVoid, left, right);
 }
@@ -454,8 +458,19 @@ static ASTNode* dot(ASTNode* left, StringDeduplicator& stringDeduplicator) {
         
         return initializerNode(newToken, leftUnary, args);
     }
+    else if(parser.current.type == TOKEN_IDENTIFIER) {
+        Token identifierToken = parser.current;
+        advance();
+
+        Token getToken = Token();
+        getToken.type = TOKEN_VAR_GET;
+        getToken.line = parser.previous.line;
+        getToken.length = 0;
+
+        return unaryNode(getToken, accessNode(dotToken, leftUnary, identifierNode(identifierToken)));
+    }
     else {
-        errorAtCurrent("Unsuported rn");
+        errorAtCurrent("Expected identifier or new after dot");
         return nullptr;
     }
 }
@@ -1341,7 +1356,7 @@ static Type* typeCheckReturn(ASTNode* expression, StringDeduplicator& stringDedu
 static Type* typeCheckUnary(ASTNode* expression, StringDeduplicator& stringDeduplicator,
         vector<VarType>& varTypes, uint8_t depth, vector<WolfCallable*>& funcSignatures, Type* funcType) {
     UnaryNode* unary = (UnaryNode*) expression;
-
+    
     Type* insideType = typeCheckStatement(unary->inner, stringDeduplicator, varTypes, depth,
             funcSignatures, funcType);
     if (insideType == &typeError) return insideType;
@@ -1855,6 +1870,36 @@ static Type* typeCheckBinary(ASTNode* expression, StringDeduplicator& stringDedu
 
     errorAt(&binary->token, "Unexpected binary expression. (Compiler malfunction!)");
     return &typeError;
+}
+
+static Type* typeCheckAccess(ASTNode* expression, StringDeduplicator& stringDeduplicator,
+        vector<VarType>& varTypes, uint8_t depth, vector<WolfCallable*>& funcSignatures, Type* funcType) {
+    AccessNode* access = (AccessNode*) expression;
+    Type* leftType = typeCheckStatement(expression, stringDeduplicator, varTypes, depth, funcSignatures,
+            funcType);
+    
+    Value identifierString = createString(access->right->token.asString(), stringDeduplicator);
+
+    Type* varType = nullptr;
+    for(int i = 0; i < leftType->classDef->varNames.size(); i++) {
+        if(leftType->classDef->varNames[i] == identifierString.object) {
+            varType = leftType->classDef->varTypes[i];
+        }
+    }
+
+    if(varType == nullptr) {
+        for(int i = 0; i < leftType->classDef->functionDefinitions.size(); i++) {
+            if(leftType->classDef->functionDefinitions[i]->name == identifierString.object) {
+                varType = leftType->classDef->functionTypes[i];
+            }
+        }
+
+        if(varType == nullptr) {
+            errorAt(&access->right->token, "Could not find member with name");
+        }
+    }
+
+    return varType;
 }
 
 static Type* typeCheckShortCircuit(ASTNode* expression, StringDeduplicator& stringDeduplicator,
@@ -2657,19 +2702,22 @@ static void compileUnary(ASTNode* expression, StringDeduplicator& stringDeduplic
         ClassTypeDef* classDef) {
     UnaryNode* unary = (UnaryNode*) expression;
 
+    ASTNodeType insideNodeType = unary->inner->nodeType;
     Type* inputType = unary->inner->returnType;
-
+    
+    bool earlyExit = false;
     if(unary->token.type == TOKEN_VAR_GET) {
-        if(matchesFuncSignature(unary->inner->token, funcSignatures, stringDeduplicator)) {
-            compileStatement(unary->inner, stringDeduplicator, varTypes, depth, innerLoopStart,
-                    innerLoopDepth, breakAddresses, funcSignatures, inFunc, classDef);
-            
-            return;
+        if(unary->inner->returnType->isInstanceOf(&typeCallable)) {
+            earlyExit = true;
         }
     }
 
     compileStatement(unary->inner, stringDeduplicator, varTypes, depth, innerLoopStart, innerLoopDepth,
             breakAddresses, funcSignatures, inFunc, classDef);
+    
+    if(earlyExit) {
+        return;
+    }
 
     switch(unary->token.type) {
         case TOKEN_MINUS: {
@@ -2708,7 +2756,10 @@ static void compileUnary(ASTNode* expression, StringDeduplicator& stringDeduplic
                 inputType = inputType->typeParams[0];
             }
             
-            if(inputType->inPlace) {
+            if(insideNodeType == AST_ACCESS) {
+                emitByte(OP_GET_MEMBER, unary->token.line);
+            }
+            else if(inputType->inPlace) {
                 emitByte(OP_GET_IN_PLACE, unary->token.line);
             }
             else {
@@ -2728,6 +2779,7 @@ static void compileBinary(ASTNode* expression, StringDeduplicator& stringDedupli
 
     Type* returnType = binary->returnType;
     Type* leftType = binary->left->returnType;
+    ASTNodeType leftNodeType = binary->left->nodeType;
     int line = binary->token.line;
     
     compileStatement(binary->left, stringDeduplicator, varTypes, depth, innerLoopStart, innerLoopDepth,
@@ -2939,8 +2991,44 @@ static void compileBinary(ASTNode* expression, StringDeduplicator& stringDedupli
             return;
         }
         case TOKEN_EQUAL: {
-            emitByte(OP_SET, line);
+            if(leftNodeType == AST_ACCESS) {
+                emitByte(OP_SET_MEMBER, line);
+            }
+            else {
+                emitByte(OP_SET, line);
+            }
             return;
+        }
+    }
+}
+
+static void compileAccess(ASTNode* expression, StringDeduplicator& stringDeduplicator,
+        vector<VarType>& varTypes, uint8_t depth, uint32_t innerLoopStart, uint8_t innerLoopDepth,
+        vector<uint32_t>& breakAddresses, vector<WolfCallable*>& funcSignatures, bool inFunc,
+        ClassTypeDef* classDef) {
+    AccessNode* access = (AccessNode*) expression;
+    Type* classType = access->left->returnType;
+    
+    Value identifierString = createString(access->right->token.asString(), stringDeduplicator);
+    
+    compileStatement(access->left, stringDeduplicator, varTypes, depth, innerLoopStart, innerLoopDepth,
+            breakAddresses, funcSignatures, inFunc, classDef);
+    delete access->right;
+    
+    bool foundMatch = false;
+    for(int64_t i = 0; i < classType->classDef->varNames.size(); i++) {
+        if(classType->classDef->varNames[i] == identifierString.object) {
+            emitConstant(Value(i), access->token.line, false);
+            foundMatch = true;
+        }
+    }
+
+    if(!foundMatch) {
+        for(int64_t i = 0; i < classType->classDef->functionDefinitions.size(); i++) {
+            if(classType->classDef->functionDefinitions[i]->name == identifierString.object) {
+                emitConstant(classType->classDef->functionDefinitions[i], access->token.line, true);
+                foundMatch = true;
+            }
         }
     }
 }
