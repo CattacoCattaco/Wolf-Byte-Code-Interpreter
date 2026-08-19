@@ -256,4 +256,6 @@ class Person:
     string lastName
 end
 
-print(Person.new("John", "Doe"))
+Person johnDoe = Person.new("John", "Doe")
+print(johnDoe)
+print(johnDoe.firstName)

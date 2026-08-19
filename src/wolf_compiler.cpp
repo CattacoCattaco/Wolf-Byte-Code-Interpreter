@@ -2344,24 +2344,10 @@ static Type* typeCheckClassOrStruct(ASTNode* expression, StringDeduplicator& str
         vector<VarType>& varTypes, uint8_t depth, vector<WolfCallable*>& funcSignatures, Type* funcType) {
     ClassOrStructNode* classOrStruct = (ClassOrStructNode*) expression;
 
-    ClassTypeDef* classTypeDef = new ClassTypeDef(nullptr, {}, {}, {}, {});
-    compilerObjects.push_back(classTypeDef);
-    registerObject(classTypeDef);
+    Type* type = classOrStruct->returnType;
+    ClassTypeDef* classTypeDef = type->classDef;
 
     depth++;
-
-    char* name = classOrStruct->nameNode->token.asString();
-
-    Type* type = new Type();
-    type->name = name;
-    type->inPlace = false;
-    type->inherits = &typeUserDefinedClass;
-    type->classDef = classTypeDef;
-
-    parser.typeStringMatcher.addString(name, type);
-
-    userDefinedClassTypes.push_back(type);
-    compilerObjects.pop_back();
 
     for(int i = 0; i < classOrStruct->members.size(); i++) {
         ASTNode* member = classOrStruct->members[i];
@@ -2446,6 +2432,8 @@ static Type* typeCheckClassOrStruct(ASTNode* expression, StringDeduplicator& str
 static Type* typeCheckStatement(ASTNode* expression, StringDeduplicator& stringDeduplicator,
         vector<VarType>& varTypes, uint8_t depth, vector<WolfCallable*>& funcSignatures, Type* funcType) {
     expression->print();
+    printf("\n");
+    
     switch(expression->nodeType) {
         case AST_LITERAL: {
             expression->returnType = typeCheckLiteral(expression);
@@ -3757,6 +3745,12 @@ static void compileStatement(ASTNode* expression, StringDeduplicator& stringDedu
             delete (BinaryNode*) expression;
             return;
         }
+        case AST_ACCESS: {
+            compileAccess(expression, stringDeduplicator, varTypes, depth, innerLoopStart,
+                    innerLoopDepth, breakAddresses, funcSignatures, inFunc, classDef);
+            delete (AccessNode*) expression;
+            return;
+        }
         case AST_SHORT_CIRCUIT: {
             compileShortCircuit(expression, stringDeduplicator, varTypes, depth, innerLoopStart,
                     innerLoopDepth, breakAddresses, funcSignatures, inFunc, classDef);
@@ -3842,6 +3836,33 @@ bool compile(const char* source, Chunk* chunk, StringDeduplicator& stringDedupli
     vector<WolfCallable*> funcSignatures = {};
 
     vector<VarType> varTypes = {};
+
+    for(int i = 0; i < statementsList.size(); i++) {
+        if(statementsList[i]->nodeType == AST_CLASS_OR_STRUCT) {
+            ClassOrStructNode* classOrStruct = (ClassOrStructNode*) statementsList[i];
+
+            ClassTypeDef* classTypeDef = new ClassTypeDef(nullptr, {}, {}, {}, {});
+            compilerObjects.push_back(classTypeDef);
+            registerObject(classTypeDef);
+
+            char* name = classOrStruct->nameNode->token.asString();
+
+            Type* type = new Type();
+            type->name = name;
+            type->inPlace = false;
+            type->inherits = &typeUserDefinedClass;
+            type->classDef = classTypeDef;
+
+            printf("Name: %s\n", name);
+            parser.typeStringMatcher.addString(name, type);
+            printf("Retrieved type: %s\n", parser.typeStringMatcher.checkResult(name, &typeError));
+
+            userDefinedClassTypes.push_back(type);
+            compilerObjects.pop_back();
+
+            classOrStruct->returnType = type;
+        }
+    }
 
     for(int i = 0; i < statementsList.size(); i++) {
         if(statementsList[i]->nodeType == AST_FUNC) {

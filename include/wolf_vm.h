@@ -1945,6 +1945,20 @@ struct VM {
 
                     break;
                 }
+                case OP_GET_MEMBER: {
+                    int stackStartSize = stack.size();
+
+                    Value varPos = stack.back();
+                    popSlot(false);
+                    ClassInstance* instance = (ClassInstance*) stack.back().object;
+
+                    Value newValue = instance->varValues[varPos.i];
+                    bool isObject = !instance->classDef->varTypes[varPos.i]->inPlace;
+
+                    setSlot(0, newValue, false, true);
+
+                    break;
+                }
                 case OP_CALL: {
                     Callable* callable = (Callable*) stack[stackStartSize - 1].object;
                     // if(callable->name != nullptr) {
