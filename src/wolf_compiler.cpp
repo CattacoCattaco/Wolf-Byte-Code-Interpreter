@@ -2354,52 +2354,37 @@ static Type* typeCheckClassOrStruct(ASTNode* expression, StringDeduplicator& str
 
         if(member->nodeType == AST_VAR_DEC) {
             VarDecNode* varDec = (VarDecNode*) member;
-            Value nameValue = createString(varDec->nameNode->token.asString(), stringDeduplicator);
-            classTypeDef->varNames.push_back((String*) nameValue.object);
-            Type* returnType = typeCheckType(varDec->typeNode);
-            classTypeDef->varTypes.push_back(returnType);
 
-            VarType varType = {
+            Value nameValue = getString(varDec->nameNode->token.asString(), stringDeduplicator);
+
+            Type* varType = nullptr;
+            for(int i = 0; i < classTypeDef->varNames.size(); i++) {
+                if(nameValue.object == classTypeDef->varNames[i]) {
+                    varType = classTypeDef->varTypes[i];
+                    break;
+                }
+            }
+
+            VarType varTypeData = {
                 nameValue,
-                returnType,
+                varType,
                 depth
             };
 
-            varTypes.push_back(varType);
+            varTypes.push_back(varTypeData);
         }
         else {
             FuncNode* func = (FuncNode*) member;
 
-            vector<Type*> typeParams = {};
-
-            typeParams.push_back(typeCheckType(func->returnTypeNode));
-            for(int i = 0; i < func->paramTypeNodes.size(); i++) {
-                typeParams.push_back(typeCheckType(func->paramTypeNodes[i]));
-            }
-
-            classTypeDef->functionTypes.push_back(createOrGetVariation(&typeCallable, typeParams));
-
             Value funcName = getString(func->nameNode->token.asString(), stringDeduplicator);
 
-            vector<Type*> paramTypes = {};
+           WolfCallable* funcSignature = nullptr;
 
-            for(int i = 0; i < func->paramTypeNodes.size(); i++) {
-                paramTypes.push_back(typeCheckType(func->paramTypeNodes[i]));
+            for(int i = 0; i < funcSignatures.size(); i++) {
+                if(classTypeDef->functionDefinitions[i]->name == funcName.object) {
+                    funcSignature = classTypeDef->functionDefinitions[i];
+                }
             }
-
-            WolfCallable* funcSignature = new WolfCallable(
-                func->returnTypeNode->returnType,
-                paramTypes,
-                (String*) funcName.object,
-                new Chunk(),
-                {},
-                {}
-            );
-
-            classTypeDef->functionDefinitions.push_back(funcSignature);
-
-            // TODO: THIS SHOULD BE MARKED
-            registerObject(funcSignature);
 
             funcSignatures.push_back(funcSignature);
         }
@@ -2433,7 +2418,9 @@ static Type* typeCheckStatement(ASTNode* expression, StringDeduplicator& stringD
         vector<VarType>& varTypes, uint8_t depth, vector<WolfCallable*>& funcSignatures, Type* funcType) {
     expression->print();
     printf("\n");
-    
+
+    printf("Expression type: %d\n", expression->nodeType);
+
     switch(expression->nodeType) {
         case AST_LITERAL: {
             expression->returnType = typeCheckLiteral(expression);
@@ -3839,6 +3826,8 @@ bool compile(const char* source, Chunk* chunk, StringDeduplicator& stringDedupli
 
     for(int i = 0; i < statementsList.size(); i++) {
         if(statementsList[i]->nodeType == AST_CLASS_OR_STRUCT) {
+            printf("i: %d\n", i);
+
             ClassOrStructNode* classOrStruct = (ClassOrStructNode*) statementsList[i];
 
             ClassTypeDef* classTypeDef = new ClassTypeDef(nullptr, {}, {}, {}, {});
@@ -3861,6 +3850,54 @@ bool compile(const char* source, Chunk* chunk, StringDeduplicator& stringDedupli
             compilerObjects.pop_back();
 
             classOrStruct->returnType = type;
+
+            for(int i = 0; i < classOrStruct->members.size(); i++) {
+                ASTNode* member = classOrStruct->members[i];
+
+                if(member->nodeType == AST_VAR_DEC) {
+                    VarDecNode* varDec = (VarDecNode*) member;
+
+                    Value nameValue = createString(varDec->nameNode->token.asString(), stringDeduplicator);
+                    classTypeDef->varNames.push_back((String*) nameValue.object);
+
+                    Type* returnType = typeCheckType(varDec->typeNode);
+                    classTypeDef->varTypes.push_back(returnType);
+                }
+                else {
+                    FuncNode* func = (FuncNode*) member;
+
+                    vector<Type*> typeParams = {};
+
+                    typeParams.push_back(typeCheckType(func->returnTypeNode));
+                    for(int i = 0; i < func->paramTypeNodes.size(); i++) {
+                        typeParams.push_back(typeCheckType(func->paramTypeNodes[i]));
+                    }
+
+                    classTypeDef->functionTypes.push_back(createOrGetVariation(&typeCallable, typeParams));
+
+                    Value funcName = getString(func->nameNode->token.asString(), stringDeduplicator);
+
+                    vector<Type*> paramTypes = {};
+
+                    for(int i = 0; i < func->paramTypeNodes.size(); i++) {
+                        paramTypes.push_back(typeCheckType(func->paramTypeNodes[i]));
+                    }
+
+                    WolfCallable* funcSignature = new WolfCallable(
+                        func->returnTypeNode->returnType,
+                        paramTypes,
+                        (String*) funcName.object,
+                        new Chunk(),
+                        {},
+                        {}
+                    );
+
+                    classTypeDef->functionDefinitions.push_back(funcSignature);
+
+                    // TODO: THIS SHOULD BE MARKED
+                    registerObject(funcSignature);
+                }
+            }
         }
     }
 
@@ -3913,6 +3950,9 @@ bool compile(const char* source, Chunk* chunk, StringDeduplicator& stringDedupli
         printf("AST: \n");
     #endif
     for(int i = 0; i < statementsList.size(); i++) {
+        printf("i: %d\n", i);
+        printf("Expression type: %d\n", statementsList[i]->nodeType);
+
         if(!parser.hadError) {
             typeCheckStatement(statementsList[i], stringDeduplicator, varTypes, 0, funcSignatures,
                     &typeError);
