@@ -1875,8 +1875,8 @@ static Type* typeCheckBinary(ASTNode* expression, StringDeduplicator& stringDedu
 static Type* typeCheckAccess(ASTNode* expression, StringDeduplicator& stringDeduplicator,
         vector<VarType>& varTypes, uint8_t depth, vector<WolfCallable*>& funcSignatures, Type* funcType) {
     AccessNode* access = (AccessNode*) expression;
-    Type* leftType = typeCheckStatement(expression, stringDeduplicator, varTypes, depth, funcSignatures,
-            funcType);
+    Type* leftType = typeCheckStatement(access->left, stringDeduplicator, varTypes, depth,
+            funcSignatures, funcType);
     
     Value identifierString = createString(access->right->token.asString(), stringDeduplicator);
 
@@ -2451,6 +2451,11 @@ static Type* typeCheckStatement(ASTNode* expression, StringDeduplicator& stringD
         }
         case AST_BINARY: {
             expression->returnType = typeCheckBinary(expression, stringDeduplicator,
+                    varTypes, depth, funcSignatures, funcType);
+            return expression->returnType;
+        }
+        case AST_ACCESS: {
+            expression->returnType = typeCheckAccess(expression, stringDeduplicator,
                     varTypes, depth, funcSignatures, funcType);
             return expression->returnType;
         }
