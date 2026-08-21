@@ -3018,7 +3018,7 @@ static void compileAccess(ASTNode* expression, StringDeduplicator& stringDedupli
 
     if(!foundMatch) {
         delete access->left;
-        
+
         for(int64_t i = 0; i < classType->classDef->functionDefinitions.size(); i++) {
             if(classType->classDef->functionDefinitions[i]->name == identifierString.object) {
                 emitConstant(classType->classDef->functionDefinitions[i], access->token.line, true);
@@ -3159,35 +3159,30 @@ static void compileVarDec(ASTNode* expression, StringDeduplicator& stringDedupli
         ClassTypeDef* classDef) {
     VarDecNode* varDec = (VarDecNode*) expression;
 
-    switch(varDec->token.type) {
-        case TOKEN_VAR_DEC: {
-            Value nameString = getString(varDec->nameNode->token.asString(), stringDeduplicator);
+    Value nameString = getString(varDec->nameNode->token.asString(), stringDeduplicator);
 
-            if(depth > 0) {
-                char* originalName = varDec->nameNode->token.asString();
+    if(depth > 0) {
+        char* originalName = varDec->nameNode->token.asString();
 
-                VarType varTypeEntry = {
-                    .nameString = nameString,
-                    .type = varDec->typeNode->returnType,
-                    .depth = depth,
-                };
+        VarType varTypeEntry = {
+            .nameString = nameString,
+            .type = varDec->typeNode->returnType,
+            .depth = depth,
+        };
 
-                varTypes.push_back(varTypeEntry);
-            }
-
-            int64_t typeAndDepth = static_cast<int64_t>(depth) << 8;
-            typeAndDepth |= static_cast<int64_t>(getTypeTag(varDec->typeNode->returnType));
-
-            emitConstant(Value(typeAndDepth), varDec->token.line, false);
-            emitConstant(nameString, varDec->token.line, true);
-            compileStatement(varDec->initializerNode, stringDeduplicator, varTypes, depth,
-                    innerLoopStart, innerLoopDepth, breakAddresses, funcSignatures, inFunc, classDef);
-
-            delete varDec->nameNode;
-            delete (TypeNode*) varDec->typeNode;
-            break;
-        }
+        varTypes.push_back(varTypeEntry);
     }
+
+    int64_t typeAndDepth = static_cast<int64_t>(depth) << 8;
+    typeAndDepth |= static_cast<int64_t>(getTypeTag(varDec->typeNode->returnType));
+
+    emitConstant(Value(typeAndDepth), varDec->token.line, false);
+    emitConstant(nameString, varDec->token.line, true);
+    compileStatement(varDec->initializerNode, stringDeduplicator, varTypes, depth,
+            innerLoopStart, innerLoopDepth, breakAddresses, funcSignatures, inFunc, classDef);
+
+    delete varDec->nameNode;
+    delete (TypeNode*) varDec->typeNode;
 }
 
 static void compileBlock(ASTNode* expression, StringDeduplicator& stringDeduplicator,
