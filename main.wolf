@@ -254,8 +254,13 @@ print(x)
 class Person:
     string firstName
     string lastName
+
+    void printHi():
+        print("Hi")
+        return
 end
 
 Person johnDoe = Person.new("John", "Doe")
 print(johnDoe)
 print(johnDoe.firstName)
+johnDoe.printHi()

@@ -40,7 +40,7 @@ static int gotoNoCondInstruction(const char* name, Chunk* chunk, int offset) {
 
 static int endBlockInstruction(const char* name, Chunk* chunk, int offset) {
 	uint8_t depth = chunk->code[offset + 1];
-	printf("%-20s %4d\n", name);
+	printf("%-20s %4d\n", name, depth);
 	return offset + 2;
 }
 

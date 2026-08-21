@@ -221,6 +221,7 @@ static void consume(TokenType type, const char* errorMessage) {
 static void emitReturn() {
     currentChunk->writeByte(OP_RETURN, parser.previous.line);
     currentChunk->writeByte(0, parser.previous.line);
+    printf("Last instruction: %u", currentChunk->code.back());
 }
 
 static void emitByte(uint8_t byte, int line) {
@@ -869,7 +870,8 @@ static ASTNode* block(StringDeduplicator& stringDeduplicator, uint8_t depth) {
     }
 }
 
-static ASTNode* varOrFuncDeclaration(StringDeduplicator& stringDeduplicator, uint8_t depth, bool isConst) {
+static ASTNode* varOrFuncDeclaration(StringDeduplicator& stringDeduplicator, uint8_t depth, bool isConst,
+        bool inClassBody) {
     Token decToken = Token();
     decToken.type = TOKEN_VAR_DEC;
     decToken.length = 0;
@@ -894,7 +896,7 @@ static ASTNode* varOrFuncDeclaration(StringDeduplicator& stringDeduplicator, uin
             errorAtCurrent("Cannot use const keyword when defining a function");
         }
 
-        if(depth > 0) {
+        if(depth > 0 && !inClassBody) {
             errorAtCurrent("Cannot define function within block");
         }
 
@@ -1087,7 +1089,7 @@ static ASTNode* classOrStruct(StringDeduplicator& stringDeduplicator, uint8_t de
             return nullptr;
         }
 
-        members.push_back(varOrFuncDeclaration(stringDeduplicator, depth, isConst));
+        members.push_back(varOrFuncDeclaration(stringDeduplicator, depth, isConst, true));
         consume(TOKEN_NEW_LINE, "Expected new line after statement");
     }
 
@@ -1102,7 +1104,7 @@ static ASTNode* classOrStruct(StringDeduplicator& stringDeduplicator, uint8_t de
 static ASTNode* declaration(StringDeduplicator& stringDeduplicator, uint8_t depth) {
     if(parser.current.type == TOKEN_IDENTIFIER) {
         if(parser.future.type == TOKEN_IDENTIFIER || parser.future.type == TOKEN_LEFT_BRACE) {
-            return varOrFuncDeclaration(stringDeduplicator, depth, false);
+            return varOrFuncDeclaration(stringDeduplicator, depth, false, false);
         }
         else {
             return statement(stringDeduplicator);
@@ -1110,7 +1112,7 @@ static ASTNode* declaration(StringDeduplicator& stringDeduplicator, uint8_t dept
     }
     else if(parser.current.type == TOKEN_CONST) {
         advance();
-        return varOrFuncDeclaration(stringDeduplicator, depth, true);
+        return varOrFuncDeclaration(stringDeduplicator, depth, true, false);
     }
     else if(parser.current.type == TOKEN_IF) {
         return ifStatement(stringDeduplicator, depth);
@@ -2374,6 +2376,8 @@ static Type* typeCheckClassOrStruct(ASTNode* expression, StringDeduplicator& str
             varTypes.push_back(varTypeData);
         }
         else {
+            printf("Dealing with func member\n");
+
             FuncNode* func = (FuncNode*) member;
 
             Value funcName = getString(func->nameNode->token.asString(), stringDeduplicator);
@@ -2382,7 +2386,9 @@ static Type* typeCheckClassOrStruct(ASTNode* expression, StringDeduplicator& str
 
             for(int i = 0; i < funcSignatures.size(); i++) {
                 if(classTypeDef->functionDefinitions[i]->name == funcName.object) {
+                    printf("Found func signature\n");
                     funcSignature = classTypeDef->functionDefinitions[i];
+                    break;
                 }
             }
 
@@ -2998,19 +3004,21 @@ static void compileAccess(ASTNode* expression, StringDeduplicator& stringDedupli
     
     Value identifierString = createString(access->right->token.asString(), stringDeduplicator);
     
-    compileStatement(access->left, stringDeduplicator, varTypes, depth, innerLoopStart, innerLoopDepth,
-            breakAddresses, funcSignatures, inFunc, classDef);
     delete access->right;
     
     bool foundMatch = false;
     for(int64_t i = 0; i < classType->classDef->varNames.size(); i++) {
         if(classType->classDef->varNames[i] == identifierString.object) {
+            compileStatement(access->left, stringDeduplicator, varTypes, depth, innerLoopStart,
+                    innerLoopDepth, breakAddresses, funcSignatures, inFunc, classDef);
             emitConstant(Value(i), access->token.line, false);
             foundMatch = true;
         }
     }
 
     if(!foundMatch) {
+        delete access->left;
+        
         for(int64_t i = 0; i < classType->classDef->functionDefinitions.size(); i++) {
             if(classType->classDef->functionDefinitions[i]->name == identifierString.object) {
                 emitConstant(classType->classDef->functionDefinitions[i], access->token.line, true);
@@ -3703,8 +3711,8 @@ static void compileClassOrStruct(ASTNode* expression, StringDeduplicator& string
     depth++;
 
     for(int i = 0; i < classOrStruct->members.size(); i++) {
-        compileStatement(classOrStruct->members[i], stringDeduplicator, varTypes, depth, innerLoopStart, innerLoopDepth, breakAddresses,
-                funcSignatures, inFunc, classDef);
+        compileStatement(classOrStruct->members[i], stringDeduplicator, varTypes, depth, innerLoopStart,
+                innerLoopDepth, breakAddresses, funcSignatures, inFunc, classDef);
     }
 }
 
@@ -3964,6 +3972,9 @@ bool compile(const char* source, Chunk* chunk, StringDeduplicator& stringDedupli
     for(int i = 0; i < statementsList.size(); i++) {
         printf("i: %d\n", i);
         printf("Expression type: %d\n", statementsList[i]->nodeType);
+        if(parser.hadError) {
+            printf("Had error\n");
+        }
 
         if(!parser.hadError) {
             typeCheckStatement(statementsList[i], stringDeduplicator, varTypes, 0, funcSignatures,
@@ -3986,16 +3997,6 @@ bool compile(const char* source, Chunk* chunk, StringDeduplicator& stringDedupli
 
     consume(TOKEN_EOF, "Expected end of expression.");
     endCompile();
-
-    if(!parser.hadError) {
-        for(int i = 0; i < stringDeduplicator.strings.capacity; i++) {
-            DictionaryEntry<Value, int64_t>* entry = &stringDeduplicator.strings.entries[i];
-
-            if(entry->key.object != nullptr) {
-                entry->value = 1;
-            }
-        }
-    }
 
     compilerObjects = {};
     return !parser.hadError;
