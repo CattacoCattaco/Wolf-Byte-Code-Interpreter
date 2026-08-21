@@ -2688,7 +2688,14 @@ static void compileUnary(ASTNode* expression, StringDeduplicator& stringDeduplic
     bool earlyExit = false;
     if(unary->token.type == TOKEN_VAR_GET) {
         if(unary->inner->returnType->isInstanceOf(&typeCallable)) {
-            earlyExit = true;
+            if(unary->inner->nodeType == AST_ACCESS) {
+                earlyExit = true;
+            }
+            else if(unary->inner->nodeType == AST_IDENTIFIER) {
+                if(matchesFuncSignature(unary->inner->token, funcSignatures, stringDeduplicator)) {
+                    earlyExit = true;
+                }
+            }
         }
     }
 
