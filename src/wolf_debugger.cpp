@@ -197,6 +197,8 @@ int disassembleInstruction(Chunk* chunk, int offset) {
 			return simpleInstruction("OP_GET_IN_PLACE", offset);
     	case OP_GET_OBJECT:
 			return simpleInstruction("OP_GET_OBJECT", offset);
+    	case OP_GET_MEMBER:
+			return simpleInstruction("OP_GET_MEMBER", offset);
     	case OP_CALL:
 			return simpleInstruction("OP_CALL", offset);
 		case OP_CREATE_CLASS_INSTANCE:

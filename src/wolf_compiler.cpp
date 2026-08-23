@@ -2704,8 +2704,8 @@ static void compileUnary(ASTNode* expression, bool destructive, StringDeduplicat
         ClassTypeDef* classDef) {
     UnaryNode* unary = (UnaryNode*) expression;
 
-    ASTNodeType insideNodeType = unary->inner->nodeType;
-    Type* inputType = unary->inner->returnType;
+    ASTNodeType innerNodeType = unary->inner->nodeType;
+    Type* innerType = unary->inner->returnType;
     Token innerToken = unary->inner->token;
     
     bool earlyExit = false;
@@ -2731,16 +2731,16 @@ static void compileUnary(ASTNode* expression, bool destructive, StringDeduplicat
 
     switch(unary->token.type) {
         case TOKEN_MINUS: {
-            if(inputType == &typeInt) emitByte(OP_NEGATE_INT, unary->token.line);
-            else if(inputType == &typeFloat) emitByte(OP_NEGATE_FLOAT, unary->token.line);
-            else if(inputType == &typeNumber || inputType == &typeAny) {
+            if(innerType == &typeInt) emitByte(OP_NEGATE_INT, unary->token.line);
+            else if(innerType == &typeFloat) emitByte(OP_NEGATE_FLOAT, unary->token.line);
+            else if(innerType == &typeNumber || innerType == &typeAny) {
                 emitByte(OP_NEGATE_TAGGED, unary->token.line);
             }
             return;
         }
         case TOKEN_BIT_NOT: {
-            if(inputType == &typeInt) emitByte(OP_NOT_INT, unary->token.line);
-            else if(inputType == &typeNumber || inputType == &typeAny) {
+            if(innerType == &typeInt) emitByte(OP_NOT_INT, unary->token.line);
+            else if(innerType == &typeNumber || innerType == &typeAny) {
                 emitByte(OP_BIT_NOT_TAGGED, unary->token.line);
             }
             return;
@@ -2754,7 +2754,7 @@ static void compileUnary(ASTNode* expression, bool destructive, StringDeduplicat
             return;
         }
         case TOKEN_POP: {
-            if(inputType == &typeVoid) {
+            if(innerType == &typeVoid) {
                 return;
             }
             
@@ -2762,11 +2762,11 @@ static void compileUnary(ASTNode* expression, bool destructive, StringDeduplicat
             return;
         }
         case TOKEN_VAR_GET: {
-            if(inputType->isInstanceOf(&typeConst)) {
-                inputType = inputType->typeParams[0];
+            if(innerType->isInstanceOf(&typeConst)) {
+                innerType = innerType->typeParams[0];
             }
             
-            if(insideNodeType == AST_ACCESS) {
+            if(innerNodeType == AST_ACCESS) {
                 emitByte(OP_GET_MEMBER, unary->token.line);
             }
             else {
@@ -2781,7 +2781,7 @@ static void compileUnary(ASTNode* expression, bool destructive, StringDeduplicat
                     }
                 }
 
-                if(inputType->inPlace) {
+                if(innerType->inPlace) {
                     emitByte(OP_GET_IN_PLACE, unary->token.line);
                 }
                 else {
