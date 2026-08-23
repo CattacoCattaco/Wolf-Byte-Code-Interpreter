@@ -93,7 +93,7 @@ struct Chunk {
     }
 
     void writeConstant(Value value, unsigned int lineNum, bool isObject) {
-        unsigned int address = getConstantAddress(value);
+        int64_t address = getConstantAddress(value);
         if(address == -1) {
             address = appendConstant(value);
 

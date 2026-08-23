@@ -1926,7 +1926,8 @@ struct VM {
                     break;
                 }
                 case OP_ADD_FUNC_STACK_OFFSET: {
-                    setSlot(0, getInt(stack[stackStartSize - 1]) + funcStackOffset, false, false);
+                    Value newValue = newIntValue(getInt(stack[stackStartSize - 1]) + funcStackOffset);
+                    setSlot(0, newValue, false, false);
                     break;
                 }
                 case OP_GET_IN_PLACE: {

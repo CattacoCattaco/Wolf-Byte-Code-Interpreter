@@ -258,9 +258,14 @@ class Person:
     void printHi():
         print("Hi")
         return
+    
+    void printName():
+        print(firstName + " " + lastName)
+        return
 end
 
 Person johnDoe = Person.new("John", "Doe")
 print(johnDoe)
 print(johnDoe.firstName)
 johnDoe.printHi()
+johnDoe.printName()
