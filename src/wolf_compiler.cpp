@@ -334,7 +334,7 @@ static Token getNonassignmentToken(Token assignmentToken) {
 }
 
 static bool matchesFuncSignature(Token identifierToken, vector<WolfCallable*> funcSignatures,
-        StringDeduplicator& stringDeduplicator) {
+        StringDeduplicator& stringDeduplicator, ClassTypeDef* classDef) {
     Value identifierName = getString(identifierToken.asString(), stringDeduplicator);
 
     for(int i = funcSignatures.size() - 1; i >= 0; i--) {
@@ -346,6 +346,14 @@ static bool matchesFuncSignature(Token identifierToken, vector<WolfCallable*> fu
     for(int i = nativeCallables.size() - 1; i >= 0; i--) {
         if(nativeCallables[i].name == (String*) identifierName.object) {
             return true;
+        }
+    }
+
+    if(classDef != nullptr) {
+        for(int i = classDef->functionDefinitions.size() - 1; i >= 0; i--) {
+            if(classDef->functionDefinitions[i]->name == identifierName.object) {
+                return true;
+            }
         }
     }
 
@@ -1263,6 +1271,12 @@ static Type* typeCheckIdentifier(ASTNode* expression, StringDeduplicator& string
             for(int i = currentClass->varNames.size() - 1; i >= 0; i--) {
                 if(currentClass->varNames[i] == identifierName.object) {
                     return currentClass->varTypes[i];
+                }
+            }
+            
+            for(int i = currentClass->functionDefinitions.size() - 1; i >= 0; i--) {
+                if(currentClass->functionDefinitions[i]->name == identifierName.object) {
+                    return currentClass->functionTypes[i];
                 }
             }
         }
@@ -2618,6 +2632,13 @@ static void compileIdentifier(ASTNode* expression, StringDeduplicator& stringDed
                     return;
                 }
             }
+            
+            for(int i = classDef->functionDefinitions.size() - 1; i >= 0; i--) {
+                if(classDef->functionDefinitions[i]->name == nameString.object) {
+                    emitConstant(Value(classDef->functionDefinitions[i]), expression->token.line, true);
+                    return;
+                }
+            }
         }
 
         errorAt(&expression->token, "No matching identifier found");
@@ -2720,7 +2741,8 @@ static void compileUnary(ASTNode* expression, bool destructive, StringDeduplicat
                 earlyExit = true;
             }
             else if(unary->inner->nodeType == AST_IDENTIFIER) {
-                if(matchesFuncSignature(unary->inner->token, funcSignatures, stringDeduplicator)) {
+                if(matchesFuncSignature(unary->inner->token, funcSignatures, stringDeduplicator,
+                        classDef)) {
                     earlyExit = true;
                 }
             }
@@ -3169,6 +3191,20 @@ static void compileCall(ASTNode* expression, bool destructive, StringDeduplicato
                 printf("Left type: %d\n", access->left->nodeType);
                 compileStatement(access->left, false, stringDeduplicator, varTypes, depth,
                         innerLoopStart, innerLoopDepth, breakAddresses, funcSignatures, inFunc, classDef);
+            }
+            else if(callableUnary->inner->nodeType == AST_IDENTIFIER && classDef != nullptr) {
+                const char* name = callableUnary->inner->token.asString();
+                Value nameString = createString(name, stringDeduplicator);
+
+                for(int i = classDef->functionDefinitions.size() - 1; i >= 0; i--) {
+                    if(classDef->functionDefinitions[i]->name == nameString.object) {
+                        emitConstant(newIntValue(-1), expression->token.line, false);
+                        emitByte(OP_ADD_FUNC_STACK_OFFSET, expression->token.line);
+                        emitByte(OP_GET_OBJECT, expression->token.line);
+                        doPop = true;
+                        break;
+                    }
+                }
             }
         }
     }
