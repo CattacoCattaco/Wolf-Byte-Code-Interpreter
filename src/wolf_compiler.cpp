@@ -1186,7 +1186,8 @@ static vector<ASTNode*> getStatements(StringDeduplicator& stringDeduplicator, ui
 }
 
 static Type* typeCheckStatement(ASTNode* expression, StringDeduplicator& stringDeduplicator,
-        vector<VarType>& varTypes, uint8_t depth, vector<WolfCallable*>& funcSignatures, Type* funcType);
+        vector<VarType>& varTypes, uint8_t depth, vector<WolfCallable*>& funcSignatures, Type* funcType,
+        ClassTypeDef* currentClass);
 
 static Type* typeCheckLiteral(ASTNode* expression) {
     switch(expression->token.type) {
@@ -1215,7 +1216,7 @@ static Type* typeCheckLiteral(ASTNode* expression) {
 }
 
 static Type* typeCheckIdentifier(ASTNode* expression, StringDeduplicator& stringDeduplicator,
-        vector<VarType>& varTypes, vector<WolfCallable*>& funcSignatures) {
+        vector<VarType>& varTypes, vector<WolfCallable*>& funcSignatures, ClassTypeDef* currentClass) {
     Value identifierName = getString(expression->token.asString(), stringDeduplicator);
 
     Type* type = &typeVoid;
@@ -1240,9 +1241,7 @@ static Type* typeCheckIdentifier(ASTNode* expression, StringDeduplicator& string
                 return createOrGetVariation(&typeCallable, typeParamTypes);
             }
         }
-    }
 
-    if(type == &typeVoid) {
         for(int i = nativeCallables.size() - 1; i >= 0; i--) {
             if(nativeCallables[i].name == identifierName.object) {
                 vector<Type*> typeParamTypes = {};
@@ -1253,6 +1252,14 @@ static Type* typeCheckIdentifier(ASTNode* expression, StringDeduplicator& string
                 }
 
                 return createOrGetVariation(&typeCallable, typeParamTypes);
+            }
+        }
+
+        if(currentClass != nullptr) {
+            for(int i = currentClass->varNames.size() - 1; i >= 0; i--) {
+                if(currentClass->varNames[i] == identifierName.object) {
+                    return currentClass->varTypes[i];
+                }
             }
         }
     }
@@ -1270,6 +1277,8 @@ static Type* typeCheckIdentifier(ASTNode* expression, StringDeduplicator& string
     if(type == &typeError) {
         errorAt(&expression->token, "Error finding identifier type.");
     }
+
+    printf("Type: %s\n", type->name);
 
     return type;
 }
@@ -1320,7 +1329,8 @@ static Type* typeCheckStatementToken(ASTNode* expression, Type* funcType) {
 }
 
 static Type* typeCheckReturn(ASTNode* expression, StringDeduplicator& stringDeduplicator,
-        vector<VarType>& varTypes, uint8_t depth, vector<WolfCallable*>& funcSignatures, Type* funcType) {
+        vector<VarType>& varTypes, uint8_t depth, vector<WolfCallable*>& funcSignatures, Type* funcType,
+        ClassTypeDef* currentClass) {
     ReturnNode* returnNode = (ReturnNode*) expression;
 
     if(returnNode->returnValue == nullptr) {
@@ -1337,7 +1347,7 @@ static Type* typeCheckReturn(ASTNode* expression, StringDeduplicator& stringDedu
     }
     else {
         Type* returnType = typeCheckStatement(returnNode->returnValue, stringDeduplicator, varTypes,
-                depth, funcSignatures, funcType);
+                depth, funcSignatures, funcType, currentClass);
         
         if(returnType == &typeError) return returnType;
         
@@ -1357,11 +1367,12 @@ static Type* typeCheckReturn(ASTNode* expression, StringDeduplicator& stringDedu
 }
 
 static Type* typeCheckUnary(ASTNode* expression, StringDeduplicator& stringDeduplicator,
-        vector<VarType>& varTypes, uint8_t depth, vector<WolfCallable*>& funcSignatures, Type* funcType) {
+        vector<VarType>& varTypes, uint8_t depth, vector<WolfCallable*>& funcSignatures, Type* funcType,
+        ClassTypeDef* currentClass) {
     UnaryNode* unary = (UnaryNode*) expression;
     
     Type* insideType = typeCheckStatement(unary->inner, stringDeduplicator, varTypes, depth,
-            funcSignatures, funcType);
+            funcSignatures, funcType, currentClass);
     if (insideType == &typeError) return insideType;
 
     switch(unary->token.type) {
@@ -1442,12 +1453,13 @@ static Type* typeCheckUnary(ASTNode* expression, StringDeduplicator& stringDedup
 }
 
 static Type* typeCheckBinary(ASTNode* expression, StringDeduplicator& stringDeduplicator,
-        vector<VarType>& varTypes, uint8_t depth, vector<WolfCallable*>& funcSignatures, Type* funcType) {
+        vector<VarType>& varTypes, uint8_t depth, vector<WolfCallable*>& funcSignatures, Type* funcType,
+        ClassTypeDef* currentClass) {
     BinaryNode* binary = (BinaryNode*) expression;
     Type* leftType = typeCheckStatement(binary->left, stringDeduplicator, varTypes, depth, funcSignatures,
-            funcType);
+            funcType, currentClass);
     Type* rightType = typeCheckStatement(binary->right, stringDeduplicator, varTypes, depth, funcSignatures,
-            funcType);
+            funcType, currentClass);
     
     if (leftType == &typeError) return leftType;
     if (rightType == &typeError) return rightType;
@@ -1876,10 +1888,11 @@ static Type* typeCheckBinary(ASTNode* expression, StringDeduplicator& stringDedu
 }
 
 static Type* typeCheckAccess(ASTNode* expression, StringDeduplicator& stringDeduplicator,
-        vector<VarType>& varTypes, uint8_t depth, vector<WolfCallable*>& funcSignatures, Type* funcType) {
+        vector<VarType>& varTypes, uint8_t depth, vector<WolfCallable*>& funcSignatures, Type* funcType,
+        ClassTypeDef* currentClass) {
     AccessNode* access = (AccessNode*) expression;
     Type* leftType = typeCheckStatement(access->left, stringDeduplicator, varTypes, depth,
-            funcSignatures, funcType);
+            funcSignatures, funcType, currentClass);
     
     Value identifierString = createString(access->right->token.asString(), stringDeduplicator);
 
@@ -1906,13 +1919,14 @@ static Type* typeCheckAccess(ASTNode* expression, StringDeduplicator& stringDedu
 }
 
 static Type* typeCheckShortCircuit(ASTNode* expression, StringDeduplicator& stringDeduplicator,
-        vector<VarType>& varTypes, uint8_t depth, vector<WolfCallable*>& funcSignatures, Type* funcType) {
+        vector<VarType>& varTypes, uint8_t depth, vector<WolfCallable*>& funcSignatures, Type* funcType,
+        ClassTypeDef* currentClass) {
     ShortCircuitNode* shortCircuit = (ShortCircuitNode*) expression;
 
     Type* leftType = typeCheckStatement(shortCircuit->left, stringDeduplicator, varTypes, depth,
-            funcSignatures, funcType);
+            funcSignatures, funcType, currentClass);
     Type* rightType = typeCheckStatement(shortCircuit->right, stringDeduplicator, varTypes, depth,
-            funcSignatures, funcType);
+            funcSignatures, funcType, currentClass);
     
     if (leftType == &typeError) return leftType;
     if (rightType == &typeError) return rightType;
@@ -1940,11 +1954,12 @@ static Type* typeCheckShortCircuit(ASTNode* expression, StringDeduplicator& stri
 }
 
 static Type* typeCheckCall(ASTNode* expression, StringDeduplicator& stringDeduplicator,
-        vector<VarType>& varTypes, uint8_t depth, vector<WolfCallable*>& funcSignatures, Type* funcType) {
+        vector<VarType>& varTypes, uint8_t depth, vector<WolfCallable*>& funcSignatures, Type* funcType,
+        ClassTypeDef* currentClass) {
     CallNode* call = (CallNode*) expression;
 
     Type* callableType = typeCheckStatement(call->callable, stringDeduplicator, varTypes, depth, 
-            funcSignatures, funcType);
+            funcSignatures, funcType, currentClass);
 
     if(!callableType->isInstanceOf(&typeCallable)) {
         errorAt(&call->token, "Unexpected type: Only callables can be called.");
@@ -1955,7 +1970,7 @@ static Type* typeCheckCall(ASTNode* expression, StringDeduplicator& stringDedupl
 
     for(int i = 0; i < call->args.size(); i++) {
         argTypes.push_back(typeCheckStatement(call->args[i], stringDeduplicator, varTypes, depth, 
-                funcSignatures, funcType));
+                funcSignatures, funcType, currentClass));
     }
 
     if(argTypes.size() > callableType->typeParams.size() - 1) {
@@ -1990,7 +2005,8 @@ static Type* typeCheckCall(ASTNode* expression, StringDeduplicator& stringDedupl
 }
 
 static Type* typeCheckInitializer(ASTNode* expression, StringDeduplicator& stringDeduplicator,
-        vector<VarType>& varTypes, uint8_t depth, vector<WolfCallable*>& funcSignatures, Type* funcType) {
+        vector<VarType>& varTypes, uint8_t depth, vector<WolfCallable*>& funcSignatures, Type* funcType,
+        ClassTypeDef* currentClass) {
     printf("Type checking initializer\n");
 
     InitializerNode* initializer = (InitializerNode*) expression;
@@ -2022,7 +2038,7 @@ static Type* typeCheckInitializer(ASTNode* expression, StringDeduplicator& strin
 
     for(int i = 0; i < initializer->args.size(); i++) {
         argTypes.push_back(typeCheckStatement(initializer->args[i], stringDeduplicator, varTypes, depth, 
-                funcSignatures, funcType));
+                funcSignatures, funcType, currentClass));
     }
 
     if(argTypes.size() > classDef->varTypes.size()) {
@@ -2057,13 +2073,14 @@ static Type* typeCheckInitializer(ASTNode* expression, StringDeduplicator& strin
 }
 
 static Type* typeCheckVarDec(ASTNode* expression, StringDeduplicator& stringDeduplicator,
-        vector<VarType>& varTypes, uint8_t depth, vector<WolfCallable*>& funcSignatures, Type* funcType) {
+        vector<VarType>& varTypes, uint8_t depth, vector<WolfCallable*>& funcSignatures, Type* funcType,
+        ClassTypeDef* currentClass, bool supressVarTypeEntry = false) {
     VarDecNode* varDec = (VarDecNode*) expression;
 
     Type* firstType = typeCheckStatement(varDec->typeNode, stringDeduplicator, varTypes, depth, 
-            funcSignatures, funcType);
+            funcSignatures, funcType, currentClass);
     
-    if(depth > 0) {
+    if(depth > 0 && !supressVarTypeEntry) {
         char* originalName = varDec->nameNode->token.asString();
         Value nameString = getString(originalName, stringDeduplicator);
 
@@ -2077,9 +2094,9 @@ static Type* typeCheckVarDec(ASTNode* expression, StringDeduplicator& stringDedu
     }
 
     Type* secondType = typeCheckStatement(varDec->nameNode, stringDeduplicator, varTypes, depth,
-            funcSignatures, funcType);
+            funcSignatures, funcType, currentClass);
     Type* thirdType = typeCheckStatement(varDec->initializerNode, stringDeduplicator, varTypes, depth,
-            funcSignatures, funcType);
+            funcSignatures, funcType, currentClass);
 
     if (firstType == &typeError) return &typeError;
     if (secondType == &typeError) return &typeError;
@@ -2116,7 +2133,8 @@ static Type* typeCheckVarDec(ASTNode* expression, StringDeduplicator& stringDedu
 }
 
 static Type* typeCheckBlock(ASTNode* expression, StringDeduplicator& stringDeduplicator,
-        vector<VarType>& varTypes, uint8_t depth, vector<WolfCallable*>& funcSignatures, Type* funcType) {
+        vector<VarType>& varTypes, uint8_t depth, vector<WolfCallable*>& funcSignatures, Type* funcType,
+        ClassTypeDef* currentClass) {
     depth++;
 
     BlockNode* block = (BlockNode*) expression;
@@ -2125,7 +2143,7 @@ static Type* typeCheckBlock(ASTNode* expression, StringDeduplicator& stringDedup
 
     for(size_t i = 0; i < statementCount; i++) {
         typeCheckStatement(block->statements[i], stringDeduplicator, varTypes, depth, funcSignatures,
-                funcType);
+                funcType, currentClass);
     }
 
     while(varTypes.back().depth == depth) {
@@ -2136,7 +2154,8 @@ static Type* typeCheckBlock(ASTNode* expression, StringDeduplicator& stringDedup
 }
 
 static Type* typeCheckFunc(ASTNode* expression, StringDeduplicator& stringDeduplicator,
-        vector<VarType>& varTypes, uint8_t depth, vector<WolfCallable*>& funcSignatures) {
+        vector<VarType>& varTypes, uint8_t depth, vector<WolfCallable*>& funcSignatures,
+        ClassTypeDef* currentClass) {
     FuncNode* func = (FuncNode*) expression;
 
     Value funcName;
@@ -2213,7 +2232,7 @@ static Type* typeCheckFunc(ASTNode* expression, StringDeduplicator& stringDedupl
     }
 
     typeCheckStatement(func->block, stringDeduplicator, insideVarTypes, depth, funcSignatures,
-            funcSignature->returnType);
+            funcSignature->returnType, currentClass);
 
     if(func->nameNode != nullptr) return &typeVoid;
 
@@ -2231,18 +2250,19 @@ static Type* typeCheckFunc(ASTNode* expression, StringDeduplicator& stringDedupl
 }
 
 static Type* typeCheckIf(ASTNode* expression, StringDeduplicator& stringDeduplicator,
-        vector<VarType>& varTypes, uint8_t depth, vector<WolfCallable*>& funcSignatures, Type* funcType) {
+        vector<VarType>& varTypes, uint8_t depth, vector<WolfCallable*>& funcSignatures, Type* funcType,
+        ClassTypeDef* currentClass) {
     IfNode* ifNode = (IfNode*) expression;
 
     Type* conditionType = typeCheckStatement(ifNode->condition, stringDeduplicator,
-            varTypes, depth, funcSignatures, funcType);
+            varTypes, depth, funcSignatures, funcType, currentClass);
     Type* trueBlockType = typeCheckStatement(ifNode->trueBlock, stringDeduplicator,
-            varTypes, depth, funcSignatures, funcType);
+            varTypes, depth, funcSignatures, funcType, currentClass);
     Type* falseBlockType = &typeVoid;
 
     if(ifNode->falseBlock != nullptr) {
         falseBlockType = typeCheckStatement(ifNode->falseBlock, stringDeduplicator,
-            varTypes, depth, funcSignatures, funcType);
+            varTypes, depth, funcSignatures, funcType, currentClass);
 
         Type* returnType = trueBlockType->lca(falseBlockType);
 
@@ -2277,13 +2297,14 @@ static Type* typeCheckIf(ASTNode* expression, StringDeduplicator& stringDeduplic
 }
 
 static Type* typeCheckWhile(ASTNode* expression, StringDeduplicator& stringDeduplicator,
-        vector<VarType>& varTypes, uint8_t depth, vector<WolfCallable*>& funcSignatures, Type* funcType) {
+        vector<VarType>& varTypes, uint8_t depth, vector<WolfCallable*>& funcSignatures, Type* funcType,
+        ClassTypeDef* currentClass) {
     WhileNode* whileNode = (WhileNode*) expression;
 
     Type* conditionType = typeCheckStatement(whileNode->condition, stringDeduplicator,
-            varTypes, depth, funcSignatures, funcType);
+            varTypes, depth, funcSignatures, funcType, currentClass);
     Type* blockType = typeCheckStatement(whileNode->block, stringDeduplicator,
-            varTypes, depth, funcSignatures, funcType);
+            varTypes, depth, funcSignatures, funcType, currentClass);
     
     if(conditionType != &typeBool) {
         Token fakeAs = Token();
@@ -2298,13 +2319,14 @@ static Type* typeCheckWhile(ASTNode* expression, StringDeduplicator& stringDedup
 }
 
 static Type* typeCheckForInRange(ASTNode* expression, StringDeduplicator& stringDeduplicator,
-        vector<VarType>& varTypes, uint8_t depth, vector<WolfCallable*>& funcSignatures, Type* funcType) {
+        vector<VarType>& varTypes, uint8_t depth, vector<WolfCallable*>& funcSignatures, Type* funcType,
+        ClassTypeDef* currentClass) {
     depth++;
 
     ForInRangeNode* forInRange = (ForInRangeNode*) expression;
 
     Type* varType = typeCheckStatement(forInRange->varType, stringDeduplicator, varTypes, depth,
-            funcSignatures, funcType);
+            funcSignatures, funcType, currentClass);
     if(!varType->isInstanceOf(&typeNumber)) {
         errorAt(&forInRange->varType->token, "For in range loop variable must have numeric type");
         return &typeError;
@@ -2319,14 +2341,15 @@ static Type* typeCheckForInRange(ASTNode* expression, StringDeduplicator& string
     };
     varTypes.push_back(varTypeEntry);
 
-    typeCheckStatement(forInRange->varName, stringDeduplicator, varTypes, depth, funcSignatures, funcType);
+    typeCheckStatement(forInRange->varName, stringDeduplicator, varTypes, depth, funcSignatures, funcType,
+            currentClass);
 
     int rangeArgCount = forInRange->rangeArgs.size();
 
     for(int i = 0; i < rangeArgCount; i++) {
         ASTNode* rangeArg = forInRange->rangeArgs[i];
         Type* rangeArgType = typeCheckStatement(rangeArg, stringDeduplicator, varTypes, depth,
-                funcSignatures, funcType);
+                funcSignatures, funcType, currentClass);
 
         if(rangeArgType != varType) {
             Token fakeAs = forInRange->token;
@@ -2336,7 +2359,7 @@ static Type* typeCheckForInRange(ASTNode* expression, StringDeduplicator& string
     }
 
     Type* returnType = typeCheckStatement(forInRange->block, stringDeduplicator, varTypes, depth,
-            funcSignatures, funcType);
+            funcSignatures, funcType, currentClass);
 
     varTypes.pop_back();
 
@@ -2355,28 +2378,7 @@ static Type* typeCheckClassOrStruct(ASTNode* expression, StringDeduplicator& str
     for(int i = 0; i < classOrStruct->members.size(); i++) {
         ASTNode* member = classOrStruct->members[i];
 
-        if(member->nodeType == AST_VAR_DEC) {
-            VarDecNode* varDec = (VarDecNode*) member;
-
-            Value nameValue = getString(varDec->nameNode->token.asString(), stringDeduplicator);
-
-            Type* varType = nullptr;
-            for(int i = 0; i < classTypeDef->varNames.size(); i++) {
-                if(nameValue.object == classTypeDef->varNames[i]) {
-                    varType = classTypeDef->varTypes[i];
-                    break;
-                }
-            }
-
-            VarType varTypeData = {
-                nameValue,
-                varType,
-                depth
-            };
-
-            varTypes.push_back(varTypeData);
-        }
-        else {
+        if(member->nodeType == AST_FUNC) {
             printf("Dealing with func member\n");
 
             FuncNode* func = (FuncNode*) member;
@@ -2402,16 +2404,13 @@ static Type* typeCheckClassOrStruct(ASTNode* expression, StringDeduplicator& str
 
         if(member->nodeType == AST_VAR_DEC) {
             VarDecNode* varDec = (VarDecNode*) member;
-            typeCheckVarDec(varDec, stringDeduplicator, varTypes, depth, funcSignatures, funcType);
+            typeCheckVarDec(varDec, stringDeduplicator, varTypes, depth, funcSignatures, funcType,
+                    classTypeDef, true);
         }
         else {
             FuncNode* func = (FuncNode*) member;
-            typeCheckFunc(func, stringDeduplicator, varTypes, depth, funcSignatures);
+            typeCheckFunc(func, stringDeduplicator, varTypes, depth, funcSignatures, classTypeDef);
         }
-    }
-
-    while(varTypes.back().depth == depth) {
-        varTypes.pop_back();
     }
 
     for(int i = classTypeDef->functionDefinitions.size() - 1; i >= 0; i--) {
@@ -2422,7 +2421,8 @@ static Type* typeCheckClassOrStruct(ASTNode* expression, StringDeduplicator& str
 }
 
 static Type* typeCheckStatement(ASTNode* expression, StringDeduplicator& stringDeduplicator,
-        vector<VarType>& varTypes, uint8_t depth, vector<WolfCallable*>& funcSignatures, Type* funcType) {
+        vector<VarType>& varTypes, uint8_t depth, vector<WolfCallable*>& funcSignatures, Type* funcType,
+        ClassTypeDef* currentClass) {
     expression->print();
     printf("\n");
 
@@ -2435,7 +2435,7 @@ static Type* typeCheckStatement(ASTNode* expression, StringDeduplicator& stringD
         }
         case AST_IDENTIFIER: {
             expression->returnType = typeCheckIdentifier(expression, stringDeduplicator,
-                    varTypes, funcSignatures);
+                    varTypes, funcSignatures, currentClass);
             return expression->returnType;
         }
         case AST_TYPE: {
@@ -2448,67 +2448,67 @@ static Type* typeCheckStatement(ASTNode* expression, StringDeduplicator& stringD
         }
         case AST_RETURN: {
             expression->returnType = typeCheckReturn(expression, stringDeduplicator,
-                    varTypes, depth, funcSignatures, funcType);
+                    varTypes, depth, funcSignatures, funcType, currentClass);
             return expression->returnType;
         }
         case AST_UNARY: {
             expression->returnType = typeCheckUnary(expression, stringDeduplicator,
-                    varTypes, depth, funcSignatures, funcType);
+                    varTypes, depth, funcSignatures, funcType, currentClass);
             return expression->returnType;
         }
         case AST_BINARY: {
             expression->returnType = typeCheckBinary(expression, stringDeduplicator,
-                    varTypes, depth, funcSignatures, funcType);
+                    varTypes, depth, funcSignatures, funcType, currentClass);
             return expression->returnType;
         }
         case AST_ACCESS: {
             expression->returnType = typeCheckAccess(expression, stringDeduplicator,
-                    varTypes, depth, funcSignatures, funcType);
+                    varTypes, depth, funcSignatures, funcType, currentClass);
             return expression->returnType;
         }
         case AST_SHORT_CIRCUIT: {
             expression->returnType = typeCheckShortCircuit(expression, stringDeduplicator,
-                    varTypes, depth, funcSignatures, funcType);
+                    varTypes, depth, funcSignatures, funcType, currentClass);
             return expression->returnType;
         }
         case AST_CALL: {
             expression->returnType = typeCheckCall(expression, stringDeduplicator,
-                    varTypes, depth, funcSignatures, funcType);
+                    varTypes, depth, funcSignatures, funcType, currentClass);
             return expression->returnType;
         }
         case AST_INITIALIZER: {
             expression->returnType = typeCheckInitializer(expression, stringDeduplicator,
-                    varTypes, depth, funcSignatures, funcType);
+                    varTypes, depth, funcSignatures, funcType, currentClass);
             return expression->returnType;
         }
         case AST_VAR_DEC: {
             expression->returnType = typeCheckVarDec(expression, stringDeduplicator,
-                    varTypes, depth, funcSignatures, funcType);
+                    varTypes, depth, funcSignatures, funcType, currentClass);
             return expression->returnType;
         }
         case AST_BLOCK: {
             expression->returnType = typeCheckBlock(expression, stringDeduplicator,
-                    varTypes, depth, funcSignatures, funcType);
+                    varTypes, depth, funcSignatures, funcType, currentClass);
             return expression->returnType;
         }
         case AST_FUNC: {
             expression->returnType = typeCheckFunc(expression, stringDeduplicator,
-                    varTypes, depth, funcSignatures);
+                    varTypes, depth, funcSignatures, currentClass);
             return expression->returnType;
         }
         case AST_IF: {
             expression->returnType = typeCheckIf(expression, stringDeduplicator,
-                    varTypes, depth, funcSignatures, funcType);
+                    varTypes, depth, funcSignatures, funcType, currentClass);
             return expression->returnType;
         }
         case AST_WHILE: {
             expression->returnType = typeCheckWhile(expression, stringDeduplicator,
-                    varTypes, depth, funcSignatures, funcType);
+                    varTypes, depth, funcSignatures, funcType, currentClass);
             return expression->returnType;
         }
         case AST_FOR_IN_RANGE: {
             expression->returnType = typeCheckForInRange(expression, stringDeduplicator,
-                    varTypes, depth, funcSignatures, funcType);
+                    varTypes, depth, funcSignatures, funcType, currentClass);
             return expression->returnType;
         }
         case AST_CLASS_OR_STRUCT: {
@@ -2804,6 +2804,7 @@ static void compileBinary(ASTNode* expression, bool destructive, StringDeduplica
     Type* returnType = binary->returnType;
     Type* leftType = binary->left->returnType;
     ASTNodeType leftNodeType = binary->left->nodeType;
+    Token leftToken = binary->left->token;
     int line = binary->token.line;
     
     compileStatement(binary->left, destructive, stringDeduplicator, varTypes, depth, innerLoopStart, innerLoopDepth,
@@ -3019,6 +3020,17 @@ static void compileBinary(ASTNode* expression, bool destructive, StringDeduplica
                 emitByte(OP_SET_MEMBER, line);
             }
             else {
+                Value nameString = createString(leftToken.asString(), stringDeduplicator);
+
+                if(classDef != nullptr) {
+                    for(int i = classDef->varNames.size() - 1; i >= 0; i--) {
+                        if(classDef->varNames[i] == nameString.object) {
+                            emitByte(OP_SET_MEMBER, line);
+                            return;
+                        }
+                    }
+                }
+
                 emitByte(OP_SET, line);
             }
             return;
@@ -3998,7 +4010,7 @@ bool compile(const char* source, Chunk* chunk, StringDeduplicator& stringDedupli
             VarDecNode* varDec = (VarDecNode*) statementsList[i];
 
             Type* firstType = typeCheckStatement(varDec->typeNode, stringDeduplicator,
-                    varTypes, 0, funcSignatures, &typeError);
+                    varTypes, 0, funcSignatures, &typeError, nullptr);
 
             char* originalName = varDec->nameNode->token.asString();
             Value nameString = getString(originalName, stringDeduplicator);
@@ -4025,7 +4037,7 @@ bool compile(const char* source, Chunk* chunk, StringDeduplicator& stringDedupli
 
         if(!parser.hadError) {
             typeCheckStatement(statementsList[i], stringDeduplicator, varTypes, 0, funcSignatures,
-                    &typeError);
+                    &typeError, nullptr);
         }
         if(!parser.hadError) {
             #ifdef DEBUG_PRINT_CODE
