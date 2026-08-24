@@ -269,3 +269,5 @@ print(johnDoe)
 print(johnDoe.firstName)
 johnDoe.printHi()
 johnDoe.printName()
+johnDoe.firstName = "Jane"
+johnDoe.printName()

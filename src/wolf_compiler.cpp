@@ -553,7 +553,8 @@ static ASTNode* assignment(ASTNode* left, StringDeduplicator& stringDeduplicator
     UnaryNode* leftUnary = (UnaryNode*) left;
 
     if(leftUnary->inner == nullptr || leftUnary->token.type != TOKEN_VAR_GET 
-            || leftUnary->inner->nodeType != AST_IDENTIFIER) {
+            || (leftUnary->inner->nodeType != AST_IDENTIFIER
+            && leftUnary->inner->nodeType != AST_ACCESS)) {
         errorAt(&leftUnary->token, "Expected identifier before assignment\n");
         return nullptr;
     }

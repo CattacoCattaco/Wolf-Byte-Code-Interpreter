@@ -1925,6 +1925,20 @@ struct VM {
 
                     break;
                 }
+                case OP_SET_MEMBER: {
+                    Value value = stack[stack.size() - 1];
+                    Value varPos = stack[stack.size() - 2];
+                    ClassInstance* instance = (ClassInstance*) stack[stack.size() - 3].object;
+
+                    bool isObject = !instance->classDef->varTypes[getInt(varPos)]->inPlace;
+
+                    instance->varValues[getInt(varPos)] = value;
+                    setSlot(2, value, true, isObject);
+                    popSlot(isObject);
+                    popSlot(false);
+
+                    break;
+                }
                 case OP_ADD_FUNC_STACK_OFFSET: {
                     Value newValue = newIntValue(getInt(stack[stackStartSize - 1]) + funcStackOffset);
                     setSlot(0, newValue, false, false);
@@ -1947,8 +1961,6 @@ struct VM {
                     break;
                 }
                 case OP_GET_MEMBER: {
-                    int stackStartSize = stack.size();
-
                     Value varPos = stack.back();
                     popSlot(false);
                     ClassInstance* instance = (ClassInstance*) stack.back().object;
