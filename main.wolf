@@ -168,7 +168,7 @@ void hello():
         return
     
     print("Hello World!")
-end
+    return
 
 int hello2():
     return 2

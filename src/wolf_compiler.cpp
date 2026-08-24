@@ -616,7 +616,7 @@ static ASTNode* ternary(ASTNode* trueResult, StringDeduplicator& stringDeduplica
     return ifNode(ifToken, condition, trueResult, falseResult);
 }
 
-static ASTNode* block(StringDeduplicator& stringDeduplicator, uint8_t depth);
+static ASTNode* block(StringDeduplicator& stringDeduplicator, uint8_t depth, bool isFunc);
 
 static ASTNode* lambda(StringDeduplicator& stringDeduplicator) {
     Token lambdaToken = parser.previous;
@@ -653,7 +653,7 @@ static ASTNode* lambda(StringDeduplicator& stringDeduplicator) {
 
     consume(TOKEN_RIGHT_PAREN, "Expected closing parenthases after lambda arguments");
 
-    ASTNode* blockNode = block(stringDeduplicator, 1);
+    ASTNode* blockNode = block(stringDeduplicator, 1, true);
 
     return funcNode(lambdaToken, typeNode, paramTypeNodes, paramNameNodes, nullptr, blockNode);
 }
@@ -814,7 +814,7 @@ static vector<ASTNode*> getStatements(StringDeduplicator& stringDeduplicator, ui
 
 static ASTNode* declaration(StringDeduplicator& stringDeduplicator, uint8_t depth);
 
-static ASTNode* block(StringDeduplicator& stringDeduplicator, uint8_t depth) {
+static ASTNode* block(StringDeduplicator& stringDeduplicator, uint8_t depth, bool isFunc) {
     Token colonToken = parser.current;
     consume(TOKEN_COLON, "Expected colon at start of block.");
 
@@ -851,6 +851,10 @@ static ASTNode* block(StringDeduplicator& stringDeduplicator, uint8_t depth) {
             else {
                 consume(TOKEN_NEW_LINE, "Expected new line after statement.");
             }
+        }
+        
+        if(isFunc && parser.current.type != TOKEN_RETURN) {
+            errorAtCurrent("Function blocks must end with a return statement");
         }
 
         if(parser.current.type == TOKEN_CONTINUE || parser.current.type == TOKEN_BREAK
@@ -935,7 +939,7 @@ static ASTNode* varOrFuncDeclaration(StringDeduplicator& stringDeduplicator, uin
 
         consume(TOKEN_RIGHT_PAREN, "Expected closing parenthases after function arguments");
 
-        ASTNode* blockNode = block(stringDeduplicator, depth);
+        ASTNode* blockNode = block(stringDeduplicator, depth, true);
 
         return funcNode(parenToken, typeNode, paramTypeNodes, paramNameNodes, nameNode, blockNode);
     }
@@ -990,7 +994,7 @@ static ASTNode* ifStatement(StringDeduplicator& stringDeduplicator, uint8_t dept
 
     ASTNode* condition = expression(stringDeduplicator);
 
-    ASTNode* successBlock = block(stringDeduplicator, depth);
+    ASTNode* successBlock = block(stringDeduplicator, depth, false);
 
     while(parser.current.type == TOKEN_NEW_LINE && (parser.future.type == TOKEN_NEW_LINE
             || parser.future.type == TOKEN_ELIF || parser.future.type == TOKEN_ELSE)) {
@@ -1003,7 +1007,7 @@ static ASTNode* ifStatement(StringDeduplicator& stringDeduplicator, uint8_t dept
     }
     else if(parser.current.type == TOKEN_ELSE) {
         advance();
-        ASTNode* failureBlock = block(stringDeduplicator, depth);
+        ASTNode* failureBlock = block(stringDeduplicator, depth, false);
         return ifNode(ifToken, condition, successBlock, failureBlock);
     }
 
@@ -1016,7 +1020,7 @@ static ASTNode* whileStatement(StringDeduplicator& stringDeduplicator, uint8_t d
 
     ASTNode* condition = expression(stringDeduplicator);
 
-    ASTNode* codeBlock = block(stringDeduplicator, depth);
+    ASTNode* codeBlock = block(stringDeduplicator, depth, false);
 
     return whileNode(whileToken, condition, codeBlock);
 }
@@ -1046,7 +1050,7 @@ static ASTNode* forStatement(StringDeduplicator& stringDeduplicator, uint8_t dep
             }
         }
         consume(TOKEN_RIGHT_PAREN, "Expected right paren ')' after range arguments");
-        ASTNode* codeBlock = block(stringDeduplicator, depth);
+        ASTNode* codeBlock = block(stringDeduplicator, depth, false);
         return forInRangeNode(forToken, varType, varName, rangeArgs, codeBlock);
     }
     else {
@@ -3374,36 +3378,6 @@ static void compileFunc(ASTNode* expression, bool destructive, StringDeduplicato
 
     compileStatement(func->block, destructive, stringDeduplicator, insideVarTypes, depth, 0, 255,
             newBreakAddresses, funcSignatures, true, classDef);
-    
-    switch(getTypeTag(funcSignature->returnType)) {
-        case TAG_VOID: {
-            emitByte(OP_RETURN, func->token.line);
-            break;
-        }
-        case TAG_BOOL: {
-            emitConstant(newBoolValue(false), func->token.line, false);
-            emitByte(OP_RETURN_VALUE, func->token.line);
-            break;
-        }
-        case TAG_CHAR: {
-            emitConstant(newCharValue(0), func->token.line, false);
-            emitByte(OP_RETURN_VALUE, func->token.line);
-            break;
-        }
-        case TAG_INT: {
-            emitConstant(newIntValue(0), func->token.line, false);
-            emitByte(OP_RETURN_VALUE, func->token.line);
-            break;
-        }
-        case TAG_FLOAT: {
-            emitConstant(newFloatValue(0.0f), func->token.line, false);
-            emitByte(OP_RETURN_VALUE, func->token.line);
-            break;
-        }
-    }
-
-    // Depth
-    emitByte(0, func->token.line);
 
     currentChunk = oldChunk;
 
