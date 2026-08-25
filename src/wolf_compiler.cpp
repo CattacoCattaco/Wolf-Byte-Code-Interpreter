@@ -2187,6 +2187,7 @@ static Type* typeCheckFunc(ASTNode* expression, StringDeduplicator& stringDedupl
             funcSignature = funcSignatures[i];
             
             if(funcSignature->name == funcName.object) {
+                printf("%s\n", funcSignature->returnType->name);
                 break;
             }
         }
@@ -3949,8 +3950,8 @@ bool compile(const char* source, Chunk* chunk, StringDeduplicator& stringDedupli
                     Value nameValue = createString(varDec->nameNode->token.asString(), stringDeduplicator);
                     classTypeDef->varNames.push_back((String*) nameValue.object);
 
-                    Type* returnType = typeCheckType(varDec->typeNode);
-                    classTypeDef->varTypes.push_back(returnType);
+                    Type* varType = typeCheckType(varDec->typeNode);
+                    classTypeDef->varTypes.push_back(varType);
                 }
                 else {
                     FuncNode* func = (FuncNode*) member;
@@ -3962,6 +3963,8 @@ bool compile(const char* source, Chunk* chunk, StringDeduplicator& stringDedupli
                         typeParams.push_back(typeCheckType(func->paramTypeNodes[i]));
                     }
 
+                    func->returnTypeNode->returnType = typeParams[0];
+                    
                     classTypeDef->functionTypes.push_back(createOrGetVariation(&typeCallable, typeParams));
 
                     Value funcName = getString(func->nameNode->token.asString(), stringDeduplicator);

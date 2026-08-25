@@ -272,6 +272,9 @@ class Person:
         setName(first, last)
         printName()
         return
+    
+    string getName():
+        return firstName + " " + lastName
 end
 
 Person johnDoe = Person.new("John", "Doe")
@@ -285,3 +288,4 @@ johnDoe.setName("Joe", "Schmoe")
 johnDoe.printName()
 johnDoe.setAndPrintName("Robert", "Smith")
 johnDoe.printName()
+print(johnDoe.getName())
