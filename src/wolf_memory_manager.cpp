@@ -190,6 +190,9 @@ void markObectReferences(Object* object) {
 					uint64_t address = wolfCallable->frozenObjectAddresses[i];
 					markObject(Value(wolfCallable->frozenVars[address]).object);
 				}
+				if(wolfCallable->frozenClassInstance != nullptr) {
+					markObject(wolfCallable->frozenClassInstance);
+				}
 			}
 			break;
 		}

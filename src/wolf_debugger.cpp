@@ -44,6 +44,13 @@ static int endBlockInstruction(const char* name, Chunk* chunk, int offset) {
 	return offset + 2;
 }
 
+static int returnInstruction(const char* name, Chunk* chunk, int offset) {
+	uint8_t depth = chunk->code[offset + 1];
+	bool hasClassInstance = chunk->code[offset + 2] != 0;
+	printf("%-20s %4d %s\n", name, depth, hasClassInstance ? "has class": "no class");
+	return offset + 3;
+}
+
 static int singleTagInstruction(const char* name, Chunk* chunk, int offset) {
 	uint8_t typeTag = chunk->code[offset + 1];
 	printf("%-20s %4d '%s'\n", name, typeTag, getTagType(typeTag)->name);
@@ -189,6 +196,8 @@ int disassembleInstruction(Chunk* chunk, int offset) {
 			return simpleInstruction("OP_DUPLICATE_LAMBDA", offset);
 		case OP_FREEZE_TO_LAMBDA:
 			return simpleInstruction("OP_FREEZE_TO_LAMBDA", offset);
+		case OP_FREEZE_CLASS_INSTANCE_TO_LAMBDA:
+			return simpleInstruction("OP_FREEZE_CLASS_INSTANCE_TO_LAMBDA", offset);
     	case OP_SET:
 			return simpleInstruction("OP_SET", offset);
     	case OP_SET_MEMBER:
@@ -218,9 +227,9 @@ int disassembleInstruction(Chunk* chunk, int offset) {
 		case OP_TAG:
 			return singleTagInstruction("OP_TAG", chunk, offset);
 		case OP_RETURN:
-			return endBlockInstruction("OP_RETURN", chunk, offset);
+			return returnInstruction("OP_RETURN", chunk, offset);
 		case OP_RETURN_VALUE:
-			return endBlockInstruction("OP_RETURN_VALUE", chunk, offset);
+			return returnInstruction("OP_RETURN_VALUE", chunk, offset);
 		default:
 			printf("Unknown opcode %d\n", instruction);
 			return offset + 1;

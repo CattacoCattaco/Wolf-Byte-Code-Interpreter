@@ -275,6 +275,10 @@ class Person:
     
     string getName():
         return firstName + " " + lastName
+    
+    Callable{string} getGetName():
+        return lambda string():
+            return firstName + " " + lastName # TODO: Freeze class instance into lambda
 end
 
 Person johnDoe = Person.new("John", "Doe")
@@ -289,3 +293,4 @@ johnDoe.printName()
 johnDoe.setAndPrintName("Robert", "Smith")
 johnDoe.printName()
 print(johnDoe.getName())
+print(johnDoe.getGetName()())

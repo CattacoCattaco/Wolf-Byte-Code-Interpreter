@@ -193,8 +193,12 @@ struct VM {
             switch (instruction = readByte()) {
                 case OP_RETURN: {
                     uint8_t depth = readByte();
+                    bool hasClassInstance = readByte() != 0;
 
                     for(uint8_t i = depth; i > 0; i--) {
+                        if(depth == 1 && hasClassInstance) {
+                            popSlot(true);
+                        }
                         endBlock(i);
                     }
                     
@@ -202,6 +206,7 @@ struct VM {
                 }
                 case OP_RETURN_VALUE: {
                     uint8_t depth = readByte();
+                    bool hasClassInstance = readByte() != 0;
                     
                     if(depth == 0) {
                         return INTERPRET_OK;
@@ -212,6 +217,9 @@ struct VM {
                     popSlot(true);
 
                     for(uint8_t i = depth; i > 0; i--) {
+                        if(depth == 1 && hasClassInstance) {
+                            popSlot(true);
+                        }
                         endBlock(i);
                     }
 
@@ -1990,12 +1998,16 @@ struct VM {
                         Chunk* oldChunk = chunk;
                         uint32_t oldFuncStackOffset = funcStackOffset;
 
-                        int64_t paramCount = getInt(stack.back());
+                        int64_t paramSlotCount = getInt(stack.back());
                         popSlot(false);
 
                         chunk = wolfCallable->chunk;
                         index = 0;
-                        funcStackOffset = stack.size() - 3 * paramCount;
+                        funcStackOffset = stack.size() - paramSlotCount;
+
+                        if(wolfCallable->frozenClassInstance != nullptr) {
+                            stack.push_back(Value(wolfCallable->frozenClassInstance));
+                        }
 
                         for(int i = 0; i < wolfCallable->frozenVars.size(); i++) {
                             stack.push_back(Value(wolfCallable->frozenVars[i]));
@@ -2008,8 +2020,9 @@ struct VM {
                         funcStackOffset = oldFuncStackOffset;
                     }
                     else {
-                        int64_t paramCount = getInt(stack.back());
+                        int64_t paramSlotCount = getInt(stack.back());
                         popSlot(false);
+                        int64_t paramCount = paramSlotCount / 3;
 
                         pauseGC();
 
@@ -2077,7 +2090,8 @@ struct VM {
                         callable->name,
                         callable->chunk,
                         callable->frozenVars,
-                        callable->frozenObjectAddresses
+                        callable->frozenObjectAddresses,
+                        callable->frozenClassInstance
                     );
 
                     setSlot(0, duplicateCallable, true, true);
@@ -2118,6 +2132,17 @@ struct VM {
                     popSlot(false);
 
                     setSlot(0, lambda, true, true);
+
+                    break;
+                }
+                case OP_FREEZE_CLASS_INSTANCE_TO_LAMBDA: {
+                    int64_t classStackSlot = getInt(stack.back());
+                    popSlot(false);
+                    Value lambda = stack.back();
+
+                    WolfCallable* callable = (WolfCallable*) lambda.object;
+
+                    callable->frozenClassInstance = (ClassInstance*) stack[classStackSlot].object;
 
                     break;
                 }

@@ -97,8 +97,9 @@ String::String(size_t newLength, char* newChars) {
     type = &typeString;
 }
 
-WolfCallable::WolfCallable(Type* newReturnType, vector<Type*> newParamTypes, String* newName, Chunk* newChunk,
-        vector<int64_t> newFrozenVars, vector<uint64_t> newFrozenObjectAddresses)  {
+WolfCallable::WolfCallable(Type* newReturnType, vector<Type*> newParamTypes, String* newName,
+        Chunk* newChunk, vector<int64_t> newFrozenVars, vector<uint64_t> newFrozenObjectAddresses,
+        ClassInstance* newFrozenClassInstance)  {
     returnType = newReturnType;
     paramTypes = newParamTypes;
     name = newName;
@@ -106,6 +107,7 @@ WolfCallable::WolfCallable(Type* newReturnType, vector<Type*> newParamTypes, Str
     chunk = newChunk;
     frozenVars = newFrozenVars;
     frozenObjectAddresses = newFrozenObjectAddresses;
+    frozenClassInstance = newFrozenClassInstance;
 
     vector<Type*> typeParams = {returnType};
     for(int i = 0; i < paramTypes.size(); i++) {

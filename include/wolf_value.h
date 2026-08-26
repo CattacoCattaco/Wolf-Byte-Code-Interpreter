@@ -92,13 +92,17 @@ struct Callable: Object {
     CallableType callableType;
 };
 
+struct ClassInstance;
+
 struct WolfCallable: Callable {
     Chunk* chunk;
     vector<int64_t> frozenVars;
     vector<uint64_t> frozenObjectAddresses;
+    ClassInstance* frozenClassInstance;
 
     WolfCallable(Type* newReturnType, vector<Type*> newParamTypes, String* newName, Chunk* newChunk,
-            vector<int64_t> newFrozenVars, vector<uint64_t> newFrozenObjectAddresses);
+            vector<int64_t> newFrozenVars, vector<uint64_t> newFrozenObjectAddresses,
+            ClassInstance* newFrozenClassInstance);
 };
 
 typedef void (*NativeCallableDef)(VM*);
