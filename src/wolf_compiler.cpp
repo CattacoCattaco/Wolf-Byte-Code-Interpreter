@@ -3961,6 +3961,11 @@ bool compile(const char* source, Chunk* chunk, StringDeduplicator& stringDedupli
 
                     Type* varType = typeCheckType(varDec->typeNode);
                     classTypeDef->varTypes.push_back(varType);
+
+                    if(varDec->initializerNode != nullptr) {
+                        const char* errorMessage = "Class member variables may not have initializers";
+                        errorAt(&varDec->initializerNode->token, errorMessage);
+                    }
                 }
                 else {
                     FuncNode* func = (FuncNode*) member;
