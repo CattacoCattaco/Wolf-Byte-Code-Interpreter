@@ -1195,6 +1195,14 @@ static Type* typeCheckIdentifier(ASTNode* expression, StringDeduplicator& string
         vector<VarType>& varTypes, vector<WolfCallable*>& funcSignatures, ClassTypeDef* currentClass) {
     Value identifierName = getString(expression->token.asString(), stringDeduplicator);
 
+    if(currentClass != nullptr) {
+        if(identifierName.object == getString("self", stringDeduplicator).object) {
+            char* className = getString(Value(currentClass->name));
+            Type* classType = parser.typeStringMatcher.checkResult(className, &typeError);
+            return createOrGetVariation(&typeConst, {classType});
+        }
+    }
+
     Type* type = &typeVoid;
 
     for(int i = varTypes.size() - 1; i >= 0; i--) {
@@ -2614,6 +2622,14 @@ static void compileIdentifier(ASTNode* expression, StringDeduplicator& stringDed
     int64_t varStackPosition = -1;
 
     if(classDef != nullptr) {
+        int64_t classSlot = currentFunc->paramTypes.size() * 3;
+
+        if(nameString.object == getString("self", stringDeduplicator).object) {
+            emitConstant(newIntValue(classSlot), expression->token.line, false);
+            emitByte(OP_ADD_FUNC_STACK_OFFSET, expression->token.line);
+            emitByte(OP_GET_OBJECT, expression->token.line);
+        }
+
         for(int i = varTypes.size() - 1; i >= 0; i--) {
             if(varTypes[i].depth == 0) {
                 break;
@@ -2628,7 +2644,6 @@ static void compileIdentifier(ASTNode* expression, StringDeduplicator& stringDed
 
         for(int i = classDef->varNames.size() - 1; i >= 0; i--) {
             if(classDef->varNames[i] == nameString.object) {
-                int64_t classSlot = currentFunc->paramTypes.size() * 3;
                 emitConstant(newIntValue(classSlot), expression->token.line, false);
                 emitByte(OP_ADD_FUNC_STACK_OFFSET, expression->token.line);
                 emitByte(OP_GET_OBJECT, expression->token.line);
