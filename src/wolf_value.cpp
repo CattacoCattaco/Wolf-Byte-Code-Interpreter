@@ -413,6 +413,10 @@ Type* createOrGetVariation(Type* generic, vector<Type*> typeParams) {
     variation->typeParamCount = typeParams.size();
     variation->typeParams = typeParams;
 
+    if(generic == &typeConst) {
+        variation->inPlace = typeParams[0]->inPlace;
+    }
+
     int nameLength = strlen(generic->name);
     for(int i = 0; i < typeParams.size(); i++) {
         nameLength += strlen(typeParams[i]->name);

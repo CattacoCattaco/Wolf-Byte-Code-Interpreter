@@ -299,11 +299,11 @@ class Point:
     int x
     int y
 
-    void init(int _x, int _y):
+    Point init(int _x, int _y):
         x = _x
         y = _y
         print("Custom initializer worked")
-        return
+        return self
 end
 
 Point p

@@ -1360,10 +1360,6 @@ static Type* typeCheckUnary(ASTNode* expression, StringDeduplicator& stringDedup
         vector<VarType>& varTypes, uint8_t depth, vector<WolfCallable*>& funcSignatures, Type* funcType,
         ClassTypeDef* currentClass) {
     UnaryNode* unary = (UnaryNode*) expression;
-
-    if(unary->inner->nodeType == AST_ACCESS) {
-        printf("Hi\n");
-    }
     
     Type* insideType = typeCheckStatement(unary->inner, stringDeduplicator, varTypes, depth,
             funcSignatures, funcType, currentClass);
@@ -2627,7 +2623,7 @@ static void compileIdentifier(ASTNode* expression, StringDeduplicator& stringDed
         if(nameString.object == getString("self", stringDeduplicator).object) {
             emitConstant(newIntValue(classSlot), expression->token.line, false);
             emitByte(OP_ADD_FUNC_STACK_OFFSET, expression->token.line);
-            emitByte(OP_GET_OBJECT, expression->token.line);
+            return;
         }
 
         for(int i = varTypes.size() - 1; i >= 0; i--) {
@@ -2843,6 +2839,11 @@ static void compileUnary(ASTNode* expression, bool destructive, StringDeduplicat
                 Value nameString = createString(innerToken.asString(), stringDeduplicator);
 
                 if(classDef != nullptr) {
+                    if(nameString.object == getString("self", stringDeduplicator).object) {
+                        emitByte(OP_GET_OBJECT, unary->token.line);
+                        return;
+                    }
+
                     for(int i = classDef->varNames.size() - 1; i >= 0; i--) {
                         if(classDef->varNames[i] == nameString.object) {
                             emitByte(OP_GET_MEMBER, unary->token.line);
@@ -4104,6 +4105,10 @@ bool compile(const char* source, Chunk* chunk, StringDeduplicator& stringDedupli
                     }
 
                     if(getString("init", stringDeduplicator).object == funcName.object) {
+                        if(returnType != type) {
+                            errorAt(&func->token, "Initializer must return class type");
+                        }
+                        
                         classTypeDef->initializer = funcSignature;
                     }
                     else {
