@@ -955,44 +955,8 @@ static ASTNode* varOrFuncDeclaration(StringDeduplicator& stringDeduplicator, uin
         if(isConst) {
             errorAtCurrent("Constants must be initialized");
         }
-        
-        ASTNode* initializerNode;
 
-        Token literalToken = Token();
-        literalToken.line = name.line;
-        literalToken.length = 0;
-        literalToken.start = nullptr;
-
-        switch(getTypeTag(typeCheckType(typeNode))) {
-            case TAG_NULLABLE:
-            case TAG_ANY: {
-                literalToken.type = TOKEN_NULL;
-                break;
-            }
-            case TAG_BOOL: {
-                literalToken.type = TOKEN_FALSE;
-                break;
-            }
-            case TAG_STRING: {
-                literalToken.type = TOKEN_STRING;
-                literalToken.start = new char[1]{'\0'};
-                break;
-            }
-            case TAG_CHAR:
-            case TAG_INT:
-            case TAG_NUMBER: {
-                literalToken.type = TOKEN_NUMBER;
-                break;
-            }
-            case TAG_FLOAT: {
-                literalToken.type = TOKEN_NUMBER;
-                literalToken.length = 1;
-                break;
-            }
-        }
-
-        initializerNode = literalNode(literalToken);
-        return varDecNode(decToken, typeNode, nameNode, initializerNode, isConst);
+        return varDecNode(decToken, typeNode, nameNode, nullptr, isConst);
     }
 }
 
@@ -2132,8 +2096,15 @@ static Type* typeCheckVarDec(ASTNode* expression, StringDeduplicator& stringDedu
 
     Type* secondType = typeCheckStatement(varDec->nameNode, stringDeduplicator, varTypes, depth,
             funcSignatures, funcType, currentClass);
-    Type* thirdType = typeCheckStatement(varDec->initializerNode, stringDeduplicator, varTypes, depth,
-            funcSignatures, funcType, currentClass);
+    
+    Type* thirdType;
+    if(varDec->initializerNode == nullptr) {
+        thirdType = firstType;
+    }
+    else {
+        thirdType = typeCheckStatement(varDec->initializerNode, stringDeduplicator, varTypes, depth,
+                funcSignatures, funcType, currentClass);
+    }
 
     if (firstType == &typeError) return &typeError;
     if (secondType == &typeError) return &typeError;
@@ -2647,7 +2618,7 @@ static void compileIdentifier(ASTNode* expression, StringDeduplicator& stringDed
             if(varTypes[i].depth == 0) {
                 break;
             }
-            
+
             if(varTypes[i].nameString.object == nameString.object) {
                 varDepth = varTypes[i].depth;
                 varStackPosition = i * 3 + 2;
@@ -3368,8 +3339,13 @@ static void compileVarDec(ASTNode* expression, bool destructive, StringDeduplica
 
     emitConstant(Value(typeAndDepth), varDec->token.line, false);
     emitConstant(nameString, varDec->token.line, true);
-    compileStatement(varDec->initializerNode, destructive, stringDeduplicator, varTypes, depth,
-            innerLoopStart, innerLoopDepth, breakAddresses, funcSignatures, currentFunc, classDef);
+    if(varDec->initializerNode == nullptr) {
+        emitConstant(Value(0LL), varDec->token.line, false);
+    }
+    else {
+        compileStatement(varDec->initializerNode, destructive, stringDeduplicator, varTypes, depth,
+                innerLoopStart, innerLoopDepth, breakAddresses, funcSignatures, currentFunc, classDef);
+    }
 
     delete varDec->nameNode;
     delete (TypeNode*) varDec->typeNode;
@@ -4076,8 +4052,7 @@ bool compile(const char* source, Chunk* chunk, StringDeduplicator& stringDedupli
                     Type* varType = typeCheckType(varDec->typeNode);
                     classTypeDef->varTypes.push_back(varType);
 
-                    if(varDec->initializerNode->nodeType != AST_LITERAL
-                            || varDec->initializerNode->token.length > 0) {
+                    if(varDec->initializerNode != nullptr) {
                         const char* errorMessage = "Class member variables may not have initializers";
                         errorAt(&varDec->initializerNode->token, errorMessage);
                         continue;

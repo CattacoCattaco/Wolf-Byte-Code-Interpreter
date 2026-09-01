@@ -306,4 +306,5 @@ class Point:
         return
 end
 
-Point p = Point.new(0, 0)
+Point p
+p = Point.new(0, 0)

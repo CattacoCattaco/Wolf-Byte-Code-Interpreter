@@ -352,8 +352,10 @@ struct VarDecNode: ASTNode {
         typeNode->print();
         printf(" ");
         nameNode->print();
-        printf(" = ");
-        initializerNode->print();
+        if(initializerNode != nullptr) {
+            printf(" = ");
+            initializerNode->print();
+        }
     }
 };
 
