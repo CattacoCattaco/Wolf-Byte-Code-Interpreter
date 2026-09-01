@@ -65,6 +65,12 @@ void registerObject(Object* object) {
 		firstObject = object;
 	}
 	lastObject = object;
+
+	#ifdef DEBUG_LOG_GC
+		printf("Done registering object ");
+		printObject(Value(lastObject));
+		printf("\n");
+	#endif
 }
 
 void freeObject(Object* object) {

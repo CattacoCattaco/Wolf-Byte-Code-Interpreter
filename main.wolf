@@ -289,10 +289,21 @@ johnDoe.printName()
 johnDoe.firstName = "Jane"
 johnDoe.printName()
 johnDoe.setName("Joe", "Schmoe")
-# WHY? What's wrong with setName() in particular?
-# Is this because of its type or is it something more obscure?
 johnDoe.printName()
 johnDoe.setAndPrintName("Robert", "Smith")
 johnDoe.printName()
 print(johnDoe.getName())
 print(johnDoe.getGetName()())
+
+class Point:
+    int x
+    int y
+
+    void init(int _x, int _y):
+        x = _x
+        y = _y
+        print("Custom initializer worked")
+        return
+end
+
+Point p = Point.new(0, 0)

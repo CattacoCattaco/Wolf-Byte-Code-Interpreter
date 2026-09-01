@@ -82,7 +82,7 @@ struct VM {
                 }
             }
             else {
-                for(int64_t i = offsetFromTop; i > 0; i++) {
+                for(int64_t i = offsetFromTop; i > 0; i--) {
                     if(!hasObjectStackAddress(i)) continue;
                     
                     if(getObjectStackAddress(i) == stackAddress) {
