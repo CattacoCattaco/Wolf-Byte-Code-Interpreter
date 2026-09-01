@@ -289,6 +289,8 @@ johnDoe.printName()
 johnDoe.firstName = "Jane"
 johnDoe.printName()
 johnDoe.setName("Joe", "Schmoe")
+# WHY? What's wrong with setName() in particular?
+# Is this because of its type or is it something more obscure?
 johnDoe.printName()
 johnDoe.setAndPrintName("Robert", "Smith")
 johnDoe.printName()

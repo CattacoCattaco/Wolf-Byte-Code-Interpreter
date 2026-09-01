@@ -55,12 +55,6 @@ struct StringDeduplicator {
         }
 
         entry->value = entry->value - 1;
-
-        if(entry->value <= removeAt) {
-            delete (String*) entry->key.object;
-            entry->key.object = nullptr;
-            entry->value = strings.tombstoneValue;
-        }
     }
 
     void free() {

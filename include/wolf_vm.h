@@ -2245,9 +2245,9 @@ struct VM {
             popSlot(true);
         }
         while(!userDefinedClassTypes.empty()) {
-            delete userDefinedClassTypes.back();
             userDefinedClassTypes.pop_back();
         }
+        collectGarbage();
     }
 };
 

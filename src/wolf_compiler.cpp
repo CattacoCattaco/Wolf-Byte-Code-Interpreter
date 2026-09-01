@@ -1276,7 +1276,7 @@ static Type* typeCheckIdentifier(ASTNode* expression, StringDeduplicator& string
             
             for(int i = currentClass->functionDefinitions.size() - 1; i >= 0; i--) {
                 if(currentClass->functionDefinitions[i]->name == identifierName.object) {
-                    return currentClass->functionTypes[i];
+                    return currentClass->functionDefinitions[i]->type;
                 }
             }
         }
@@ -1388,6 +1388,10 @@ static Type* typeCheckUnary(ASTNode* expression, StringDeduplicator& stringDedup
         vector<VarType>& varTypes, uint8_t depth, vector<WolfCallable*>& funcSignatures, Type* funcType,
         ClassTypeDef* currentClass) {
     UnaryNode* unary = (UnaryNode*) expression;
+
+    if(unary->inner->nodeType == AST_ACCESS) {
+        printf("Hi\n");
+    }
     
     Type* insideType = typeCheckStatement(unary->inner, stringDeduplicator, varTypes, depth,
             funcSignatures, funcType, currentClass);
@@ -1912,6 +1916,8 @@ static Type* typeCheckAccess(ASTNode* expression, StringDeduplicator& stringDedu
     Type* leftType = typeCheckStatement(access->left, stringDeduplicator, varTypes, depth,
             funcSignatures, funcType, currentClass);
     
+    printf("%s\n", leftType->name);
+    
     Value identifierString = createString(access->right->token.asString(), stringDeduplicator);
 
     Type* varType = nullptr;
@@ -1924,9 +1930,13 @@ static Type* typeCheckAccess(ASTNode* expression, StringDeduplicator& stringDedu
     if(varType == nullptr) {
         for(int i = 0; i < leftType->classDef->functionDefinitions.size(); i++) {
             if(leftType->classDef->functionDefinitions[i]->name == identifierString.object) {
-                varType = leftType->classDef->functionTypes[i];
+                printf("Size: %d\ni: %d\n", leftType->classDef->functionDefinitions.size(), i);
+                varType = leftType->classDef->functionDefinitions[i]->type;
+                break;
             }
         }
+
+        printf("(Type check access) %s\n", varType->name);
 
         if(varType == nullptr) {
             errorAt(&access->right->token, "Could not find member with name");
@@ -2059,25 +2069,34 @@ static Type* typeCheckInitializer(ASTNode* expression, StringDeduplicator& strin
                 funcSignatures, funcType, currentClass));
     }
 
-    if(argTypes.size() > classDef->varTypes.size()) {
+    vector<Type*> expectedArgTypes;
+
+    if(classDef->initializer == nullptr) {
+        expectedArgTypes = classDef->varTypes;
+    }
+    else {
+        expectedArgTypes = classDef->initializer->paramTypes;
+    }
+
+    if(argTypes.size() > expectedArgTypes.size()) {
         errorAt(&initializer->token, "Too many parameters in class initializer");
         return &typeError;
     }
-    else if(argTypes.size() < classDef->varTypes.size()) {
+    else if(argTypes.size() < expectedArgTypes.size()) {
         errorAt(&initializer->token, "Too few parameters in class initializer");
         return &typeError;
     }
 
     for(int i = 0; i < argTypes.size(); i++) {
         Type* argType = argTypes[i];
-        Type* varType = classDef->varTypes[i];
+        Type* expectedType = expectedArgTypes[i];
 
-        if(!canConvertImplicit(getTypeTag(argType), getTypeTag(varType))) {
+        if(!canConvertImplicit(getTypeTag(argType), getTypeTag(expectedType))) {
             char* errorMessage = new char[255]{'\0'};
             strcat(errorMessage, "Can't convert argument of type ");
             strcat(errorMessage, argType->name);
             strcat(errorMessage, " to ");
-            strcat(errorMessage, varType->name);
+            strcat(errorMessage, expectedType->name);
 
             errorAt(&initializer->args[i]->token, errorMessage);
 
@@ -2405,9 +2424,14 @@ static Type* typeCheckClassOrStruct(ASTNode* expression, StringDeduplicator& str
 
             Value funcName = getString(func->nameNode->token.asString(), stringDeduplicator);
 
-           WolfCallable* funcSignature = nullptr;
+            printf("Name: %s\n", getString(funcName));
 
-            for(int i = 0; i < funcSignatures.size(); i++) {
+            WolfCallable* funcSignature = nullptr;
+
+            for(int i = 0; i < classTypeDef->functionDefinitions.size(); i++) {
+                printf("Checking against %s\n",
+                        getString(Value(classTypeDef->functionDefinitions[i]->name)));
+                
                 if(classTypeDef->functionDefinitions[i]->name == funcName.object) {
                     printf("Found func signature\n");
                     funcSignature = classTypeDef->functionDefinitions[i];
@@ -2415,8 +2439,17 @@ static Type* typeCheckClassOrStruct(ASTNode* expression, StringDeduplicator& str
                 }
             }
 
+            if(funcSignature == nullptr) {
+                printf("FAILED TO FIND FUNC SIGNATURE! THIS SHOULDN'T HAVE HAPPENED");
+                return &typeError;
+            }
+
             funcSignatures.push_back(funcSignature);
         }
+    }
+
+    if(classTypeDef->initializer != nullptr) {
+        funcSignatures.push_back(classTypeDef->initializer);
     }
 
     for(int i = 0; i < classOrStruct->members.size(); i++) {
@@ -3241,18 +3274,35 @@ static void compileInitializer(ASTNode* expression, bool destructive, StringDedu
     InitializerNode* initializer = (InitializerNode*) expression;
 
     Type* classType = initializer->classNode->returnType;
-    classDef = classType->classDef;
+    ClassTypeDef* classTypeDef = classType->classDef;
 
     printf("Class type: %s\n", classType->name);
-
-    for(int i = initializer->args.size() - 1; i >= 0; i--) {;
-        compileStatement(initializer->args[i], destructive, stringDeduplicator, varTypes, depth,
-                innerLoopStart, innerLoopDepth, breakAddresses, funcSignatures, currentFunc, classDef);
+    
+    for(int i = initializer->args.size() - 1; i >= 0; i--) {
+        if(classTypeDef->initializer == nullptr) {
+            compileStatement(initializer->args[i], destructive, stringDeduplicator, varTypes, depth,
+                    innerLoopStart, innerLoopDepth, breakAddresses, funcSignatures, currentFunc, classDef);
+        }
+        else {
+            emitConstant(Value(0LL), initializer->token.line, false);
+        }
     }
 
     emitConstant(Value((int64_t) initializer->classNode->returnType), initializer->token.line, false);
     
     emitByte(OP_CREATE_CLASS_INSTANCE, initializer->token.line);
+
+    if(classTypeDef->initializer != nullptr) {
+        vector<Type*> argTypes = classTypeDef->initializer->paramTypes;
+
+        for(int i = initializer->args.size() - 1; i >= 0; i--) {
+            int64_t typeAndDepth = 1 << 8;
+            typeAndDepth |= static_cast<int64_t>(getTypeTag(argTypes[i + 1]));
+            
+            compileStatement(initializer->args[i], destructive, stringDeduplicator, varTypes, depth,
+                    innerLoopStart, innerLoopDepth, breakAddresses, funcSignatures, currentFunc, classDef);
+        }
+    }
 }
 
 static void compileVarDec(ASTNode* expression, bool destructive, StringDeduplicator& stringDeduplicator,
@@ -3344,6 +3394,10 @@ static void compileFunc(ASTNode* expression, bool destructive, StringDeduplicato
                 if(funcSignature->name == funcName.object) {
                     break;
                 }
+            }
+            
+            if(getString("init", stringDeduplicator).object == funcName.object) {
+                funcSignature = classDef->initializer;
             }
         }
     }
@@ -3929,11 +3983,13 @@ bool compile(const char* source, Chunk* chunk, StringDeduplicator& stringDedupli
 
             ClassOrStructNode* classOrStruct = (ClassOrStructNode*) statementsList[i];
 
-            ClassTypeDef* classTypeDef = new ClassTypeDef(nullptr, {}, {}, {}, {});
-            compilerObjects.push_back(classTypeDef);
-            registerObject(classTypeDef);
-
             char* name = classOrStruct->nameNode->token.asString();
+            String* nameString = (String*) createString(name, stringDeduplicator).object;
+
+            ClassTypeDef* classTypeDef = new ClassTypeDef(nameString, {}, {}, {}, nullptr);
+            compilerObjects.push_back(classTypeDef);
+            // TODO: This should be marked
+            registerObject(classTypeDef);
 
             Type* type = new Type();
             type->name = name;
@@ -3943,14 +3999,21 @@ bool compile(const char* source, Chunk* chunk, StringDeduplicator& stringDedupli
 
             printf("Name: %s\n", name);
             parser.typeStringMatcher.addString(name, type);
-            printf("Retrieved type: %s\n", parser.typeStringMatcher.checkResult(name, &typeError));
+            printf("Retrieved type: %s\n", parser.typeStringMatcher.checkResult(name, &typeError)->name);
 
             userDefinedClassTypes.push_back(type);
             compilerObjects.pop_back();
 
             classOrStruct->returnType = type;
+            
+            printf("%d\n", classTypeDef->functionDefinitions.size());
 
             for(int i = 0; i < classOrStruct->members.size(); i++) {
+                if(!classTypeDef->functionDefinitions.empty()) {
+                    printf("Prev func: %s\n",
+                            getString(Value(classTypeDef->functionDefinitions.back()->name)));
+                }
+
                 ASTNode* member = classOrStruct->members[i];
 
                 if(member->nodeType == AST_VAR_DEC) {
@@ -3962,35 +4025,30 @@ bool compile(const char* source, Chunk* chunk, StringDeduplicator& stringDedupli
                     Type* varType = typeCheckType(varDec->typeNode);
                     classTypeDef->varTypes.push_back(varType);
 
-                    if(varDec->initializerNode != nullptr) {
+                    if(varDec->initializerNode->nodeType != AST_LITERAL
+                            || varDec->initializerNode->token.length > 0) {
                         const char* errorMessage = "Class member variables may not have initializers";
                         errorAt(&varDec->initializerNode->token, errorMessage);
+                        continue;
                     }
                 }
                 else {
                     FuncNode* func = (FuncNode*) member;
 
-                    vector<Type*> typeParams = {};
-
-                    typeParams.push_back(typeCheckType(func->returnTypeNode));
-                    for(int i = 0; i < func->paramTypeNodes.size(); i++) {
-                        typeParams.push_back(typeCheckType(func->paramTypeNodes[i]));
-                    }
-
-                    func->returnTypeNode->returnType = typeParams[0];
-                    
-                    classTypeDef->functionTypes.push_back(createOrGetVariation(&typeCallable, typeParams));
-
-                    Value funcName = getString(func->nameNode->token.asString(), stringDeduplicator);
+                    Type* returnType = typeCheckType(func->returnTypeNode);
+                    func->returnTypeNode->returnType = returnType;
 
                     vector<Type*> paramTypes = {};
-
                     for(int i = 0; i < func->paramTypeNodes.size(); i++) {
                         paramTypes.push_back(typeCheckType(func->paramTypeNodes[i]));
                     }
 
+                    printf("%d params\n", paramTypes.size());
+
+                    Value funcName = createString(func->nameNode->token.asString(), stringDeduplicator);
+
                     WolfCallable* funcSignature = new WolfCallable(
-                        func->returnTypeNode->returnType,
+                        returnType,
                         paramTypes,
                         (String*) funcName.object,
                         new Chunk(),
@@ -3999,10 +4057,24 @@ bool compile(const char* source, Chunk* chunk, StringDeduplicator& stringDedupli
                         nullptr
                     );
 
-                    classTypeDef->functionDefinitions.push_back(funcSignature);
+                    if(!classTypeDef->functionDefinitions.empty()) {
+                        printf("Prev func: %s\n",
+                                getString(Value(classTypeDef->functionDefinitions.back()->name)));
+                    }
+
+                    if(getString("init", stringDeduplicator).object == funcName.object) {
+                        classTypeDef->initializer = funcSignature;
+                    }
+                    else {
+                        classTypeDef->functionDefinitions.push_back(funcSignature);
+                        printf("Added func %s\n",
+                                getString(Value(classTypeDef->functionDefinitions.back()->name)));
+                    }
 
                     // TODO: THIS SHOULD BE MARKED
-                    registerObject(funcSignature);
+                    registerObject(funcSignature); // This line does something somehow
+
+                    printf("Func: %s\n", getString(Value(classTypeDef->functionDefinitions.back()->name)));
                 }
             }
         }

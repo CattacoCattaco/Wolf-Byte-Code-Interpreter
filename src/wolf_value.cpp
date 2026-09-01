@@ -132,13 +132,13 @@ NativeCallable::NativeCallable(Type* newReturnType, vector<Type*> newParamTypes,
 }
 
 ClassTypeDef::ClassTypeDef(String* newName, vector<Type*> newVarTypes, vector<String*> newVarNames,
-        vector<Type*> newFunctionTypes, vector<WolfCallable*> newFunctionDefinitions) {
+        vector<WolfCallable*> newFunctionDefinitions, WolfCallable* newInitializer) {
     type = &typeClassTypeDef;
     name = newName;
     varTypes = newVarTypes;
     varNames = newVarNames;
-    functionTypes = newFunctionTypes;
     functionDefinitions = newFunctionDefinitions;
+    initializer = newInitializer;
 }
 
 ClassInstance::ClassInstance(Type* newType, vector<Value> newVarValues) {

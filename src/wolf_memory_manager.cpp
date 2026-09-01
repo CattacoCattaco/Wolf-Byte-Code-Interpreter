@@ -55,6 +55,7 @@ void registerObject(Object* object) {
 		printf("Registering object ");
 		printObject(Value(object));
 		printf("\n");
+		printf("Type: %s\n", object->type->name);
 	#endif
 
 	if(lastObject != nullptr) {
@@ -199,12 +200,15 @@ void markObectReferences(Object* object) {
 		case TAG_CLASS_DEF: {
 			ClassTypeDef* classDef = (ClassTypeDef*) object;
 			markObject(classDef->name);
+			printf(classDef->name->marked ? "Class name is marked\n" : "Class name isn't marked\n");
 			for(int i = 0; i < classDef->varNames.size(); i++) {
 				markObject(classDef->varNames[i]);
 			}
+			printf("There are %d functions\n", classDef->functionDefinitions.size());
 			for(int i = 0; i < classDef->functionDefinitions.size(); i++) {
 				markObject(classDef->functionDefinitions[i]);
 			}
+			markObject(classDef->initializer);
 			break;
 		}
 		case TAG_USER_DEFINED_CLASS: {
